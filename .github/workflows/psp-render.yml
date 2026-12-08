@@ -46,15 +46,6 @@ jobs:
           ls squashfs-root/AppRun squashfs-root/usr/bin/PPSSPPSDL 2>/dev/null || true
           find squashfs-root -maxdepth 3 -type f -name 'PPSSPP*' | head
 
-      - name: Lay out memstick inside PPSSPP's own PSP dir
-        run: |
-          set -eux
-          MS="$RUNNER_TEMP/home/.config/ppsspp/PSP"
-          mkdir -p "$MS/GAME/MCPSP/data"
-          cp pspgame/EBOOT.PBP "$MS/GAME/MCPSP/EBOOT.PBP"
-          cp -r pspgame/data/. "$MS/GAME/MCPSP/data/"
-          du -sh "$MS"; find "$MS/GAME/MCPSP" -maxdepth 1
-
       - name: Probe GL availability (diagnostic)
         run: |
           set -x
@@ -69,31 +60,44 @@ jobs:
           echo "--- software rasterizer files ---"
           ls -la /usr/lib/x86_64-linux-gnu/dri/swrast_dri.so /usr/lib/x86_64-linux-gnu/dri/kms_swrast_dri.so 2>&1
 
+      - name: Pin HOME for every later step
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+          echo "PSP_MEMSTICK=$RUNNER_TEMP/home/.config/ppsspp/PSP" >> "$GITHUB_ENV"
+
+      - name: Lay out memstick inside PPSSPP's own PSP dir
+        run: |
+          set -eux
+          MS="$HOME/.config/ppsspp/PSP"
+          mkdir -p "$MS/GAME/MCPSP/data"
+          cp pspgame/EBOOT.PBP "$MS/GAME/MCPSP/EBOOT.PBP"
+          cp -r pspgame/data/. "$MS/GAME/MCPSP/data/"
+          du -sh "$MS"; find "$MS/GAME/MCPSP" -maxdepth 1
+
       - name: Configure PPSSPP for software GL
         run: |
-          mkdir -p "$RUNNER_TEMP/home/.config/ppsspp/PSP/SYSTEM"
-          cat > "$RUNNER_TEMP/home/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" <<'INI'
+          MS="$HOME/.config/ppsspp/PSP"
+          mkdir -p "$MS/SYSTEM"
+          cat > "$MS/SYSTEM/ppsspp.ini" <<'INI'
           [General]
           IniVersion = 3
           [Graphics]
           GraphicsBackend = 0
-          [SystemParam]
           INI
-          cat "$RUNNER_TEMP/home/.config/ppsspp/PSP/SYSTEM/ppsspp.ini"
+          cat "$MS/SYSTEM/ppsspp.ini"
           echo "--- mesa dri drivers present ---"
           ls /usr/lib/x86_64-linux-gnu/dri/ | head
 
       - name: Run PPSSPP under Xvfb, capture frames
         run: |
           set -x
-          export HOME="$RUNNER_TEMP/home"
           # NOTE: do NOT set LIBGL_DRIVERS_PATH or MESA_LOADER_DRIVER_OVERRIDE.
           # Overriding the driver search path makes GLX fall back to drisw and
           # die with "glx: failed to create drisw screen". Plain llvmpipe via
           # libgl1-mesa-dri works once Xvfb advertises GLX.
           export LIBGL_ALWAYS_SOFTWARE=1
           export SDL_VIDEODRIVER=x11
-          MS="$RUNNER_TEMP/memstick"
           pulseaudio --start --exit-idle-time=-1 -L "module-null-sink sink_name=null" \
             --log-target=file:"$RUNNER_TEMP/pulse.log" || true
           Xvfb :99 -screen 0 480x272x24 +extension GLX +render -nolisten tcp \
