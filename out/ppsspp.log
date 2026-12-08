@@ -1,58 +1,58 @@
-43:39:444 Vulkan/VulkanLoader.cpp:462 I[G3D]: VulkanMayBeAvailable: Device allowed ('SDL:Linux')
-43:39:444 Vulkan/VulkanLoader.cpp:401 I[G3D]: Vulkan library loaded ('libvulkan.so')
-43:39:444 Vulkan/VulkanLoader.cpp:511 I[G3D]: VulkanMayBeAvailable: Enumerating instance extensions
-43:39:452 Vulkan/VulkanLoader.cpp:522 I[G3D]: VulkanMayBeAvailable: Instance extension count: 25
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_device_group_creation (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_display (00000017)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_fence_capabilities (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_memory_capabilities (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_semaphore_capabilities (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_display_properties2 (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_physical_device_properties2 (00000002)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_surface_capabilities2 (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface (00000019)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_maintenance1 (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_protected_capabilities (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_wayland_surface (00000006)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xcb_surface (00000006)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xlib_surface (00000006)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_drm_display (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_xlib_display (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_report (0000000a)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_utils (00000002)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_direct_mode_display (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_display_surface_counter (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_headless_surface (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_surface_maintenance1 (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_swapchain_colorspace (00000005)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_portability_enumeration (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_LUNARG_direct_driver_loading (00000001)
-43:39:452 Vulkan/VulkanLoader.cpp:568 I[G3D]: VulkanMayBeAvailable: Calling vkCreateInstance
-43:39:456 Vulkan/VulkanLoader.cpp:575 I[G3D]: VulkanMayBeAvailable: Vulkan test instance created successfully.
-43:39:456 Vulkan/VulkanLoader.cpp:578 E[G3D]: VulkanMayBeAvailable: Failed to count physical devices (VK_ERROR_INITIALIZATION_FAILED)
-43:39:456 Vulkan/VulkanLoader.cpp:642 I[G3D]: VulkanMayBeAvailable: Destroying instance
-43:39:457 Vulkan/VulkanLoader.cpp:649 W[G3D]: Vulkan with working device not detected.
+52:38:629 Vulkan/VulkanLoader.cpp:462 I[G3D]: VulkanMayBeAvailable: Device allowed ('SDL:Linux')
+52:38:629 Vulkan/VulkanLoader.cpp:401 I[G3D]: Vulkan library loaded ('libvulkan.so')
+52:38:629 Vulkan/VulkanLoader.cpp:511 I[G3D]: VulkanMayBeAvailable: Enumerating instance extensions
+52:38:636 Vulkan/VulkanLoader.cpp:522 I[G3D]: VulkanMayBeAvailable: Instance extension count: 25
+52:38:636 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_device_group_creation (00000001)
+52:38:636 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_display (00000017)
+52:38:636 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_fence_capabilities (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_memory_capabilities (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_semaphore_capabilities (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_display_properties2 (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_physical_device_properties2 (00000002)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_surface_capabilities2 (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface (00000019)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_maintenance1 (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_protected_capabilities (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_wayland_surface (00000006)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xcb_surface (00000006)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xlib_surface (00000006)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_drm_display (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_xlib_display (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_report (0000000a)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_utils (00000002)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_direct_mode_display (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_display_surface_counter (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_headless_surface (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_surface_maintenance1 (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_swapchain_colorspace (00000005)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_portability_enumeration (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_LUNARG_direct_driver_loading (00000001)
+52:38:637 Vulkan/VulkanLoader.cpp:568 I[G3D]: VulkanMayBeAvailable: Calling vkCreateInstance
+52:38:641 Vulkan/VulkanLoader.cpp:575 I[G3D]: VulkanMayBeAvailable: Vulkan test instance created successfully.
+52:38:641 Vulkan/VulkanLoader.cpp:578 E[G3D]: VulkanMayBeAvailable: Failed to count physical devices (VK_ERROR_INITIALIZATION_FAILED)
+52:38:641 Vulkan/VulkanLoader.cpp:642 I[G3D]: VulkanMayBeAvailable: Destroying instance
+52:38:641 Vulkan/VulkanLoader.cpp:649 W[G3D]: Vulkan with working device not detected.
 DEBUG: Vulkan is not available, not using Vulkan.
 Info: We compiled against SDL version 2.32.8 and we are linking against SDL version 2.32.8. :)
-43:40:024 Thread/ThreadManager.cpp:227 I[SYSTEM]: ThreadManager::Init(compute threads: 2, all: 6)
-43:40:024 Util/PortManager.cpp:475 I[SCENET]: UPnPService: Begin of UPnPService Thread
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin/assets
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/games/ppsspp/assets
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/ppsspp/assets
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/games/ppsspp/assets
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : assets
-43:40:025 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/home
-43:40:025 Core/Config.cpp:424 I[G3D]: Longest display side: 480 pixels. Choosing scale 1
+52:38:722 Thread/ThreadManager.cpp:227 I[SYSTEM]: ThreadManager::Init(compute threads: 2, all: 6)
+52:38:722 Util/PortManager.cpp:475 I[SCENET]: UPnPService: Begin of UPnPService Thread
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin/assets
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/games/ppsspp/assets
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/ppsspp/assets
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/games/ppsspp/assets
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : assets
+52:38:723 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/home
+52:38:723 Core/Config.cpp:424 I[G3D]: Longest display side: 480 pixels. Choosing scale 1
 OpenGL 2.0 or higher.
-43:40:389 Core/System.cpp:634 N[BOOT]: PPSSPP v1.20.4
-43:40:389 FileSystems/ISOFileSystem.cpp:176 E[FILESYS]: ISO looks bogus, expected CD001 signature not present? Giving up...
-43:40:470 FileSystems/DirectoryFileSystem.cpp:649 E[FILESYS]: DirectoryFileSystem::OpenFile('/PSP/GAME/MCPSP/EBOOT.PBP'): FAILED, 2 - access = 1 ''
-43:40:470 HLE/sceKernelModule.cpp:1768 E[LOADER]: Failed to load executable ms0:/PSP/GAME/MCPSP/EBOOT.PBP - file doesn't exist
-43:40:508 UI/EmuScreen.cpp:259 E[BOOT]: Boot failed: Could not find executable ms0:/PSP/GAME/MCPSP/EBOOT.PBP
-43:40:508 FileSystems/ISOFileSystem.cpp:176 E[FILESYS]: ISO looks bogus, expected CD001 signature not present? Giving up...
-45:10:109 Core/System.cpp:752 E[LOADER]: Unexpected PSP_Shutdown
-45:10:110 Core/Config.cpp:1544 E[LOADER]: Error saving controller config - can't read ini first '/home/runner/.config/ppsspp/PSP/SYSTEM/controls.ini'
+52:39:388 Core/System.cpp:634 N[BOOT]: PPSSPP v1.20.4
+52:39:388 FileSystems/ISOFileSystem.cpp:176 E[FILESYS]: ISO looks bogus, expected CD001 signature not present? Giving up...
+52:39:485 FileSystems/DirectoryFileSystem.cpp:649 E[FILESYS]: DirectoryFileSystem::OpenFile('/PSP/GAME/MCPSP/EBOOT.PBP'): FAILED, 2 - access = 1 ''
+52:39:485 HLE/sceKernelModule.cpp:1768 E[LOADER]: Failed to load executable ms0:/PSP/GAME/MCPSP/EBOOT.PBP - file doesn't exist
+52:39:524 UI/EmuScreen.cpp:259 E[BOOT]: Boot failed: Could not find executable ms0:/PSP/GAME/MCPSP/EBOOT.PBP
+52:39:524 FileSystems/ISOFileSystem.cpp:176 E[FILESYS]: ISO looks bogus, expected CD001 signature not present? Giving up...
+54:09:210 Core/System.cpp:752 E[LOADER]: Unexpected PSP_Shutdown
+54:09:211 Core/Config.cpp:1544 E[LOADER]: Error saving controller config - can't read ini first '/home/runner/.config/ppsspp/PSP/SYSTEM/controls.ini'
 Leaving main
