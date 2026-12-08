@@ -1,8 +1,8 @@
 name: PSP render test
 
-# Renders MCPSP under PPSSPP on a GitHub runner (xvfb + Mesa llvmpipe) and
-# uploads screenshots. This is how we verify rendering without a PSP: the
-# sandbox that builds the game has no GL stack, but runners do.
+# Renders MCPSP under PPSSPP on a runner (xvfb + Mesa llvmpipe) and commits the
+# screenshots + logs back into the repo under out/, so the results are readable
+# without downloading artifacts. The build sandbox has no GL stack; runners do.
 
 on:
   workflow_dispatch:
@@ -12,10 +12,13 @@ on:
       - 'ci/**'
       - '.github/workflows/psp-render.yml'
 
+permissions:
+  contents: write
+
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -23,61 +26,64 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            xvfb mesa-utils libgl1-mesa-dri libsdl2-2.0-0 libsdl2-dev \
-            libgl1 libgles2 libegl1 libzip4 libpng16-16 zlib1g \
-            imagemagick x11-utils x11-apps wget unzip file
+            xvfb libgl1-mesa-dri libgl1 libgles2 libegl1 \
+            libsdl2-2.0-0 imagemagick file wget unzip curl libfuse2 2>&1 | tail -5
+          echo "--- diag ---"
+          ls /usr/share/X11/xkb >/dev/null && echo xkb ok
+          which Xvfb import file curl
 
-      - name: Get PPSSPP (AppImage)
+      - name: Get PPSSPP
         run: |
-          set -eux
+          set -x
           cd "$RUNNER_TEMP"
-          # Official AppImage builds are self-contained.
-          curl -fL --retry 3 -o PPSSPP.AppImage \
+          curl -fL --retry 3 --retry-delay 2 -o PPSSPP.AppImage \
             https://github.com/hrydgard/ppsspp/releases/download/v1.17.1/PPSSPP_linux_x86_64.AppImage
+          ls -la PPSSPP.AppImage
           chmod +x PPSSPP.AppImage
-          file PPSSPP.AppImage | head -2
-          ./PPSSPP.AppImage --appimage-extract >/dev/null
-          ls squashfs-root | head -20
+          ./PPSSPP.AppImage --appimage-extract >/dev/null 2>&1 || true
+          ls -la squashfs-root/AppRun 2>/dev/null || echo "EXTRACT FAILED"
+          find squashfs-root -maxdepth 2 -name 'PPSSPPSDL*' -o -maxdepth 2 -name 'ppsspp*' 2>/dev/null | head
 
-      - name: Lay out memstick + prepare assets
+      - name: Lay out memstick
         run: |
           set -eux
           MS="$RUNNER_TEMP/memstick"
           mkdir -p "$MS/PSP/GAME/MCPSP/data"
           cp pspgame/EBOOT.PBP "$MS/PSP/GAME/MCPSP/EBOOT.PBP"
           cp -r pspgame/data/. "$MS/PSP/GAME/MCPSP/data/"
-          # Memory stick is required for saves; make it writable.
-          ls -la "$MS/PSP/GAME/MCPSP"
-          du -sh "$MS"
+          du -sh "$MS"; ls "$MS/PSP/GAME/MCPSP"
 
-      - name: Run PPSSPP headless and capture screenshots
+      - name: Run PPSSPP under Xvfb and capture
         run: |
-          set -eux
-          export SDL_AUDIODRIVER=dummy
-          export LIBGL_ALWAYS_SOFTWARE=1
-          export GALLIUM_DRIVER=llvmpipe
+          set -x
+          export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
           MS="$RUNNER_TEMP/memstick"
           Xvfb :99 -screen 0 1280x720x24 &
-          sleep 2
+          sleep 3
           export DISPLAY=:99
           APP="$RUNNER_TEMP/squashfs-root/AppRun"
-          # -r runs that file directly; grab a frame a few seconds in.
-          ( "$APP" -r "$MS/PSP/GAME/MCPSP/EBOOT.PBP" 2>&1 | tee "$RUNNER_TEMP/ppsspp.log" ) &
+          [ -x "$APP" ] || APP="$RUNNER_TEMP/PPSSPP.AppImage"
+          mkdir -p shots
+          ( "$APP" "$MS/PSP/GAME/MCPSP/EBOOT.PBP" > "$RUNNER_TEMP/ppsspp.log" 2>&1 ) &
           PID=$!
-          sleep 45
-          import -window root "$RUNNER_TEMP/shot_main.png" || true
-          sleep 5
-          kill $PID 2>/dev/null || true
-          wait $PID 2>/dev/null || true
-          echo "---- ppsspp log (tail) ----"
-          tail -50 "$RUNNER_TEMP/ppsspp.log" || true
+          for t in 20 40 60 80; do
+            sleep 20
+            import -window root "shots/shot_${t}s.png" 2>/dev/null && echo "captured ${t}s"
+          done
+          kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null || true
+          echo "=========== log tail ==========="
+          tail -80 "$RUNNER_TEMP/ppsspp.log"
 
-      - name: Upload screenshots
+      - name: Commit results back to the repo
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: psp-screenshots
-          path: |
-            ${{ runner.temp }}/shot_*.png
-            ${{ runner.temp }}/ppsspp.log
-          if-no-files-found: warn
+        run: |
+          set -x
+          mkdir -p out
+          cp -v shots/*.png out/ 2>/dev/null || true
+          cp -v "$RUNNER_TEMP/ppsspp.log" out/ppsspp.log 2>/dev/null || true
+          ls -la out
+          git config user.name "ci"
+          git config user.email "ci@local"
+          git add -f out
+          git commit -m "ci: render results" || echo "nothing to commit"
+          git push || echo "push failed"
