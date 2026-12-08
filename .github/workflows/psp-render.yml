@@ -27,7 +27,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             xvfb libgl1-mesa-dri libgl1 libgles2 libegl1 \
-            libsdl2-2.0-0 imagemagick file curl unzip 2>&1 | tail -3
+            libsdl2-2.0-0 imagemagick file curl unzip \
+            pulseaudio pulseaudio-utils alsa-utils 2>&1 | tail -3
           echo "--- tools ---"
           command -v Xvfb import file curl
 
@@ -56,8 +57,15 @@ jobs:
       - name: Run PPSSPP under Xvfb, capture frames
         run: |
           set -x
-          export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+          export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
           export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          # PPSSPP aborts at SDL_Init if it cannot open an audio device, so give
+          # it a real (null-sink) PulseAudio server rather than SDL_AUDIODRIVER.
+          pulseaudio --start --exit-idle-time=-1 -L "module-null-sink sink_name=null" \
+            --log-target=file:"$RUNNER_TEMP/pulse.log" || true
+          sleep 2
+          pactl info 2>&1 | head -5 || true
+          echo "sdl audio driver: ${SDL_AUDIODRIVER:-<unset>}"
           MS="$RUNNER_TEMP/memstick"
           Xvfb :99 -screen 0 480x272x24 -nolisten tcp &
           sleep 3
