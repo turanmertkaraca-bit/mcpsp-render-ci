@@ -121,7 +121,7 @@ jobs:
                  "$PSP_MEMSTICK/GAME/MCPSP/EBOOT.PBP" \
             > "$RUNNER_TEMP/ppsspp.log" 2>&1 &
           PID=$!
-          for t in 20 40 60 80 100 120 140 160; do
+          for t in $(seq 20 20 900); do
             sleep 20
             import -window root "shots/f_${t}s.png" 2>/dev/null && echo "captured ${t}s"
             if ! kill -0 $PID 2>/dev/null; then echo "PPSSPP exited before ${t}s"; break; fi
