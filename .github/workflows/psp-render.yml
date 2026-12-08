@@ -109,9 +109,11 @@ jobs:
           [ -x "$APP" ] || APP="$RUNNER_TEMP/squashfs-root/usr/bin/PPSSPPSDL"
           echo "using: $APP"
           mkdir -p shots
+          # With --root, the boot path is memstick-relative. Absolute paths get
+          # re-prefixed with ms0:/ -> "ms0:/PSP/GAME/MCPSP/<abspath>".
           "$APP" --escape-exit --windowed \
                  --root="$MS" \
-                 "$MS/PSP/GAME/MCPSP/EBOOT.PBP" \
+                 "PSP/GAME/MCPSP/EBOOT.PBP" \
             > "$RUNNER_TEMP/ppsspp.log" 2>&1 &
           PID=$!
           for t in 15 30 45 60 75 90; do
