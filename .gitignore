@@ -1,0 +1,9 @@
+backup/
+work/
+ref/
+analysis/
+mcpsp/
+mc1710/
+shared/
+deliver/
+*_deliver.PBP
