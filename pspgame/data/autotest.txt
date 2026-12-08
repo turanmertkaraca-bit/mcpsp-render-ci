@@ -1,0 +1,11 @@
+wait 600
+press CROSS
+wait 60
+press DOWN
+wait 20
+press CROSS
+wait 900
+press LEFT
+wait 30
+press LTRIGGER
+wait 600
