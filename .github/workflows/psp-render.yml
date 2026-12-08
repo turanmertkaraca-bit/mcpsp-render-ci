@@ -1,8 +1,8 @@
 name: PSP render test
 
-# Renders MCPSP under PPSSPP on a runner (xvfb + Mesa llvmpipe) and commits the
-# screenshots + logs back into the repo under out/, so the results are readable
-# without downloading artifacts. The build sandbox has no GL stack; runners do.
+# Renders MCPSP under PPSSPP on a runner (Xvfb + Mesa llvmpipe) and commits the
+# frames + log back into the repo under out/, so results are readable without
+# downloading artifacts. The build sandbox has no GL stack; runners do.
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -27,22 +27,22 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             xvfb libgl1-mesa-dri libgl1 libgles2 libegl1 \
-            libsdl2-2.0-0 imagemagick file wget unzip curl libfuse2 2>&1 | tail -5
-          echo "--- diag ---"
-          ls /usr/share/X11/xkb >/dev/null && echo xkb ok
-          which Xvfb import file curl
+            libsdl2-2.0-0 imagemagick file curl unzip 2>&1 | tail -3
+          echo "--- tools ---"
+          command -v Xvfb import file curl
 
-      - name: Get PPSSPP
+      - name: Fetch PPSSPP AppImage (real asset name)
         run: |
           set -x
           cd "$RUNNER_TEMP"
-          curl -fL --retry 3 --retry-delay 2 -o PPSSPP.AppImage \
-            https://github.com/hrydgard/ppsspp/releases/download/v1.17.1/PPSSPP_linux_x86_64.AppImage
-          ls -la PPSSPP.AppImage
-          chmod +x PPSSPP.AppImage
-          ./PPSSPP.AppImage --appimage-extract >/dev/null 2>&1 || true
-          ls -la squashfs-root/AppRun 2>/dev/null || echo "EXTRACT FAILED"
-          find squashfs-root -maxdepth 2 -name 'PPSSPPSDL*' -o -maxdepth 2 -name 'ppsspp*' 2>/dev/null | head
+          URL="https://github.com/hrydgard/ppsspp/releases/download/v1.20.4/PPSSPP-v1.20.4-anylinux-x86_64.AppImage"
+          curl -fL --retry 3 --retry-delay 3 -o pp.AppImage "$URL"
+          ls -la pp.AppImage
+          chmod +x pp.AppImage
+          # Extract instead of FUSE-mounting: more reliable in containers.
+          ./pp.AppImage --appimage-extract > extract.log 2>&1 || { echo "EXTRACT FAILED"; tail -20 extract.log; }
+          ls squashfs-root/AppRun squashfs-root/usr/bin/PPSSPPSDL 2>/dev/null || true
+          find squashfs-root -maxdepth 3 -type f -name 'PPSSPP*' | head
 
       - name: Lay out memstick
         run: |
@@ -51,39 +51,43 @@ jobs:
           mkdir -p "$MS/PSP/GAME/MCPSP/data"
           cp pspgame/EBOOT.PBP "$MS/PSP/GAME/MCPSP/EBOOT.PBP"
           cp -r pspgame/data/. "$MS/PSP/GAME/MCPSP/data/"
-          du -sh "$MS"; ls "$MS/PSP/GAME/MCPSP"
+          du -sh "$MS"
 
-      - name: Run PPSSPP under Xvfb and capture
+      - name: Run PPSSPP under Xvfb, capture frames
         run: |
           set -x
           export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
           MS="$RUNNER_TEMP/memstick"
-          Xvfb :99 -screen 0 1280x720x24 &
+          Xvfb :99 -screen 0 480x272x24 -nolisten tcp &
           sleep 3
           export DISPLAY=:99
           APP="$RUNNER_TEMP/squashfs-root/AppRun"
-          [ -x "$APP" ] || APP="$RUNNER_TEMP/PPSSPP.AppImage"
+          [ -x "$APP" ] || APP="$RUNNER_TEMP/squashfs-root/usr/bin/PPSSPPSDL"
+          echo "using: $APP"
           mkdir -p shots
-          ( "$APP" "$MS/PSP/GAME/MCPSP/EBOOT.PBP" > "$RUNNER_TEMP/ppsspp.log" 2>&1 ) &
+          # --escape-exit so we can quit cleanly; positional path boots the EBOOT.
+          "$APP" --escape-exit --windowed --appendconfig=/dev/null \
+                 "$MS/PSP/GAME/MCPSP/EBOOT.PBP" > "$RUNNER_TEMP/ppsspp.log" 2>&1 &
           PID=$!
-          for t in 20 40 60 80; do
-            sleep 20
-            import -window root "shots/shot_${t}s.png" 2>/dev/null && echo "captured ${t}s"
+          for t in 15 30 45 60 75 90; do
+            sleep 15
+            import -window root "shots/f_${t}s.png" 2>/dev/null && echo "captured ${t}s"
           done
-          kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null || true
-          echo "=========== log tail ==========="
-          tail -80 "$RUNNER_TEMP/ppsspp.log"
+          kill $PID 2>/dev/null; sleep 3; kill -9 $PID 2>/dev/null || true
+          echo "===== log tail ====="; tail -60 "$RUNNER_TEMP/ppsspp.log"
+          ls -la shots
 
-      - name: Commit results back to the repo
+      - name: Commit results to out/
         if: always()
         run: |
           set -x
           mkdir -p out
-          cp -v shots/*.png out/ 2>/dev/null || true
-          cp -v "$RUNNER_TEMP/ppsspp.log" out/ppsspp.log 2>/dev/null || true
+          cp -f shots/*.png out/ 2>/dev/null || true
+          cp -f "$RUNNER_TEMP/ppsspp.log" out/ppsspp.log 2>/dev/null || true
+          cp -f "$RUNNER_TEMP/extract.log" out/extract.log 2>/dev/null || true
           ls -la out
-          git config user.name "ci"
-          git config user.email "ci@local"
+          git config user.name ci; git config user.email ci@local
           git add -f out
           git commit -m "ci: render results" || echo "nothing to commit"
-          git push || echo "push failed"
+          git push origin HEAD:main || echo "push failed"
