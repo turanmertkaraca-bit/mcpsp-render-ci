@@ -60,16 +60,15 @@ jobs:
           echo "--- software rasterizer files ---"
           ls -la /usr/lib/x86_64-linux-gnu/dri/swrast_dri.so /usr/lib/x86_64-linux-gnu/dri/kms_swrast_dri.so 2>&1
 
-      - name: Pin HOME for every later step
+      - name: Pin memstick path
         run: |
-          mkdir -p "$RUNNER_TEMP/home"
-          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
-          echo "PSP_MEMSTICK=$RUNNER_TEMP/home/.config/ppsspp/PSP" >> "$GITHUB_ENV"
+          echo "PSP_MEMSTICK=$HOME/.config/ppsspp/PSP" >> "$GITHUB_ENV"
+          echo "resolved PSP_MEMSTICK=$HOME/.config/ppsspp/PSP"
 
       - name: Lay out memstick inside PPSSPP's own PSP dir
         run: |
           set -eux
-          MS="$HOME/.config/ppsspp/PSP"
+          MS="$PSP_MEMSTICK"
           mkdir -p "$MS/GAME/MCPSP/data"
           cp pspgame/EBOOT.PBP "$MS/GAME/MCPSP/EBOOT.PBP"
           cp -r pspgame/data/. "$MS/GAME/MCPSP/data/"
@@ -77,7 +76,7 @@ jobs:
 
       - name: Configure PPSSPP for software GL
         run: |
-          MS="$HOME/.config/ppsspp/PSP"
+          MS="$PSP_MEMSTICK"
           mkdir -p "$MS/SYSTEM"
           cat > "$MS/SYSTEM/ppsspp.ini" <<'INI'
           [General]
@@ -112,11 +111,14 @@ jobs:
           APP="$RUNNER_TEMP/squashfs-root/AppRun"
           [ -x "$APP" ] || APP="$RUNNER_TEMP/squashfs-root/usr/bin/PPSSPPSDL"
           echo "using: $APP"
+          echo "PSP_MEMSTICK=$PSP_MEMSTICK"
+          ls -la "$PSP_MEMSTICK/GAME/MCPSP/" || echo "MISSING GAME DIR"
+          test -f "$PSP_MEMSTICK/GAME/MCPSP/EBOOT.PBP" && echo "EBOOT present" || echo "EBOOT MISSING"
           mkdir -p shots
           # PPSSPP's memstick is $HOME/.config/ppsspp/PSP, so the game lives in
           # PSP/GAME/MCPSP there and we boot it by absolute host path (no --root).
           "$APP" --escape-exit --windowed \
-                 "$HOME/.config/ppsspp/PSP/GAME/MCPSP/EBOOT.PBP" \
+                 "$PSP_MEMSTICK/GAME/MCPSP/EBOOT.PBP" \
             > "$RUNNER_TEMP/ppsspp.log" 2>&1 &
           PID=$!
           for t in 15 30 45 60 75 90; do
