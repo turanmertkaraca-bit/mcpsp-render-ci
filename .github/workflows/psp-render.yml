@@ -28,7 +28,8 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             xvfb libgl1-mesa-dri libgl1 libgles2 libegl1 \
             libsdl2-2.0-0 imagemagick file curl unzip \
-            pulseaudio pulseaudio-utils alsa-utils 2>&1 | tail -3
+            pulseaudio pulseaudio-utils alsa-utils mesa-utils libglx-mesa0 \
+            libglapi-mesa libdrm2 xauth x11-utils 2>&1 | tail -3
           echo "--- tools ---"
           command -v Xvfb import file curl
 
@@ -54,6 +55,20 @@ jobs:
           cp -r pspgame/data/. "$MS/PSP/GAME/MCPSP/data/"
           du -sh "$MS"
 
+      - name: Probe GL availability (diagnostic)
+        run: |
+          set -x
+          export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+          Xvfb :98 -screen 0 480x272x24 +extension GLX +render -nolisten tcp &
+          sleep 4
+          export DISPLAY=:98
+          xdpyinfo 2>/dev/null | grep -i -A2 glx || echo "NO GLX EXTENSION"
+          glxinfo -B 2>&1 | head -25 || true
+          echo "--- try wgl/none: eglinfo if present ---"
+          command -v eglinfo && (eglinfo 2>&1 | head -20) || echo "no eglinfo"
+          echo "--- software rasterizer files ---"
+          ls -la /usr/lib/x86_64-linux-gnu/dri/swrast_dri.so /usr/lib/x86_64-linux-gnu/dri/kms_swrast_dri.so 2>&1
+
       - name: Configure PPSSPP for software GL
         run: |
           mkdir -p "$RUNNER_TEMP/home/.config/ppsspp/PSP/SYSTEM"
@@ -72,9 +87,11 @@ jobs:
         run: |
           set -x
           export HOME="$RUNNER_TEMP/home"
-          export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
-          export MESA_LOADER_DRIVER_OVERRIDE=swrast
-          export LIBGL_DRIVERS_PATH=/usr/lib/x86_64-linux-gnu/dri
+          # NOTE: do NOT set LIBGL_DRIVERS_PATH or MESA_LOADER_DRIVER_OVERRIDE.
+          # Overriding the driver search path makes GLX fall back to drisw and
+          # die with "glx: failed to create drisw screen". Plain llvmpipe via
+          # libgl1-mesa-dri works once Xvfb advertises GLX.
+          export LIBGL_ALWAYS_SOFTWARE=1
           export SDL_VIDEODRIVER=x11
           MS="$RUNNER_TEMP/memstick"
           pulseaudio --start --exit-idle-time=-1 -L "module-null-sink sink_name=null" \
@@ -83,8 +100,11 @@ jobs:
             > "$RUNNER_TEMP/xvfb.log" 2>&1 &
           sleep 4
           export DISPLAY=:99
-          echo "--- glxinfo ---"
+          echo "--- glxinfo on :99 ---"
           (glxinfo -B 2>&1 | head -20) || true
+          echo "--- dri drivers ---"; ls /usr/lib/x86_64-linux-gnu/dri/ 2>/dev/null | head
+          echo "--- glx extension advertised? ---"
+          (xdpyinfo -display :99 2>/dev/null | grep -i glx) || echo "no glx ext"
           APP="$RUNNER_TEMP/squashfs-root/AppRun"
           [ -x "$APP" ] || APP="$RUNNER_TEMP/squashfs-root/usr/bin/PPSSPPSDL"
           echo "using: $APP"
