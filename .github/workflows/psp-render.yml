@@ -54,36 +54,51 @@ jobs:
           cp -r pspgame/data/. "$MS/PSP/GAME/MCPSP/data/"
           du -sh "$MS"
 
+      - name: Configure PPSSPP for software GL
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.config/ppsspp/PSP/SYSTEM"
+          cat > "$RUNNER_TEMP/home/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" <<'INI'
+          [General]
+          IniVersion = 3
+          [Graphics]
+          GraphicsBackend = 0
+          [SystemParam]
+          INI
+          cat "$RUNNER_TEMP/home/.config/ppsspp/PSP/SYSTEM/ppsspp.ini"
+          echo "--- mesa dri drivers present ---"
+          ls /usr/lib/x86_64-linux-gnu/dri/ | head
+
       - name: Run PPSSPP under Xvfb, capture frames
         run: |
           set -x
+          export HOME="$RUNNER_TEMP/home"
           export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
-          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
-          # PPSSPP aborts at SDL_Init if it cannot open an audio device, so give
-          # it a real (null-sink) PulseAudio server rather than SDL_AUDIODRIVER.
+          export MESA_LOADER_DRIVER_OVERRIDE=swrast
+          export LIBGL_DRIVERS_PATH=/usr/lib/x86_64-linux-gnu/dri
+          export SDL_VIDEODRIVER=x11
+          MS="$RUNNER_TEMP/memstick"
           pulseaudio --start --exit-idle-time=-1 -L "module-null-sink sink_name=null" \
             --log-target=file:"$RUNNER_TEMP/pulse.log" || true
-          sleep 2
-          pactl info 2>&1 | head -5 || true
-          echo "sdl audio driver: ${SDL_AUDIODRIVER:-<unset>}"
-          MS="$RUNNER_TEMP/memstick"
-          Xvfb :99 -screen 0 480x272x24 -nolisten tcp &
-          sleep 3
+          Xvfb :99 -screen 0 480x272x24 +extension GLX +render -nolisten tcp \
+            > "$RUNNER_TEMP/xvfb.log" 2>&1 &
+          sleep 4
           export DISPLAY=:99
+          echo "--- glxinfo ---"
+          (glxinfo -B 2>&1 | head -20) || true
           APP="$RUNNER_TEMP/squashfs-root/AppRun"
           [ -x "$APP" ] || APP="$RUNNER_TEMP/squashfs-root/usr/bin/PPSSPPSDL"
           echo "using: $APP"
           mkdir -p shots
-          # --escape-exit so we can quit cleanly; positional path boots the EBOOT.
-          "$APP" --escape-exit --windowed --appendconfig=/dev/null \
-                 "$MS/PSP/GAME/MCPSP/EBOOT.PBP" > "$RUNNER_TEMP/ppsspp.log" 2>&1 &
+          "$APP" --escape-exit --windowed "$MS/PSP/GAME/MCPSP/EBOOT.PBP" \
+            > "$RUNNER_TEMP/ppsspp.log" 2>&1 &
           PID=$!
           for t in 15 30 45 60 75 90; do
             sleep 15
             import -window root "shots/f_${t}s.png" 2>/dev/null && echo "captured ${t}s"
+            if ! kill -0 $PID 2>/dev/null; then echo "PPSSPP exited before ${t}s"; break; fi
           done
-          kill $PID 2>/dev/null; sleep 3; kill -9 $PID 2>/dev/null || true
-          echo "===== log tail ====="; tail -60 "$RUNNER_TEMP/ppsspp.log"
+          kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null || true
+          echo "===== log tail ====="; tail -40 "$RUNNER_TEMP/ppsspp.log"
           ls -la shots
 
       - name: Commit results to out/
