@@ -138,6 +138,7 @@ jobs:
           cp -f shots/*.png out/ 2>/dev/null || true
           cp -f "$RUNNER_TEMP/ppsspp.log" out/ppsspp.log 2>/dev/null || true
           cp -f "$RUNNER_TEMP/extract.log" out/extract.log 2>/dev/null || true
+          find "$HOME/.config/ppsspp" -name 'inv_diag.txt' -exec cp -f {} out/ \; 2>/dev/null || true
           ls -la out
           git config user.name ci; git config user.email ci@local
           git add -f out
