@@ -1,3 +1,0 @@
-preview called mx=184.5 my=77.5 scale=1.5 skinTex=0x8c72278
-preview called mx=184.5 my=77.5 scale=1.5 skinTex=0x8c72278
-preview called mx=184.5 my=77.5 scale=1.5 skinTex=0x8c72278
