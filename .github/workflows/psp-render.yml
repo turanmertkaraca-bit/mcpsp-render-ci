@@ -1,15 +1,39 @@
 name: PSP render test
 
-# Renders MCPSP under PPSSPP on a runner (Xvfb + Mesa llvmpipe) and commits the
-# frames + log back into the repo under out/, so results are readable without
-# downloading artifacts. The build sandbox has no GL stack; runners do.
+# Renders MCPSP under PPSSPP on a runner (Xvfb + Mesa llvmpipe), then renders a
+# PASS/FAIL verdict on it. The build sandbox has no GL stack; runners do.
+#
+# What it gates on (see tools/report.py for the thresholds):
+#   * CRASH  -- PPSSPP's exit status, with "we killed it ourselves at the end of
+#               the capture window" told apart from "it died on its own".
+#   * HANG   -- md5 of every captured frame. A byte-identical tail is compared
+#               against the game's own frame counter from out/diag.txt, so a
+#               legitimately static menu is STAGNANT_BUT_ALIVE, not HUNG.
+#   * LEAK   -- least-squares slope of mallinfo().uordblks over the run
+#               (bytes/minute), peak heap, and the low-water mark of
+#               sceKernelTotalFreeMemSize().
+# The game writes that telemetry itself (mcpsp/src/util/diag.cpp) and only when
+# data/autotest.txt sits next to the EBOOT, so no delivery build emits it.
+# Results are committed under out/ like before, so they are readable in the repo.
 
 on:
   workflow_dispatch:
+    inputs:
+      autotest:
+        description: 'Autotest script to run (path under ci/)'
+        required: false
+        default: 'ci/autotest_inventory_direct.txt'
+      hang_frames:
+        description: 'Identical trailing frames that count as a hang'
+        required: false
+        default: '6'
   push:
     paths:
       - 'pspgame/**'
       - 'ci/**'
+      - 'tools/report.py'
+      - 'mcpsp/src/util/diag.*'
+      - 'mcpsp/src/main.cpp'
       - '.github/workflows/psp-render.yml'
 
 permissions:
@@ -65,6 +89,21 @@ jobs:
           echo "PSP_MEMSTICK=$HOME/.config/ppsspp/PSP" >> "$GITHUB_ENV"
           echo "resolved PSP_MEMSTICK=$HOME/.config/ppsspp/PSP"
 
+      - name: Verify the EBOOT carries the telemetry build
+        # A stale pspgame/EBOOT.PBP without diag.cpp would silently produce no
+        # telemetry; fail loudly here instead of 11 minutes later.
+        run: |
+          set -eux
+          AUTOTEST="${{ github.event.inputs.autotest }}"
+          AUTOTEST="${AUTOTEST:-ci/autotest_inventory_direct.txt}"
+          test -f "$AUTOTEST" || { echo "MISSING autotest script: $AUTOTEST"; exit 1; }
+          echo "AUTOTEST_SCRIPT=$AUTOTEST" >> "$GITHUB_ENV"
+          echo "chosen autotest: $AUTOTEST"
+          grep -c . "$AUTOTEST" || { echo "autotest script is empty"; exit 1; }
+          test -f pspgame/EBOOT.PBP || { echo "MISSING pspgame/EBOOT.PBP"; exit 1; }
+          grep -a -c "MCPSP diag v1" pspgame/EBOOT.PBP \
+            || { echo "EBOOT has no diag telemetry -- rebuild and copy mcpsp/EBOOT.PBP over pspgame/EBOOT.PBP"; exit 1; }
+
       - name: Lay out memstick inside PPSSPP's own PSP dir
         run: |
           set -eux
@@ -72,7 +111,12 @@ jobs:
           mkdir -p "$MS/GAME/MCPSP/data"
           cp pspgame/EBOOT.PBP "$MS/GAME/MCPSP/EBOOT.PBP"
           cp -r pspgame/data/. "$MS/GAME/MCPSP/data/"
+          # The chosen script becomes data/autotest.txt: this is the switch that
+          # arms both scripted input and the diag telemetry.
+          cp "$AUTOTEST_SCRIPT" "$MS/GAME/MCPSP/data/autotest.txt"
           du -sh "$MS"; find "$MS/GAME/MCPSP" -maxdepth 1
+          echo "--- autotest.txt that will run ---"
+          cat "$MS/GAME/MCPSP/data/autotest.txt"
 
       - name: Configure PPSSPP for software GL
         run: |
@@ -89,6 +133,9 @@ jobs:
           ls /usr/lib/x86_64-linux-gnu/dri/ | head
 
       - name: Run PPSSPP under Xvfb, capture frames
+        # Exit status is recorded to a file, NOT left to the shell: the loop
+        # below kills PPSSPP deliberately at the end of the window, and the crash
+        # gate has to be able to tell those two cases apart.
         run: |
           set -x
           # NOTE: do NOT set LIBGL_DRIVERS_PATH or MESA_LOADER_DRIVER_OVERRIDE.
@@ -115,31 +162,163 @@ jobs:
           ls -la "$PSP_MEMSTICK/GAME/MCPSP/" || echo "MISSING GAME DIR"
           test -f "$PSP_MEMSTICK/GAME/MCPSP/EBOOT.PBP" && echo "EBOOT present" || echo "EBOOT MISSING"
           mkdir -p shots
+          : > shots/pixelhash.txt
+          # Default in case we never get as far as launching PPSSPP: the verdict
+          # step below always reads this file.
+          printf 'RC=unknown\nDIED_EARLY=1\nKILLED_BY_US=0\nLAST_CAPTURE=0\n' \
+            > "$RUNNER_TEMP/exit_status.txt"
+
           # PPSSPP's memstick is $HOME/.config/ppsspp/PSP, so the game lives in
           # PSP/GAME/MCPSP there and we boot it by absolute host path (no --root).
           "$APP" --escape-exit --windowed \
                  "$PSP_MEMSTICK/GAME/MCPSP/EBOOT.PBP" \
             > "$RUNNER_TEMP/ppsspp.log" 2>&1 &
           PID=$!
+
+          # Watch for a dead process and for the telemetry file going quiet.
+          DIAG="$PSP_MEMSTICK/GAME/MCPSP/diag.txt"
+          KILLED_BY_US=0
+          DIED_EARLY=0
+          last_capture=0
           for t in $(seq 20 20 900); do
             sleep 20
-            import -window root "shots/f_${t}s.png" 2>/dev/null && echo "captured ${t}s"
-            if ! kill -0 $PID 2>/dev/null; then echo "PPSSPP exited before ${t}s"; break; fi
+            if import -window root "shots/f_${t}s.png" 2>/dev/null; then
+              echo "captured ${t}s"
+              last_capture=$t
+              # Hash the PIXELS, not the file: PNG containers carry creation
+              # metadata chunks that differ between two byte-identical frames,
+              # which would defeat the md5 hang gate. `convert png -> rgb` is
+              # deterministic.
+              H=$(convert "shots/f_${t}s.png" -depth 8 rgb:- 2>/dev/null | md5sum | cut -d' ' -f1)
+              [ -n "$H" ] && echo "${t} $H" >> shots/pixelhash.txt
+            fi
+            if ! kill -0 $PID 2>/dev/null; then
+              wait $PID; RC=$?
+              echo "PPSSPP exited early before ${t}s with status $RC"
+              DIED_EARLY=1
+              break
+            fi
+            if [ -f "$DIAG" ]; then
+              echo "diag: $(grep -c 'event=' "$DIAG" 2>/dev/null || echo 0) rows, last: $(tail -1 "$DIAG" 2>/dev/null | cut -c1-120)"
+            fi
           done
-          kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null || true
+
+          if [ "$DIED_EARLY" = "0" ]; then
+            # Deliberate stop at the end of the window. Give it the graceful
+            # path first so the shutdown telemetry row can be written.
+            kill -TERM $PID 2>/dev/null || true
+            for i in $(seq 1 20); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+            if kill -0 $PID 2>/dev/null; then kill -9 $PID 2>/dev/null || true; fi
+            wait $PID; RC=$?
+            KILLED_BY_US=1
+            echo "stopped by harness after ${last_capture}s, exit status $RC"
+          fi
+
+          echo "RC=$RC" > "$RUNNER_TEMP/exit_status.txt"
+          echo "DIED_EARLY=$DIED_EARLY" >> "$RUNNER_TEMP/exit_status.txt"
+          echo "KILLED_BY_US=$KILLED_BY_US" >> "$RUNNER_TEMP/exit_status.txt"
+          echo "LAST_CAPTURE=$last_capture" >> "$RUNNER_TEMP/exit_status.txt"
+          cat "$RUNNER_TEMP/exit_status.txt"
+
           echo "===== log tail ====="; tail -40 "$RUNNER_TEMP/ppsspp.log"
+          echo "===== diag tail ====="; tail -20 "$DIAG" 2>/dev/null || echo "no diag.txt written"
+          echo "===== pixel hashes ====="; cat shots/pixelhash.txt 2>/dev/null | tail -10
           ls -la shots
 
-      - name: Commit results to out/
+      - name: Collect artifacts into out/
         if: always()
         run: |
           set -x
           mkdir -p out
+          rm -f out/*.png out/ppsspp.log out/extract.log out/diag.txt out/verdict.txt
           cp -f shots/*.png out/ 2>/dev/null || true
           cp -f "$RUNNER_TEMP/ppsspp.log" out/ppsspp.log 2>/dev/null || true
           cp -f "$RUNNER_TEMP/extract.log" out/extract.log 2>/dev/null || true
+          cp -f "$RUNNER_TEMP/exit_status.txt" out/exit_status.txt 2>/dev/null || true
+          # Pixel hashes travel with the frames: the hang gate reads this instead
+          # of md5-ing the PNG containers (see the capture loop).
+          cp -f shots/pixelhash.txt out/pixelhash.txt 2>/dev/null || true
+          # The game's own telemetry, written next to the EBOOT on the memstick.
+          cp -f "$PSP_MEMSTICK/GAME/MCPSP/diag.txt" out/diag.txt 2>/dev/null \
+            || echo "NO TELEMETRY FILE -- the game never armed diag (autotest.txt missing?)"
           ls -la out
+
+      - name: Verdict (crash + hang + leak gate)
+        id: verdict
+        if: always()
+        run: |
+          set +e
+          eval "$(grep -E '^(RC|DIED_EARLY|KILLED_BY_US|LAST_CAPTURE)=' "$RUNNER_TEMP/exit_status.txt" 2>/dev/null | sed 's/^/export /')"
+          RC="${RC:-unknown}"
+          echo "exit status from PPSSPP: RC=$RC DIED_EARLY=${DIED_EARLY:-?} KILLED_BY_US=${KILLED_BY_US:-?}"
+
+          # One capture every 20s (seq 20 20 900 -> 45 of them). Expect exactly
+          # as many as the window got through; a short count is a WARN, while the
+          # crash path is what FAILs.
+          EXPECT=45
+          case "${LAST_CAPTURE:-}" in
+            ''|*[!0-9]*) ;;
+            *) [ "$LAST_CAPTURE" -ge 20 ] && EXPECT=$(( LAST_CAPTURE / 20 )) ;;
+          esac
+          echo "expecting $EXPECT captures"
+
+          ARGS="--diag out/diag.txt --shots out --expect-frames $EXPECT --summary out/verdict.md"
+          HANG_FRAMES="${{ github.event.inputs.hang_frames }}"
+          ARGS="$ARGS --hang-frames ${HANG_FRAMES:-6}"
+          case "$RC" in
+            ''|*[!0-9]*) echo "no numeric exit status recorded; crash gate skipped" ;;
+            *)           ARGS="$ARGS --exit-status $RC" ;;
+          esac
+          if [ "${KILLED_BY_US:-0}" = "1" ]; then ARGS="$ARGS --killed-by-us"; fi
+
+          python3 tools/report.py $ARGS
+          VERDICT=$?
+          # PPSSPP dying before the capture window closed is a failure on its
+          # own, unless it exited 0 (then the *game* quit early -- the autotest
+          # walked into a Quit button -- which report.py flags as a WARN).
+          if [ "${DIED_EARLY:-0}" = "1" ] && [ "$RC" != "0" ]; then VERDICT=1; fi
+          if [ "$VERDICT" = "0" ]; then echo "PASS" > out/verdict.txt; else echo "FAIL" > out/verdict.txt; fi
+          echo "report.py exit code: $VERDICT" >> out/verdict.txt
+          {
+            echo ""
+            if [ "${DIED_EARLY:-0}" = "1" ]; then
+              echo "PPSSPP stopped before the capture window closed (status $RC)."
+            else
+              echo "PPSSPP ran the full capture window (last capture ${LAST_CAPTURE:-?}s)."
+            fi
+          } >> out/verdict.txt
+
+          if [ -f "$GITHUB_STEP_SUMMARY" ] && [ -f out/verdict.md ]; then
+            cat out/verdict.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "${DIED_EARLY:-0}" = "1" ] && [ "$RC" != "0" ]; then
+            echo "::error::PPSSPP exited early with status $RC -- possible crash/hang"
+          elif [ "${DIED_EARLY:-0}" = "1" ]; then
+            echo "::warning::PPSSPP exited 0 before the window closed -- the game quit itself"
+          fi
+          exit $VERDICT
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: psp-render-${{ github.run_number }}
+          path: |
+            out/
+            ${{ runner.temp }}/ppsspp.log
+            ${{ runner.temp }}/xvfb.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit results to out/
+        # Kept from the original workflow: results are readable in the repo.
+        # Always runs, even when the verdict failed -- a failing run is exactly
+        # the one whose frames you want to look at.
+        if: always()
+        run: |
+          set -x
           git config user.name ci; git config user.email ci@local
           git add -f out
-          git commit -m "ci: render results" || echo "nothing to commit"
+          git commit -m "ci: render results (verdict: $(head -1 out/verdict.txt 2>/dev/null || echo unknown)) -- $(date -u +%FT%TZ)" \
+            || echo "nothing to commit"
           git push origin HEAD:main || echo "push failed"

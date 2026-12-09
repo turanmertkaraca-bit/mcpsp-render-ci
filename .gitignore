@@ -7,3 +7,6 @@ mc1710/
 shared/
 deliver/
 *_deliver.PBP
+
+# Autotest scripts are injected by CI from ci/; never ship one in a delivery build.
+pspgame/data/autotest.txt

@@ -1,0 +1,71 @@
+# ---------------------------------------------------------------------------
+# MCPSP autotest: reach the in-game inventory DIRECTLY (no hotbar scrolling).
+#
+# This is the script the harness runs by default. It uses the LOGICAL action
+# ACT_INVENTORY. Layout 0 leaves that action unbound, so the script injects the
+# ACT_INVENTORY bit itself and the game's `pressed & ACT_INVENTORY` branch opens
+# the UI -- no hotbar scrolling, no LTRIGGER sentinel. It therefore works both
+# before and after agent 2 fixes the LTRIGGER/open-inventory binding, which is
+# the whole point of using the logical name instead of a raw button.
+#
+# Frame budget: ~7300 frames total. At the ~20 fps llvmpipe manages this lands
+# the inventory around the 5-6 minute mark, leaving ~9 minutes of idle in the
+# 900 s capture window for the leak slope to measure.
+#
+# Every `mark` becomes a row in out/diag.txt (`event=<name>`), so a run that dies
+# halfway shows exactly where it got to. See ci/README.md.
+# ---------------------------------------------------------------------------
+wait 420            # Mojang splash (~4 s, auto) + title screen settle
+mark at_title
+
+press CROSS         # Play -> world list
+wait 60
+mark at_worlds
+
+press CROSS         # no saved worlds -> "Create new world" form
+wait 60
+mark at_create
+
+# Focus starts on the Name row; DOWN walks Name -> Survival -> Creative ->
+# Create, and further DOWNs are no-ops on Create, so extra repeats are safe.
+press DOWN
+wait 20
+press DOWN
+wait 20
+press DOWN
+wait 20
+press CROSS         # create the world and enter it
+mark creating_world
+wait 3000            # terrain generation + drop into the world
+mark in_game
+
+# --- direct binding, no workaround -----------------------------------------
+# Two attempts: if worldgen outran the wait above, the first press lands on the
+# generating screen and is ignored, and the second opens the inventory. If the
+# first one already worked, the second is a no-op on layout 0 (LTRIGGER only
+# steps the slot while the inventory is up).
+press ACT_INVENTORY
+wait 120
+mark inventory_attempt1
+
+press ACT_INVENTORY
+wait 180
+mark inventory_open
+
+# Move the cursor so the captured frame is provably not a frozen image.
+press DOWN
+wait 20
+press DOWN
+wait 20
+press RIGHT
+wait 30
+mark inventory_cursor_moved
+
+# Close it: the teardown path is where leaks usually show up.
+press CIRCLE
+wait 90
+mark inventory_closed
+
+# Long idle in the world: this is the quiet tail the leak slope is fitted to.
+wait 3400
+mark settled

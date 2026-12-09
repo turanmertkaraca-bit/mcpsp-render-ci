@@ -1,0 +1,52 @@
+# ---------------------------------------------------------------------------
+# FALLBACK ONLY -- prefer ci/autotest_inventory_direct.txt.
+#
+# Why this exists
+# ---------------
+# player.cpp currently opens the inventory on:
+#     (pressed & PSP_CTRL_LTRIGGER) && inventory->selected == HOTBAR_SLOTS
+# i.e. LTRIGGER only works once the hotbar selection has been scrolled PAST the
+# last real slot onto the sentinel HOTBAR_SLOTS (8). On a fresh world the
+# selection is 0, so a bare LTRIGGER does nothing and `press LEFT` on slot 0
+# wraps the selection to the sentinel. That is the workaround the old script
+# carried. It is what agent 2 is fixing.
+#
+# This file is kept so the buggy path keeps getting exercised: if the fix
+# regresses, this script still opens the inventory and the direct script stops
+# working, which localises the breakage immediately.
+# ---------------------------------------------------------------------------
+wait 420            # Mojang splash (~4 s, auto) + title screen settle
+mark at_title
+
+press CROSS         # Play -> world list
+wait 60
+mark at_worlds
+
+press CROSS         # no saved worlds -> "Create new world" form
+wait 60
+mark at_create
+
+press DOWN
+wait 20
+press DOWN
+wait 20
+press DOWN
+wait 20
+press CROSS         # create the world and enter it
+mark creating_world
+wait 3000
+mark in_game
+
+# --- the workaround: scroll the hotbar selection onto the sentinel ----------
+press LEFT          # selection 0 -> HOTBAR_SLOTS (8)
+wait 30
+press LTRIGGER      # now the sentinel guard passes
+wait 180
+mark inventory_open
+
+press CIRCLE
+wait 90
+mark inventory_closed
+
+wait 3400
+mark settled

@@ -1,0 +1,38 @@
+# TEMPLATE -- copy this as the basis for any other screen.
+#
+# Shape every script must have for the harness to judge it:
+#   reach the screen -> mark -> interact -> mark -> LONG IDLE -> mark
+# The long idle tail is what gives the leak slope clean data and what lets
+# report.py tell "legitimately static screen" from "hung loop": pixels identical
+# + frame counter climbing = fine; pixels identical + frame counter frozen = HUNG.
+# ---------------------------------------------------------------------------
+wait 420            # Mojang splash (~4 s, auto) + title screen settle
+mark at_title
+
+press CROSS         # Play -> world list
+wait 60
+mark at_worlds
+
+press CROSS         # no saved worlds -> "Create new world" form
+wait 60
+mark at_create
+
+press DOWN
+wait 20
+press DOWN
+wait 20
+press DOWN
+wait 20
+press CROSS         # create the world and enter it
+mark creating_world
+wait 3000
+mark in_game
+
+# --- navigate to the target screen here ------------------------------------
+# Placeholder: this opens the inventory. Replace with the real chest sequence.
+press ACT_INVENTORY
+wait 180
+mark target_open
+
+wait 3400
+mark settled
