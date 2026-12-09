@@ -1,0 +1,25 @@
+# MCPSP diag v1 -- tab-free key=value rows, parsed by tools/report.py
+# t=<wall s> frame=<monotonic main-loop iters> state=<screen[/overlay]>
+# heap=<malloc uordblks> arena=<malloc arena> peak=<max heap seen>
+# world/block/data/light=<world store bytes>
+# sysfree=<sceKernelTotalFreeMemSize now, KB> sysmin=<low-water, KB>
+# ents=<level entities> gs=<in-game seconds> frozen=<0|1> fps=<iters/s>
+# stalls=<iterations over 2s>
+# event=state|tick|stall|clean_exit
+t=3 frame=1 state=title heap=1261208 arena=1998592 peak=1261208 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=0 oom=0 stall=0 event=state
+t=10 frame=422 state=title heap=1262248 arena=1998592 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_title
+t=10 frame=425 state=worlds heap=1262248 arena=1998592 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
+t=11 frame=487 state=worlds heap=1262248 arena=1998592 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_worlds
+t=11 frame=490 state=create heap=1262248 arena=1998592 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
+t=12 frame=552 state=create heap=1262248 arena=1998592 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_create
+t=13 frame=627 state=game heap=213560 arena=589568 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
+t=14 frame=628 state=game heap=555736 arena=696064 peak=1262248 world=0 block=0 data=0 light=0 sysfree=700 sysmin=700 ents=0 gs=0 frozen=1 fps=5 oom=0 stall=0 event=creating_world
+t=42 frame=2427 state=game heap=5875032 arena=5881600 peak=5924120 world=0 block=0 data=0 light=0 sysfree=700 sysmin=700 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=tick
+t=63 frame=3630 state=game heap=12257576 arena=12549888 peak=12257576 world=5424192 block=3389440 data=1051712 light=720896 sysfree=700 sysmin=700 ents=17 gs=17 frozen=0 fps=56 oom=0 stall=0 event=in_game
+t=63 frame=3633 state=game.inv heap=12257576 arena=12549888 peak=12257576 world=5424192 block=3389440 data=1051712 light=720896 sysfree=700 sysmin=700 ents=17 gs=17 frozen=1 fps=60 oom=0 stall=0 event=state
+t=65 frame=3755 state=game.inv heap=12257576 arena=12549888 peak=12257576 world=5424192 block=3389440 data=1051712 light=720896 sysfree=700 sysmin=700 ents=17 gs=19 frozen=0 fps=60 oom=0 stall=0 event=inventory_attempt1
+t=68 frame=3940 state=game.inv heap=12257576 arena=12549888 peak=12257576 world=5424192 block=3389440 data=1051712 light=720896 sysfree=700 sysmin=700 ents=17 gs=22 frozen=0 fps=60 oom=0 stall=0 event=inventory_open
+t=69 frame=4023 state=game.inv heap=12257576 arena=12549888 peak=12257576 world=5424192 block=3389440 data=1051712 light=720896 sysfree=700 sysmin=700 ents=17 gs=23 frozen=0 fps=60 oom=0 stall=0 event=inventory_cursor_moved
+t=69 frame=4026 state=game heap=12257576 arena=12549888 peak=12257576 world=5424192 block=3389440 data=1051712 light=720896 sysfree=700 sysmin=700 ents=17 gs=23 frozen=0 fps=60 oom=0 stall=0 event=state
+t=71 frame=4118 state=game heap=12257576 arena=12549888 peak=12257576 world=5424192 block=3389440 data=1051712 light=720896 sysfree=700 sysmin=700 ents=17 gs=25 frozen=0 fps=60 oom=0 stall=0 event=inventory_closed
+t=100 frame=5917 state=game heap=12258744 arena=12549888 peak=12258744 world=5424320 block=3389440 data=1051840 light=720896 sysfree=700 sysmin=700 ents=20 gs=55 frozen=0 fps=60 oom=0 stall=0 event=tick
