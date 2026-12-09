@@ -1,0 +1,257 @@
+# MCPSP — Handoff for next session
+
+Minecraft Pocket Edition port for PSP, built from scratch in C++ (not the
+2.1 / 1.9.9 zips in `/shared`, those are unrelated reference builds). Goal is
+visual + gameplay parity with **1.7-style PC Java** (`/shared/client.jar.zip`).
+
+Read this before touching anything. It exists because a previous session burned
+many hours re-deriving the same facts.
+
+---
+
+## 1. Directory map (everything lives on the device, not in a repo root)
+
+Working dir: `/data/user/0/com.aistudio.spindle.mkrvxp/files/projects/playground`
+
+```
+mcpsp/          THE SOURCE. 439 .cpp/.h files, ~44k lines. Builds to mcpsp/EBOOT.PBP
+pspgame/        CI feed: only EBOOT.PBP + data/ (no audio). CI watches ONLY this.
+mcpsp/data/     assets (96 files, 88 MB) — gui, skins, lang, sound, fonts
+shared/         bind-mounted view of the PSP card (/shared on device)
+tools/          preview_inventory.py — offline inventory layout renderer
+out/            CI commits frames + logs here (f_15s.png … f_900s.png, ppsspp.log)
+work/           jar decompile scratch, optf reverse-engineering, EVIDENCE_INDEX.md
+ref/            optf/ (reference PSP build) + pc_art/
+backup/         tarballs of mcpsp/src, take one before big refactors
+.github/workflows/psp-render.yml   the render harness
+```
+
+**`mcpsp/` is in `.gitignore`.** Only `pspgame/`, `ci/`, `out/` and the workflow
+are tracked. To publish a new build you must `cp mcpsp/EBOOT.PBP pspgame/EBOOT.PBP`
+and commit *that*. Easy to forget and wastes a CI run.
+
+---
+
+## 2. Build
+
+```sh
+export PSPDEV=/opt/pspold/pspdev-aarch64
+export PATH=$PSPDEV/bin:$PATH
+cd .../playground/mcpsp && make -j4
+```
+
+psp-gcc 11.2.0, aarch64-hosted. `TARGET = mcpsp-menu`,
+`PSP_EBOOT_TITLE = Minecraft Pocket-Edition`. Output `mcpsp/EBOOT.PBP` (~2.2 MB).
+
+Full build from cold is roughly 6–9 minutes at `-j4`. Always grep the output:
+
+```sh
+make -j4 2>&1 | grep -E 'error|Error'
+```
+
+Warnings are numerous and pre-existing; ignore them, but do not add new ones.
+
+---
+
+## 3. Testing — the CI render harness
+
+There is **no local GL stack and no PSP**. Verification happens on GitHub
+Actions: PPSSPP under Xvfb + Mesa llvmpipe, screenshots committed back to `out/`.
+
+Repo: `turanmertkaraca-bit/mcpsp-render-ci` (remote `origin`).
+Trigger: push to `pspgame/**`, `ci/**`, or the workflow file itself.
+
+### Cycle cost — this is the thing that eats sessions
+
+**Each run is ~10–12 minutes wall clock.** It captures f_15s … f_900s (50 frames,
+15-minute run). The previous session wasted hours launching one run per
+hypothesis. Do not do that. Rules:
+
+1. Batch *all* independent changes into one push.
+2. Prefer reading source over probing with runs.
+3. If you must instrument, dump **everything you need in one build** — never one
+   variable per run.
+4. Poll with `git fetch` + `git log origin/main -1`, roughly every 5 min. Do not
+   spin tightly; the run tool will flag a doom loop if you repeat a call
+   identically (it counts *identical args*, so vary it or just `sleep`).
+
+### Getting data back out of CI
+
+CI commits only `out/`. The game's `printf` **does not** appear in
+`out/ppsspp.log` (it is PPSSPP's own log). To get game-side truth, write a file
+and add a copy step to the workflow. Pattern that worked:
+
+```cpp
+FILE* f = fopen(savePath("inv_diag.txt"), "a");   // savePath = next to EBOOT
+fprintf(f, "...\n"); fclose(f);
+```
+
+```yaml
+# in the "Commit results to out/" step
+find "$HOME/.config/ppsspp" -name 'inv_diag.txt' -exec cp -f {} out/ \; 2>/dev/null || true
+```
+
+**Remember to remove both the instrumentation and the copy step afterwards.**
+The last session shipped a magenta debug rect into a delivery build by accident.
+
+### Reading frames
+
+Frames are 480×272 PNG. Analyse with PIL, not by eye:
+
+```python
+from PIL import Image; from collections import Counter
+im = Image.open('out/f_900s.png').convert('RGB'); px = im.load()
+c = Counter(px[x,y] for y in range(272) for x in range(480))
+print(c.most_common(6))
+```
+
+Watch out: a frame that *looks* unchanged may be the **previous** commit's
+`out/` — verify `git log origin/main` actually advanced, and that the pushed
+`pspgame/EBOOT.PBP` md5 matches your local build.
+
+### Scripted input (autotest)
+
+`mcpsp/src/main.cpp` has a hidden driver, active only if `data/autotest.txt`
+exists next to the EBOOT:
+
+```
+wait <frames>
+press <BUTTON>
+hold <BUTTON> <n>
+```
+
+BUTTON ∈ CROSS, CIRCLE, SQUARE, TRIANGLE, UP, DOWN, LEFT, RIGHT, START, SELECT,
+LTRIGGER, RTRIGGER (no `PSP_CTRL_` prefix). This is how you drive the UI in CI —
+it is the correct tool for reaching screenshots of menus/inventory.
+`pspgame/data/autotest.txt` must NOT be present in a delivery build.
+
+---
+
+## 4. Delivery
+
+User wants builds pushed **to the PSP over FTP** at
+`psp/game/<game name>/`. Here `/shared` *is* the FTP-mounted card (bind mount),
+so writing to `/shared/PSP/GAME/<name>/` is the delivery. No FTP client needed.
+
+Current delivery:
+
+```
+/shared/PSP/GAME/Minecraft Pocket-Edition/
+    EBOOT.PBP          (title: Minecraft Pocket-Edition)
+    data/              (all runtime assets, minus autotest.txt)
+```
+
+Ship the **whole folder** (EBOOT + data), not just the EBOOT. Older folders
+`PSP/GAME/MCPSP/` and `PSP/GAME/MCPSP_INF/` exist from earlier sessions — leave
+them alone.
+
+---
+
+## 5. Known issues / priorities
+
+### 5.1 Inventory is unreachable on the default control scheme — CONFIRMED BUG
+
+This is why the user "has no controls for inventory". Root cause found:
+
+- `g_controlScheme` defaults to **0** (`screen_controls.cpp:21`).
+- `ACT_INVENTORY` (`0x08000000`) is only ever produced by
+  `controlSchemeCombos()`, which is gated on `kComboInv[scheme]`.
+- `kComboInv = { false, true, true, false }` → **scheme 0 has the combo off.**
+- `controlSchemeRemap()` early-returns untouched for scheme 0, and scheme 0's
+  `kPhys[0]` entries for all four `ACT_*` slots are `0`.
+- Therefore on the default scheme `ACT_INVENTORY` can never be set.
+
+The only surviving path is an obscure one in `player.cpp:491`:
+
+```cpp
+if (((pressed & PSP_CTRL_LTRIGGER) && inventory->selected == HOTBAR_SLOTS)
+    || (pressed & ACT_INVENTORY))
+```
+
+i.e. press LEFT until the selection wraps past slot 0 to the sentinel
+`HOTBAR_SLOTS`, *then* press LTRIGGER. Nobody discovers this. Note LTRIGGER is
+also `USE`, so it is doubly confusing.
+
+**Fix direction:** give the inventory a real, discoverable binding on all four
+schemes (e.g. `SELECT`, or START long-press), and surface it in the HUD hint row
+(`hud.cpp:1411` already calls `hudHint(&h[n], ACT_INVENTORY, "Inventory")` —
+so the hint is *advertised* while being unreachable). Verify with the autotest
+driver, not by hand.
+
+Secondary: check the in-screen inventory navigation once reachable.
+`player.cpp:277+` handles both creative and survival paths; survival uses
+`g_invCursor` + `invHeaderButton()` and was never exercised.
+
+### 5.2 No villages / structures — CONFIRMED ABSENT
+
+`grep -ri village src/` returns **nothing**. Worldgen has no structure system:
+
+- `src/world/level/levelgen/`: `mcpegen.*` (terrain), `biome.*`, `gen_features.*`
+- `gen_features.h` exposes exactly two feature types:
+  `GEN_FEATURE_CAVES`, `GEN_FEATURE_VEGETATION`, both default **off**
+  ("Generate Caves" = false, "Extra Vegetation" = false).
+
+So the world the user ran around for half an hour is bare terrain by design.
+Villages/structures are a **new subsystem**, not a bug fix. Scope it explicitly
+(1.7 villages: 5×5 well, buildings, roads, villagers, doors, farms). Reference
+implementation is `/shared/client.jar.zip` (Java 1.7, obfuscated; `work/jar*`
+holds decompile scratch — `Village`, `VillageDoor`, `VillageWell`, `ComponentVillage*`).
+
+### 5.3 Inventory player-model preview box renders black — COSMETIC, STOPPED
+
+The PC inventory panel art (`data/images/gui/pc_inventory.png`) has a black rect
+at art-space (26..74, 8..70) where Java draws the player. `inventoryDrawPc()`
+calls `playerModelRenderPreview()` there. Proven:
+
+- the call **is** reached and `skinTexture()` is **non-null** (confirmed via the
+  CI diag file: `skinTex=0x8c72278`);
+- a magenta `guiFill` rect at the same coords rendered perfectly, so geometry,
+  scissor, depth and the 3D transform are all fine;
+- the 3D `sceGumDrawArray` still emits nothing.
+
+Suspicion for whoever picks it up: something in the GU state left by the GUI path
+before `drawPlayerBody()` — check `GU_TEXTURE_2D` / blend / `sceGuTexScale` and
+compare against `screen_armor.cpp`, where `playerModelRenderPreview()` is known to
+work. **User has explicitly deprioritised this. Do not spend CI cycles on it.**
+
+---
+
+## 6. Landmines
+
+- `mcpsp/` is gitignored — copying to `pspgame/` is a manual step.
+- Game `printf` never reaches `out/ppsspp.log`.
+- Stale `out/` frames masquerade as new results. Check md5 + log advance.
+- Remove diagnostics before delivery (a magenta rect nearly shipped).
+- `data/autotest.txt` in a delivery build would drive the player's inputs.
+- `.o`/`.d` files sit next to sources in `mcpsp/src/`; don't commit them.
+- Paths: `assetPath()` prepends the EBOOT's dir; bare relative paths only work
+  when launched from the game folder. Prefer `assetPath()`.
+- Skins: `skin_option` is empty until `options.txt` exists, so a fresh profile
+  falls back to `data/images/skins/skin.png`. `textureLoad16` with `GU_PSM_5551`
+  preserves alpha correctly.
+
+---
+
+## 7. Suggestions for a subagent-heavy session
+
+Good split (these are genuinely independent, run them in parallel):
+
+1. **Inventory controls** — fix `ACT_INVENTORY` binding across all schemes, add
+   HUD hint correctness, exercise survival + creative navigation. Touches
+   `screen_controls.cpp`, `player.cpp`, `hud.cpp`. Add an autotest script proving
+   it opens.
+2. **Structures/villages** — research `client.jar.zip` for 1.7 village layout,
+   then implement a structure system in `levelgen/`. Large; give it its own
+   session. Touches `world/level/levelgen/` only, so low conflict with (1).
+3. **Inventory preview model** — low priority, only if idle. Needs a PPSSPP GU
+   state expert; one CI run with batched instrumentation.
+
+Keep each subagent's write scope disjoint (the three above barely overlap). Have
+them report file lists rather than dumping diffs, and batch all CI pushes — each
+push is 10+ minutes.
+
+Before any refactor, snapshot:
+
+```sh
+tar czf backup/mcpsp_src_$(date +%Y%m%d_%H%M%S).tar.gz -C mcpsp src data
+```
