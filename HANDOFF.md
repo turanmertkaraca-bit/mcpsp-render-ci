@@ -149,7 +149,51 @@ them alone.
 
 ## 5. Known issues / priorities
 
-### 5.1 Inventory is unreachable on the default control scheme — CONFIRMED BUG
+### 5.0 STATUS UPDATE — several of the below are now FIXED (session of 2026-12-09)
+
+Read this before acting on 5.1 / 5.3; the text underneath is the original
+diagnosis and is kept only for context.
+
+**FIXED this session:**
+- **5.1 inventory unreachable — FIXED.** `kComboInv` is now
+  `{ true, true, true, false }` (layouts 1–3 have the L+R combo) and the HUD hint
+  draws the shoulder pair via `controlSchemeInventoryIsCombo()` instead of
+  silently rendering nothing. Layout 4 keeps its Triangle binding.
+- **Survival inventory cursor — FIXED.** `inventoryDrawPc()` never drew a cursor
+  (the only cursor draw was dead code after an unconditional `return` in
+  `inventoryDraw()`). Now draws a selection frame. `INV_COLS` was 6 while the PC
+  grid is 9 wide, so navigation could reach 27–35 which are never rendered;
+  now `INV_COLS 9` + cursor capped to the 27 drawn slots.
+- **UI scale — UNIFIED.** Was a mix of `HUD_S 2.0f` and `PC_INV_S 1.5f`. Now a
+  single `g_guiScale = 1.5f` (`hud.cpp`), routed for HUD/hotbar/status bars/
+  inventory. Hotbar 273×33, inventory panel 264×249 (fits 272).
+- **Ambient occlusion — ADDED.** Java-style per-vertex AO in
+  `faceCornerColors()` (`mesh_light.h`), cube + partial faces, multipliers
+  1.0/0.8/0.6/0.4 from 0.2-per-opaque-neighbour. Skipped on the flat path and on
+  emissive blocks; liquids skipped (Java does not AO water).
+- **Fog start** 0.70 → 0.75 (`render.cpp`).
+- **CI harness is now a real test.** `util/diag.*` telemetry (heap via
+  `mallinfo`, world mem, free system mem, frame counter, leak slope), crash gate,
+  hang gate that distinguishes a static menu from a frozen frame, EBOOT
+  staleness guard, `tools/report.py` verdict. Autotest scripts live in `ci/`.
+
+**ALREADY APPLIED before this session (do NOT "fix" these again — the old
+analysis docs are stale on them):**
+- `chunk.cpp` brightness ramp is already `amb = 0.0f`, `/15.0f`.
+- `world.cpp` sky darken is already clamped to `[0,1]` (no 0.80 cap).
+- `water_anim.cpp` already ticks at 0.10 s.
+
+**DISPROVED (do not "fix"):**
+- Mip filter. The claim that Java uses `NEAREST_MIPMAP_NEAREST` is **wrong**:
+  Java's `TextureMap` uploads the block atlas via
+  `uploadTextureMipmap(..., false, false)` → `GL_NEAREST_MIPMAP_LINEAR`, which is
+  exactly what `texture.cpp:372` already does. Leave it alone.
+
+**STILL OPEN:** biome colour tinting (grass/leaves use hard-coded constants
+instead of the 1.7.10 colormaps; needs per-column temp/rain + a save-format
+bump, ~1.5–2 days), the §5.2 villages subsystem, and the §5.3 black preview box.
+
+### 5.1 Inventory is unreachable on the default control scheme — WAS a CONFIRMED BUG (now fixed)
 
 This is why the user "has no controls for inventory". Root cause found:
 
@@ -222,7 +266,19 @@ work. **User has explicitly deprioritised this. Do not spend CI cycles on it.**
 - Game `printf` never reaches `out/ppsspp.log`.
 - Stale `out/` frames masquerade as new results. Check md5 + log advance.
 - Remove diagnostics before delivery (a magenta rect nearly shipped).
-- `data/autotest.txt` in a delivery build would drive the player's inputs.
+- `data/autotest.txt` in a delivery build would drive the player's inputs. It was
+  TRACKED in git until 2026-12-09; it is now gitignored and CI injects it from
+  `ci/autotest*`, so a delivery build cannot ship one.
+- **PPSSPP cannot render locally on this host.** The aarch64 AppImage needs
+  glibc 2.38 but the box is Debian 12 / glibc 2.36; GL context creation fails
+  (`glx: failed to create drisw screen`) and Vulkan/lavapipe segfaults. A window
+  opens at 480x272 and stays black. There is no docker/podman to bridge it.
+  Do not claim local visual verification — CI is the only renderer.
+- **Parity reference is `shared/client.jar.zip`, which IS 1.7.10** (64x32
+  steve.png, no granite/diorite/andesite, no blockstates/models JSON, 356
+  per-block textures). `ref/optf/client.jar` is a DIFFERENT, much older jar
+  (flat gui/gui.png + terrain.png + mob/char.png, 881 classes) — never use it as
+  a 1.7.10 reference.
 - `.o`/`.d` files sit next to sources in `mcpsp/src/`; don't commit them.
 - Paths: `assetPath()` prepends the EBOOT's dir; bare relative paths only work
   when launched from the game folder. Prefer `assetPath()`.

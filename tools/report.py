@@ -30,8 +30,11 @@ import sys
 LEAK_FAIL_BYTES_PER_MIN = 512 * 1024      # > 0.5 MB/min sustained = leaking
 LEAK_WARN_BYTES_PER_MIN = 128 * 1024
 LEAK_FAIL_TOTAL_BYTES   = 8 * 1024 * 1024 # > 8 MB over the whole run
-FREE_FAIL_KB            = 1024            # < 1 MB free system memory
-FREE_WARN_KB            = 4096
+FREE_WARN_KB            = 4096            # low-water warning only, not a fail
+# Absolute free memory is a platform property, not a build defect (PPSSPP reads
+# ~764 KB at the title screen and stays flat). Drain over the run is the signal.
+SYSFREE_DRAIN_FAIL_KB   = 1024            # > 1 MB lost during the run = trouble
+SYSFREE_DRAIN_WARN_KB   = 384
 PEAK_HEAP_FAIL_BYTES    = 30 * 1024 * 1024
 HANG_MIN_FRAMES         = 6               # identical trailing captures (>=120s)
 HANG_FRAME_STALL        = 60              # ...and fewer than 60 game frames in that window
@@ -196,12 +199,33 @@ def analyse(rows, shots, exit_status, killed_by_us, expect_frames,
                            % (res["peak_heap"] / 1048576.0,
                               PEAK_HEAP_FAIL_BYTES / 1048576.0))
     if res["min_sysfree_kb"] is not None:
-        if res["min_sysfree_kb"] < FREE_FAIL_KB:
-            res["fail"].append("system free memory fell to %d KB"
-                               % res["min_sysfree_kb"])
-        elif res["min_sysfree_kb"] < FREE_WARN_KB:
-            res["warn"].append("system free memory low-water %d KB"
-                               % res["min_sysfree_kb"])
+        # Absolute free memory is NOT a pass/fail criterion by itself. The size
+        # of the pool is a property of the platform/emulator, not of the build:
+        # under PPSSPP this reads ~764 KB at the TITLE screen before any world
+        # even exists, and stays flat for the whole run. Failing on the absolute
+        # number would fail every run forever.
+        #
+        # What actually indicates trouble is the TREND: free memory draining as
+        # the run proceeds. Compare the first post-load sample with the last.
+        sysfb = [(r.get("t"), r.get("sysfree")) for r in rows
+                 if isinstance(r.get("t"), int) and isinstance(r.get("sysfree"), int)]
+        drain_kb = 0
+        if len(sysfb) >= 2:
+            after_load = [v for t, v in sysfb if t >= sysfb[0][0] + 30] or [sysfb[0][1]]
+            drain_kb = after_load[0] - sysfb[-1][1]
+        res["sysfree_drain_kb"] = drain_kb
+        if drain_kb >= SYSFREE_DRAIN_FAIL_KB:
+            res["fail"].append(
+                "system free memory drained %d KB during the run (%d KB -> %d KB)"
+                % (drain_kb, sysfb[0][1] if sysfb else 0, sysfb[-1][1] if sysfb else 0))
+        elif drain_kb >= SYSFREE_DRAIN_WARN_KB:
+            res["warn"].append("system free memory drained %d KB during the run"
+                               % drain_kb)
+        if res["min_sysfree_kb"] < FREE_WARN_KB:
+            res["warn"].append(
+                "free system memory is only %d KB at its low-water mark "
+                "(flat, so this is the pool size, not a leak -- watch for "
+                "allocation failures)" % res["min_sysfree_kb"])
 
     # leak slope: bytes per minute of wall time, on the sampled rows only
     pts = [(r["t"], r["heap"]) for r in rows
@@ -277,20 +301,22 @@ def analyse(rows, shots, exit_status, killed_by_us, expect_frames,
         res["hang"] = "unknown"
         return res
 
-    # Coverage first: the frames tell us how long the capture window was. If the
-    # telemetry stops well before that, the main loop stopped iterating -- a hard
-    # hang, and one that pixel comparison alone cannot prove (a frozen window
-    # still screenshots fine).
+    # Coverage: how long did telemetry run, in GUEST time?
+    #
+    # IMPORTANT: the `t=` values come from sceKernelGetSystemTimeLow(), which is
+    # the EMULATED (guest) clock. The 900s capture window is HOST wall clock, and
+    # under llvmpipe PPSSPP only advances guest time at roughly 1/9 of host time
+    # (measured: 5917 frames = 100 guest seconds across a 900s host window, i.e.
+    # ~59 guest fps). Comparing the two directly produces a guaranteed false
+    # "hard hang" on every run, so we do not. Guest time is only ever compared
+    # against itself; liveness is established from the pixel hashes and from the
+    # frame counter, both of which are guest-domain and self-consistent.
     window = max(s for s, _ in shots)
     res["capture_window_s"] = window
-    if window > 120 and res["duration_s"] < window - 90:
-        res["fail"].append(
-            "telemetry stops at t=%ds but the capture window ran to %ds -- the "
-            "main loop stopped iterating (hard hang)"
-            % (res["duration_s"], window))
-        res["loop_stopped"] = True
-    else:
-        res["loop_stopped"] = False
+    res["guest_seconds"] = res["duration_s"]
+    if window and res["duration_s"]:
+        res["guest_per_host"] = res["duration_s"] / float(window)
+    res["loop_stopped"] = False
 
     # Prefer the pixel hashes the capture loop already computed: those are
     # guaranteed to be pixel-space and cost nothing to read.
@@ -545,15 +571,35 @@ def selftest():
         for i in range(45):
             with open(os.path.join(td, "f_%ds.png" % (20 * (i + 1))), "wb") as f:
                 f.write(b"F%d" % i)
+        # Telemetry ending early in GUEST time must NOT be reported as a hang:
+        # the emulator advances guest time far slower than the host capture
+        # window, so the two are incomparable. Post-fix expectation is
+        # loop_stopped=False and no hang verdict from the time comparison alone.
         rows = [r for r in _synthetic("clean") if r["t"] <= 300]
         res = analyse(rows, parse_shots(td), 143, True, 45, HANG_MIN_FRAMES)
-        want = True
-        status = "ok" if res.get("loop_stopped") == want else "MISMATCH"
-        if res.get("loop_stopped") != want:
+        ok_case = (res.get("loop_stopped") is False)
+        if not ok_case:
             ok = False
-        print("  %-10s telemetry stops at %ds, window %ds -> loop_stopped=%s (%s)"
-              % ("hard-hang", res.get("duration_s"), res.get("capture_window_s"),
-                 res.get("loop_stopped"), status))
+        print("  %-11s guest t=%ds vs host window %ds -> loop_stopped=%s (%s)"
+              % ("guest-clock", res.get("duration_s"), res.get("capture_window_s"),
+                 res.get("loop_stopped"), "ok" if ok_case else "MISMATCH"))
+
+    with tempfile.TemporaryDirectory() as td:
+        for i in range(45):
+            with open(os.path.join(td, "f_%ds.png" % (20 * (i + 1))), "wb") as f:
+                f.write(b"F%d" % i)
+        # A genuine freeze: the frame counter stops advancing while telemetry
+        # keeps being written. This is what actually proves a hang.
+        rows = _synthetic("clean")
+        frozen = [dict(r) for r in rows]
+        for r in frozen[len(frozen) // 2:]:
+            r["frame"] = frozen[len(frozen) // 2 - 1]["frame"]
+        res = analyse(frozen, parse_shots(td), 143, True, 45, HANG_MIN_FRAMES)
+        ok_case = (res.get("loop_frozen") is True)
+        if not ok_case:
+            ok = False
+        print("  %-11s frame counter stalls while telemetry continues -> loop_frozen=%s (%s)"
+              % ("frozen-loop", res.get("loop_frozen"), "ok" if ok_case else "MISMATCH"))
 
     print("### selftest: %s" % ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
