@@ -214,6 +214,29 @@ analysis docs are stale on them):**
   `uploadTextureMipmap(..., false, false)` → `GL_NEAREST_MIPMAP_LINEAR`, which is
   exactly what `texture.cpp:372` already does. Leave it alone.
 
+**Session 2026-12-10 (UI parity pass, cont.):**
+- **Furnace gauge — FIXED.** `getLitProgress(16)` was anchored to source row 40
+  of a sprite cell whose rows 38-39 are transparent, so at progress 1 and 2 the
+  overlay drew a fully transparent quad (a burning furnace showed a *dark*
+  gauge) and the top three steps were identical because the ink stops at row
+  37. The flame cell is 13x13 ink inside a 16x16 cell; the arrow is a full
+  22x15. That asymmetry was the bug. Measured warm-pixel counts now rise
+  monotonically 0 -> 20 -> 28 -> ... -> 244.
+- **Chest screen — REWRITTEN.** It never loaded `generic_54.png`; it drew two
+  invented nine-patch panes with a 3-wide scrolling grid. Now blits the real
+  art. `data/images/gui/chest.png` is `generic_54.png` cropped to 176x222 (the
+  exact region `GuiChest` samples), drawn as the two blits vanilla does
+  (`(0,0,176,rows*18+17)` then `(0,126,176,96)`). Panel is 176x168 single /
+  176x222 large, `ySize = 114 + 18*rows`. Verified all 63 single / 90 large
+  slot interiors land exactly on a measured 16x16 recess, 0 misses.
+  NOTE the asset had to be copied into **both** `mcpsp/data/` and
+  `pspgame/data/` -- they are separate directories, and a missing runtime asset
+  silently degrades to flat rects rather than failing loudly.
+- **Trap worth repeating:** for `chest.png` the shared player block sits at
+  y=140/158/176/hotbar 198, NOT the 84/142 you get from `inventory.png`. Each
+  container sheet pastes that block at a different offset; always measure the
+  sheet you are actually drawing.
+
 **Session 2026-12-10 (UI parity pass):**
 - **PC inventory slot grid — FIXED.** The 2x2 craft slots were drawn at
   (98,18)/(116,18)/(98,36)/(116,36) and the result at (154,28). Those are
