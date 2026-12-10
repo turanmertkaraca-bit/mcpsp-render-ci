@@ -1,4 +1,4 @@
-FAIL
-report.py exit code: 1
+PASS
+report.py exit code: 0
 
 PPSSPP ran the full capture window (last capture 900s).
