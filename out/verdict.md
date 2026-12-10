@@ -2,11 +2,11 @@
 
 | metric | value |
 | --- | --- |
-| telemetry rows | 22 |
-| run duration | 208s |
-| game frames | 1 -> 12918 |
-| peak heap | 11.65 MB |
-| leak slope | +2294 bytes/min |
+| telemetry rows | 19 |
+| run duration | 122s |
+| game frames | 1 -> 7521 |
+| peak heap | 13.52 MB |
+| leak slope | -7996 bytes/min |
 | min free system mem | 700 KB |
 | hang verdict | OK |
 | captured frames | 45 (45 distinct) |

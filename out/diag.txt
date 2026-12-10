@@ -7,25 +7,22 @@
 # stalls=<iterations over 2s>
 # event=state|tick|stall|clean_exit
 # boot lowmem_psp=0 lowmem_heap=0 smooth=1
-t=3 frame=1 state=title heap=1261208 arena=1997568 peak=1261208 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=0 oom=0 stall=0 event=state
-t=10 frame=422 state=title heap=1262248 arena=1997568 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_title
-t=10 frame=425 state=worlds heap=1262248 arena=1997568 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
-t=11 frame=487 state=worlds heap=1262248 arena=1997568 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_worlds
-t=11 frame=490 state=create heap=1262248 arena=1997568 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
-t=12 frame=552 state=create heap=1262248 arena=1997568 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_create
-t=13 frame=627 state=game heap=213560 arena=588544 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
-t=14 frame=628 state=game heap=555736 arena=695040 peak=1262248 world=0 block=0 data=0 light=0 sysfree=700 sysmin=700 ents=0 gs=0 frozen=1 fps=5 oom=0 stall=0 event=creating_world
-t=42 frame=2427 state=game heap=6501480 arena=6507264 peak=6540392 world=0 block=0 data=0 light=0 sysfree=700 sysmin=700 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=tick
-t=63 frame=3630 state=game heap=12208328 arena=12303104 peak=12208328 world=5859072 block=3651584 data=1060608 light=884736 sysfree=700 sysmin=700 ents=35 gs=17 frozen=0 fps=57 oom=0 stall=0 event=in_game
-t=63 frame=3633 state=game.inv heap=12208328 arena=12303104 peak=12208328 world=5859072 block=3651584 data=1060608 light=884736 sysfree=700 sysmin=700 ents=35 gs=17 frozen=1 fps=60 oom=0 stall=0 event=state
-t=65 frame=3755 state=game.inv heap=12208328 arena=12303104 peak=12208328 world=5859072 block=3651584 data=1060608 light=884736 sysfree=700 sysmin=700 ents=35 gs=19 frozen=0 fps=60 oom=0 stall=0 event=inventory_attempt1
-t=68 frame=3940 state=game.inv heap=12209752 arena=12303104 peak=12209752 world=5859136 block=3651584 data=1060672 light=884736 sysfree=700 sysmin=700 ents=39 gs=22 frozen=0 fps=60 oom=0 stall=0 event=inventory_open
-t=69 frame=4023 state=game.inv heap=12209752 arena=12303104 peak=12209752 world=5859136 block=3651584 data=1060672 light=884736 sysfree=700 sysmin=700 ents=39 gs=23 frozen=0 fps=60 oom=0 stall=0 event=inventory_cursor_moved
-t=69 frame=4026 state=game heap=12209752 arena=12303104 peak=12209752 world=5859136 block=3651584 data=1060672 light=884736 sysfree=700 sysmin=700 ents=39 gs=23 frozen=0 fps=60 oom=0 stall=0 event=state
-t=71 frame=4118 state=game heap=12209752 arena=12303104 peak=12209752 world=5859136 block=3651584 data=1060672 light=884736 sysfree=700 sysmin=700 ents=39 gs=25 frozen=0 fps=60 oom=0 stall=0 event=inventory_closed
-t=99 frame=5917 state=game heap=12209832 arena=12303104 peak=12209832 world=5859200 block=3651584 data=1060736 light=884736 sysfree=700 sysmin=700 ents=39 gs=55 frozen=0 fps=60 oom=0 stall=0 event=tick
-t=125 frame=7520 state=game heap=12209912 arena=12303104 peak=12209912 world=5859264 block=3651584 data=1060800 light=884736 sysfree=700 sysmin=700 ents=39 gs=82 frozen=0 fps=60 oom=0 stall=0 event=settled
-t=125 frame=7521 state=game heap=12209912 arena=12303104 peak=12209912 world=5859264 block=3651584 data=1060800 light=884736 sysfree=700 sysmin=700 ents=39 gs=82 frozen=0 fps=60 oom=0 stall=0 event=script_end
-t=154 frame=9320 state=game heap=12214024 arena=12315392 peak=12214024 world=5859264 block=3651584 data=1060800 light=884736 sysfree=700 sysmin=700 ents=39 gs=112 frozen=0 fps=60 oom=0 stall=0 event=tick
-t=183 frame=11119 state=game heap=12214024 arena=12315392 peak=12214024 world=5859264 block=3651584 data=1060800 light=884736 sysfree=700 sysmin=700 ents=39 gs=142 frozen=0 fps=60 oom=0 stall=0 event=tick
-t=211 frame=12918 state=game heap=12214024 arena=12315392 peak=12214024 world=5859264 block=3651584 data=1060800 light=884736 sysfree=700 sysmin=700 ents=39 gs=172 frozen=0 fps=60 oom=0 stall=0 event=tick
+t=3 frame=1 state=title heap=1261208 arena=1997824 peak=1261208 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=0 oom=0 stall=0 event=state
+t=10 frame=422 state=title heap=1262248 arena=1997824 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_title
+t=10 frame=425 state=worlds heap=1262248 arena=1997824 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
+t=11 frame=487 state=worlds heap=1262248 arena=1997824 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_worlds
+t=11 frame=490 state=create heap=1262248 arena=1997824 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
+t=12 frame=552 state=create heap=1262248 arena=1997824 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=at_create
+t=13 frame=627 state=game heap=213560 arena=588800 peak=1262248 world=0 block=0 data=0 light=0 sysfree=764 sysmin=764 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=state
+t=14 frame=628 state=game heap=555736 arena=695296 peak=1262248 world=0 block=0 data=0 light=0 sysfree=700 sysmin=700 ents=0 gs=0 frozen=1 fps=5 oom=0 stall=0 event=creating_world
+t=42 frame=2427 state=game heap=6270296 arena=6274048 peak=6273080 world=0 block=0 data=0 light=0 sysfree=700 sysmin=700 ents=0 gs=0 frozen=1 fps=60 oom=0 stall=0 event=tick
+t=63 frame=3630 state=game heap=14103880 arena=14486528 peak=14103880 world=6047488 block=3864576 data=1101568 light=819200 sysfree=700 sysmin=700 ents=44 gs=17 frozen=0 fps=56 oom=0 stall=0 event=in_game
+t=63 frame=3633 state=game.inv heap=14103896 arena=14486528 peak=14103896 world=6047488 block=3864576 data=1101568 light=819200 sysfree=700 sysmin=700 ents=44 gs=17 frozen=1 fps=60 oom=0 stall=0 event=state
+t=65 frame=3755 state=game.inv heap=14173432 arena=14486528 peak=14173432 world=6049600 block=3864576 data=1103680 light=819200 sysfree=700 sysmin=700 ents=44 gs=19 frozen=0 fps=60 oom=0 stall=0 event=inventory_attempt1
+t=68 frame=3940 state=game.inv heap=14111432 arena=14486528 peak=14176104 world=6052544 block=3864576 data=1106624 light=819200 sysfree=700 sysmin=700 ents=47 gs=22 frozen=0 fps=60 oom=0 stall=0 event=inventory_open
+t=69 frame=4023 state=game.inv heap=14111432 arena=14486528 peak=14176104 world=6052544 block=3864576 data=1106624 light=819200 sysfree=700 sysmin=700 ents=47 gs=23 frozen=0 fps=60 oom=0 stall=0 event=inventory_cursor_moved
+t=69 frame=4026 state=game heap=14111432 arena=14486528 peak=14176104 world=6052544 block=3864576 data=1106624 light=819200 sysfree=700 sysmin=700 ents=47 gs=23 frozen=0 fps=60 oom=0 stall=0 event=state
+t=71 frame=4118 state=game heap=14111432 arena=14486528 peak=14176104 world=6052544 block=3864576 data=1106624 light=819200 sysfree=700 sysmin=700 ents=47 gs=25 frozen=0 fps=60 oom=0 stall=0 event=inventory_closed
+t=100 frame=5917 state=game heap=14111432 arena=14486528 peak=14176104 world=6052544 block=3864576 data=1106624 light=819200 sysfree=700 sysmin=700 ents=47 gs=55 frozen=0 fps=60 oom=0 stall=0 event=tick
+t=125 frame=7520 state=game heap=14111432 arena=14486528 peak=14176104 world=6052544 block=3864576 data=1106624 light=819200 sysfree=700 sysmin=700 ents=47 gs=82 frozen=0 fps=60 oom=0 stall=0 event=settled
+t=125 frame=7521 state=game heap=14111432 arena=14486528 peak=14176104 world=6052544 block=3864576 data=1106624 light=819200 sysfree=700 sysmin=700 ents=47 gs=82 frozen=0 fps=60 oom=0 stall=0 event=script_end
