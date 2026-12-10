@@ -145,17 +145,47 @@ def describe(path, save=False):
           % (hard, "(text present and crisp)" if hard > 20 else
              "(few edges: blank or smeared)"))
 
-    # 3. Distinct alpha-ish levels in a small text patch: smeared text has many
-    #    intermediate greys, crisp bitmap text has few.
+    # 3. Interpolation / smear probe.
+    #
+    #    Counting distinct luminance buckets does NOT detect smear: a UI that is
+    #    deliberately a 9-colour palette (panel grey, bevel, white, yellow,
+    #    green...) trips any "too many buckets" threshold while being perfectly
+    #    crisp. What actually distinguishes smeared text is the presence of
+    #    colours that lie BETWEEN the image's own dominant colours -- a 1.5x
+    #    resample manufactures exactly those intermediates along every glyph
+    #    stroke, and a nearest-neighbour draw never does.
+    #
+    #    So: take the most common colours as the "palette", then count how many
+    #    pixels are close to the palette but not on it.
     from collections import Counter
-    lv = Counter()
-    for y in range(96, 112):
-        for x in range(120, 360):
-            lv[int(luminance(*px[x, y])) // 16] += 1
-    used = len([k for k, v in lv.items() if v > 20])
-    print("  text-patch luminance buckets used: %d %s"
-          % (used, "(crisp: few buckets)" if used <= 6 else
-             "(MANY buckets: possible interpolation/smear)"))
+    patch = [px[x, y] for y in range(96, 112) for x in range(120, 360)]
+    common = Counter(patch)
+    palette = [c for c, n in common.most_common(12) if n >= 8]
+
+    def near_any(c, tol=24):
+        return any(max(abs(c[0] - p[0]), abs(c[1] - p[1]), abs(c[2] - p[2])) <= tol
+                   for p in palette)
+
+    def exactly_any(c):
+        return c in palette
+
+    # A patch with no text in it (sky, flat panel, gradient) is not evidence of
+    # anything. Real glyphs give a wide luminance range; a smooth gradient gives
+    # a narrow one with a continuum of near-identical colours, and would
+    # otherwise be reported as "smear" purely because it is antialiased by
+    # nature. Only judge patches that actually contain high-contrast strokes.
+    pl = [luminance(*c) for c in patch]
+    contrast = max(pl) - min(pl)
+    if contrast < 120:
+        print("  text-patch contrast: %.0f (no high-contrast text here; "
+              "smear probe skipped)" % contrast)
+    else:
+        between = sum(1 for c in patch if near_any(c) and not exactly_any(c))
+        pct = 100.0 * between / max(1, len(patch))
+        print("  interpolated (between-palette) pixels: %.1f%% of text patch %s"
+              % (pct, "(crisp: pure palette)" if pct < 1.0 else
+                 "(SMEAR: colours between palette entries)"))
+
 
     if save:
         base = os.path.splitext(os.path.basename(path))[0]
