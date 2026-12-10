@@ -95,10 +95,7 @@ jobs:
         run: |
           set -eux
           AUTOTEST="${{ github.event.inputs.autotest }}"
-          # TEMPORARILY pointed at the creative script to force one capture;
-          # creativeInventoryDraw() had never appeared in a frame. Revert to
-          # ci/autotest_inventory_direct.txt after that run.
-          AUTOTEST="${AUTOTEST:-ci/autotest/screens/creative.txt}"
+          AUTOTEST="${AUTOTEST:-ci/autotest_inventory_direct.txt}"
           test -f "$AUTOTEST" || { echo "MISSING autotest script: $AUTOTEST"; exit 1; }
           echo "AUTOTEST_SCRIPT=$AUTOTEST" >> "$GITHUB_ENV"
           echo "chosen autotest: $AUTOTEST"

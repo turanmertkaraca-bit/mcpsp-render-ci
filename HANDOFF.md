@@ -222,7 +222,7 @@ analysis docs are stale on them):**
 | crafting tabs | yes | static_assert + offline raster | no |
 | furnace | yes | offline raster + warm-pixel counts | no |
 | chest | yes | 63/63 + 90/90 slot rects vs flood-filled art | no |
-| creative inventory | yes | offline mirror + look.py | **no — never captured** |
+| creative inventory | yes | decoded caption glyphs + probes on a real frame | **yes — confirmed** |
 | options / dead / pause / title / sign / bed / create | options+dead fixed, rest clean | offline raster + glyph decode | options/dead: no |
 
 Evidence for the inventory row above, from run `191de09` (f_400s.png), which
@@ -232,8 +232,17 @@ bare panel face (204) at the OLD result coord (154,28). The "Inventory"
 caption decodes at texel (88,16) in glyph cells, i.e. where the fix put it, not
 the old (8,6). That is the fix confirmed on the real GPU, not offline.
 
-The gap that matters: **`creativeInventoryDraw()` has never appeared in a real
-captured frame.** Every existing autotest builds a SURVIVAL world, so
+The gap that mattered — now CLOSED for creative too. Run `d4bbfe4` used
+`ci/autotest/screens/creative.txt` (temporarily made the push default, then
+reverted). diag marks confirm it reached and stayed in the screen:
+`in_game` -> `creative_open` -> `tab_next` -> `tab_next_2` -> `scrolled` ->
+`settled`, all `state=game.inv`, verdict PASS, full 900 s window, no stalls.
+Verified on the frame: the panel occupies the left 2/3 with the icon tab strip
+down the left edge, and the selected-tab caption decodes as "Tools" at 2x in a
+region of exactly three colours (51/63/254) -- i.e. crisp, and proof that the
+TRIANGLE tab switch actually changed tabs rather than doing nothing.
+
+ Every existing autotest builds a SURVIVAL world, so
 `inventoryDraw()` always took the `inventoryDrawPc()` branch. Four layout fixes
 are sitting in that function verified only by an offline mirror of the draw
 path. `ci/autotest/screens/creative.txt` is now written to reach it (Game Mode
