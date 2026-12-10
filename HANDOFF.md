@@ -214,6 +214,35 @@ analysis docs are stale on them):**
   `uploadTextureMipmap(..., false, false)` → `GL_NEAREST_MIPMAP_LINEAR`, which is
   exactly what `texture.cpp:372` already does. Leave it alone.
 
+**VERIFICATION STATUS as of 2026-12-10 end of session (read this first):**
+
+| screen | code fixed | verified how | real GPU frame? |
+|---|---|---|---|
+| PC survival inventory | yes | decoded glyphs off a CI frame + 45-recess flood fill | yes (pre-slot-fix frame) |
+| crafting tabs | yes | static_assert + offline raster | no |
+| furnace | yes | offline raster + warm-pixel counts | no |
+| chest | yes | 63/63 + 90/90 slot rects vs flood-filled art | no |
+| creative inventory | yes | offline mirror + look.py | **no — never captured** |
+| options / dead / pause / title / sign / bed / create | options+dead fixed, rest clean | offline raster + glyph decode | options/dead: no |
+
+The gap that matters: **`creativeInventoryDraw()` has never appeared in a real
+captured frame.** Every existing autotest builds a SURVIVAL world, so
+`inventoryDraw()` always took the `inventoryDrawPc()` branch. Four layout fixes
+are sitting in that function verified only by an offline mirror of the draw
+path. `ci/autotest/screens/creative.txt` is now written to reach it (Game Mode
+pill -> RIGHT -> Creative), but the workflow only selects a non-default script
+via `workflow_dispatch`, and a plain push always falls back to
+`ci/autotest_inventory_direct.txt` (see the `AUTOTEST="${AUTOTEST:-...}"` line
+in `psp-render.yml`). To actually capture it, either dispatch the workflow by
+hand with `autotest=ci/autotest/screens/creative.txt`, or temporarily change
+that workflow default. **Do not treat the creative screen as verified until
+that run exists.**
+
+Two other known-unverified items: item icons `ITEM_CLOCK`/`ITEM_COMPASS` are
+`-1` in `kItemIcon` and there is no clock/compass art in `gui_blocks.png`, so
+they render as blank cells on the hotbar too -- pre-existing asset gap, not
+introduced here.
+
 **Session 2026-12-10 (UI parity pass, cont.):**
 - **Furnace gauge — FIXED.** `getLitProgress(16)` was anchored to source row 40
   of a sprite cell whose rows 38-39 are transparent, so at progress 1 and 2 the
