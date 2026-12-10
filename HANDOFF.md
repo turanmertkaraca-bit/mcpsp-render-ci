@@ -109,6 +109,22 @@ Watch out: a frame that *looks* unchanged may be the **previous** commit's
 `out/` — verify `git log origin/main` actually advanced, and that the pushed
 `pspgame/EBOOT.PBP` md5 matches your local build.
 
+**Better than histograms: decode the glyphs.** Colour statistics answered "is
+there a panel" (yes) while the panel's text was unreadable and an item list was
+covered by a grey box. To read text off a frame, threshold and print the grid:
+
+```python
+for y in range(y0, y0+8):            # 8px glyph cell
+    print(''.join('#' if px[x,y][0] < 90 else '.' for x in range(x0, x0+60)))
+```
+
+That is how the "Inventory" caption was located at screen (160,59) = texel
+(8,6) — the *old* position, which also dated the frame: the `out/` PNGs were
+from the pre-fix build even though CI on the newer commit had already gone
+green. Always confirm a frame post-dates the change you are checking, e.g. by
+sampling a texel whose colour must differ (the asset has recess grey at
+(88,26) and panel face at (98,18); the fixed build draws a slot at the former).
+
 ### Scripted input (autotest)
 
 `mcpsp/src/main.cpp` has a hidden driver, active only if `data/autotest.txt`
@@ -164,9 +180,18 @@ diagnosis and is kept only for context.
   `inventoryDraw()`). Now draws a selection frame. `INV_COLS` was 6 while the PC
   grid is 9 wide, so navigation could reach 27–35 which are never rendered;
   now `INV_COLS 9` + cursor capped to the 27 drawn slots.
-- **UI scale — UNIFIED.** Was a mix of `HUD_S 2.0f` and `PC_INV_S 1.5f`. Now a
-  single `g_guiScale = 1.5f` (`hud.cpp`), routed for HUD/hotbar/status bars/
-  inventory. Hotbar 273×33, inventory panel 264×249 (fits 272).
+- **UI scale — INTEGER ONLY (corrected 2026-12-10; the 1.5f below was a bug).**
+  A previous pass "unified" everything onto `g_guiScale = 1.5f`, which is what
+  produced the smeared text and the Crafting/Armour overlap. 1.5 is not an
+  integer and the bitmap font is an 8x8 cell with 1px strokes, so a 1.5x
+  resample turns every stroke into an uneven 1/2px run. Meanwhile `menu.h`
+  `UI_SCALE` was still 2.0, so menus stayed sharp while the inventory was mush.
+  And a 249px panel centred at 480x272 has its bottom edge at y=260, while the
+  button-hint row starts at `UI_HINTS_Y = 255` — hence hints painted over the
+  panel. Now: `UI_SCALE 2.0f`, `g_guiScale 2.0f`, `PC_INV_S 1.0f` (176x166 at
+  scale 1 is the authentic 1.7.10 layout, crisp, bottom edge 219, clears the
+  hints). `menu.h` has `PANEL_FITS_ABOVE_HINTS` static_asserts so this cannot
+  regress silently. Verified the assert fails on the old 249px panel.
 - **Ambient occlusion — ADDED.** Java-style per-vertex AO in
   `faceCornerColors()` (`mesh_light.h`), cube + partial faces, multipliers
   1.0/0.8/0.6/0.4 from 0.2-per-opaque-neighbour. Skipped on the flat path and on
@@ -188,6 +213,35 @@ analysis docs are stale on them):**
   Java's `TextureMap` uploads the block atlas via
   `uploadTextureMipmap(..., false, false)` → `GL_NEAREST_MIPMAP_LINEAR`, which is
   exactly what `texture.cpp:372` already does. Leave it alone.
+
+**Session 2026-12-10 (UI parity pass):**
+- **PC inventory slot grid — FIXED.** The 2x2 craft slots were drawn at
+  (98,18)/(116,18)/(98,36)/(116,36) and the result at (154,28). Those are
+  Java's `ContainerPlayer` slot `xDisplayPosition` values, i.e. *model*
+  coordinates, not texture coordinates. The 1.7.10 art paints the recesses 10
+  texels left and 8 down, so items were floating in the gaps BETWEEN the drawn
+  slots. Cost me a detour: I "measured" (87,25) first because I took the 1px
+  bevel as the origin; the 16x16 interior is (88,26). Method that actually
+  works: flood-fill every 16x16 `(139,139,139)` region in
+  `data/images/gui/pc_inventory.png` — it returns exactly 45 recesses and
+  settles every coordinate:
+  armour (8,8) pitch 18; 2x2 (88,26)/(106,26)/(88,44)/(106,44); result
+  (144,36); main 3x9 (8,84); hotbar (8,142). Armour column had never been
+  drawn at all. Beware: the asset face is `(198,198,198)` but it renders as
+  `(204,204,204)` through PSM4444, so exact-colour scans of a *screenshot*
+  silently miss recesses — compare against the asset, not the frame.
+- **Crafting category tabs — FIXED.** Fourth tab ended at y=258 vs
+  `UI_HINTS_Y=255`, so 3px of tab art sat under the button hints. Column now
+  starts at 3 units (ends 252) with the inter-tab gap preserved.
+- **`tools/look.py` smear probe — REWRITTEN, and the first version was wrong.**
+  It counted distinct luminance buckets, which does not measure smear at all: a
+  deliberate 9-colour palette tripped it while being pixel-crisp, and a sky
+  gradient tripped it at 52% on a frame containing no text. It now measures
+  pixels that fall *between* the image's own palette entries (the actual
+  signature of a fractional resample) and skips patches whose luminance
+  contrast is below 120. Validated: crisp 0.0%, 1.5x-smeared 5.5%, sky
+  skipped. Lesson: a probe that fires on everything proves nothing — always
+  check it against a case that should pass.
 
 **STILL OPEN:** biome colour tinting (grass/leaves use hard-coded constants
 instead of the 1.7.10 colormaps; needs per-column temp/rain + a save-format
