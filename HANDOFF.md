@@ -218,12 +218,19 @@ analysis docs are stale on them):**
 
 | screen | code fixed | verified how | real GPU frame? |
 |---|---|---|---|
-| PC survival inventory | yes | decoded glyphs off a CI frame + 45-recess flood fill | yes (pre-slot-fix frame) |
+| PC survival inventory | yes | decoded glyphs off a CI frame + 45-recess flood fill | **yes — confirmed** |
 | crafting tabs | yes | static_assert + offline raster | no |
 | furnace | yes | offline raster + warm-pixel counts | no |
 | chest | yes | 63/63 + 90/90 slot rects vs flood-filled art | no |
 | creative inventory | yes | offline mirror + look.py | **no — never captured** |
 | options / dead / pause / title / sign / bed / create | options+dead fixed, rest clean | offline raster + glyph decode | options/dead: no |
+
+Evidence for the inventory row above, from run `191de09` (f_400s.png), which
+post-dates the slot fix. Sampling the panel at its draw origin (152,53):
+recess grey (136) at the NEW coords (88,26), (144,36), (8,8), (8,142) -- and
+bare panel face (204) at the OLD result coord (154,28). The "Inventory"
+caption decodes at texel (88,16) in glyph cells, i.e. where the fix put it, not
+the old (8,6). That is the fix confirmed on the real GPU, not offline.
 
 The gap that matters: **`creativeInventoryDraw()` has never appeared in a real
 captured frame.** Every existing autotest builds a SURVIVAL world, so
