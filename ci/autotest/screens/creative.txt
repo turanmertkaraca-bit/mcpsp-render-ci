@@ -1,0 +1,86 @@
+# ---------------------------------------------------------------------------
+# CREATIVE INVENTORY -- verifies the screen that no other script reaches.
+#
+# Why this exists
+# ---------------
+# Every other autotest creates a SURVIVAL world, so `inventoryDraw()` always
+# takes the `inventoryDrawPc()` branch and `creativeInventoryDraw()` has never
+# appeared in a captured frame. Four separate layout fixes just landed in that
+# function (whole-rows pane, scroll clamp, tab backdrop, centred panel) and all
+# of them were verified offline. This script is the first real-GPU check.
+#
+# Getting into creative mode
+# --------------------------
+# On the create-world form the focus path is
+#     ROW_NAME --DOWN--> mode pill --DOWN--> FOCUS_CREATE
+# and LEFT/RIGHT on the pill sets newWorldGamemode (0 survival / 1 creative).
+# So: DOWN to the pill, RIGHT to make it Creative, DOWN to Create, CROSS.
+# RIGHT is used rather than "DOWN past a Creative pill" because the pill the
+# focus lands on depends on newWorldGamemode, which persists between runs --
+# RIGHT from Survival always reaches Creative, and RIGHT again is a no-op.
+#
+# Shape required by the harness:
+#   reach the screen -> mark -> interact -> mark -> LONG IDLE -> mark
+# The idle tail lets report.py tell a static screen from a hung loop.
+# ---------------------------------------------------------------------------
+wait 420            # Mojang splash (~4 s, auto) + title screen settle
+mark at_title
+
+press CROSS         # Play -> world list
+wait 60
+mark at_worlds
+
+press CROSS         # no saved worlds -> "Create new world" form
+wait 60
+mark at_create
+
+press DOWN          # Name -> Game Mode pill
+wait 20
+press RIGHT         # Survival -> Creative (sets newWorldGamemode = 1)
+wait 20
+press DOWN          # pill -> "Create World!"
+wait 20
+press CROSS         # create the world and enter it
+mark creating_world
+wait 3000           # terrain generation + drop into the world
+mark in_game
+
+# --- creative inventory ----------------------------------------------------
+# In creative mode ACT_INVENTORY opens the tabbed item browser, not the
+# survival panel. Two attempts: if worldgen outran the wait above the first
+# press is swallowed by the generating screen and the second opens it.
+press ACT_INVENTORY
+wait 180
+press ACT_INVENTORY
+wait 180
+mark creative_open
+
+# Walk the tab column so the selected-tab caption and the per-tab item counts
+# are both exercised -- a tab switch is what used to leave the scroll position
+# past the end of the new, shorter tab.
+#
+# The tab buttons are SQUARE (prev) / TRIANGLE (next), NOT the shoulder
+# buttons: player.cpp gates LTRIGGER/RTRIGGER on g_classicPick, which defaults
+# to 0 (inventory.cpp). Using RTRIGGER here would silently do nothing and the
+# marks would all show the same tab.
+press TRIANGLE
+wait 40
+mark tab_next
+press TRIANGLE
+wait 40
+mark tab_next_2
+
+# Scroll to the bottom of the current tab: the last row must be flush with the
+# pane bottom, not clipped and not followed by blank cells.
+press DOWN
+wait 20
+press DOWN
+wait 20
+press DOWN
+wait 20
+press DOWN
+wait 20
+mark scrolled
+
+wait 2500           # long idle: leak slope + hang discrimination
+mark settled
