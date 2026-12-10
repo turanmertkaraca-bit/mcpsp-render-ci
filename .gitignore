@@ -10,3 +10,6 @@ deliver/
 
 # Autotest scripts are injected by CI from ci/; never ship one in a delivery build.
 pspgame/data/autotest.txt
+
+# Agent session logs, not deliverables.
+.spindle/
