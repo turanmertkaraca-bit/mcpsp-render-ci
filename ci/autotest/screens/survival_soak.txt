@@ -1,0 +1,165 @@
+# ---------------------------------------------------------------------------
+# SURVIVAL SOAK -- the long-run stability test. This is the script the leak
+# slope and the crash/hang gates are judged on, so it has to PLAY, not pose.
+#
+# WHY THIS IS NOT A MENU SCREEN
+# -----------------------------
+# A static screen proves nothing about the heap. The previous 900 s capture
+# spent its tail in the creative inventory, and the leak gate fitted
+# +51818 B/min to a heap that had not moved for the last 40 guest seconds -- the
+# "slope" was one 49 KiB step from loading the clock/compass atlases, not a
+# leak. Here the world is actually played, because that is what touches the
+# subsystems the audit ranked:
+#   * walking crosses chunk boundaries, the only thing that drives
+#     worldStream()/evict() (chunk_cache.cpp) -- the one place a chunk leaks;
+#   * mining drops an ItemEntity and dirties a section (dirty.cpp, light.cpp);
+#   * a SURVIVAL world spawns mobs (MobSpawner returns early on creative), which
+#     exercises Level::entities -- the list that now has a hard cap;
+#   * hunger drains while walking/jumping/attacking (player.cpp), so the
+#     exhaustion -> saturation -> foodLevel path runs for the whole soak.
+#
+# SURVIVAL, NOT CREATIVE
+# ----------------------
+# Create-form focus order (screen_create.cpp):
+#     ROW_NAME --DOWN--> Game Mode pill --DOWN--> "Create World!"
+# The pill's focus id depends on newWorldGamemode (effectiveGameMode), and
+# RIGHT on it selects Creative -- which is exactly what screens/creative.txt
+# does. THIS SCRIPT NEVER PRESSES RIGHT, so the pill stays SURVIVAL and CROSS
+# lands on Create. A third DOWN is a no-op once the focus is already on Create.
+#
+# MOVEMENT IS ANALOG: `hold LEFT` DOES NOT WALK
+# ---------------------------------------------
+# In-game the d-pad LEFT/RIGHT cycle the hotbar (player.cpp), not the body;
+# LocalPlayer::aiStep takes the walk vector from pad.Lx/pad.Ly. So the classic
+# `hold LEFT` walks nowhere. Hence the `stick <LX> <LY> [frames]` directive in
+# main.cpp. 128 is centred, Y is inverted (128-ly), so
+#     stick 128 0    forward      stick 128 255  back
+#     stick 0   128  left         stick 255 128  right
+# Walking is several short pushes with a wait between, so worldStream() gets to
+# run its evict pass between pushes instead of sliding inside one resident chunk.
+#
+# INPUT MAP THIS RELIES ON (layout 0, no remap -- verified in source)
+#   START          jump              (local_player.cpp: jumping |= START)
+#   RTRIGGER       mine / attack     (gamemode.cpp: continueMining)
+#   LTRIGGER       use / place / eat (gamemode.cpp)
+#   TRIANGLE/SQUARE/CIRCLE look      (local_player.cpp face buttons)
+#   ACT_INVENTORY  open inventory    (no RIGHT, no LTRIGGER sentinel dance)
+#   CIRCLE         close a panel
+#
+# FRAME BUDGET -- must fit 900 s of HOST capture
+# ----------------------------------------------
+# out/diag.txt from the last real run: 6689 main-loop frames across a 900 s
+# host window = 7.43 frames per host second (~59 guest fps, matching the
+# fps=60 rows). 900 host s * 7.43 = ~6690 frames is the ceiling. This script
+# spends 6708 (computed from this file by verify_soak.py, not asserted here)
+# = 903 host s, i.e. it ends within a few seconds of the harness's own 900 s
+# kill. That is the intent: the script is still inside its final idle `wait`
+# when PPSSPP is stopped, so the leak slope is fitted to an idle-but-live world
+# and the hang gate never sees a script that finished early and froze.
+#
+# What if a real survival scene renders slower than the 7.43 frames/host-s that
+# was measured in a static inventory? Then the same 6708 frames cover MORE host
+# time and the kill lands mid-tail -- still harmless: the game stays inside the
+# idle wait, the frame counter keeps climbing, and report.py classifies the tail
+# as STAGNANT_BUT_ALIVE. Slack only ever helps here; it cannot invalidate the run.
+# ---------------------------------------------------------------------------
+
+wait 420            # splash + title settle                                (420)
+mark at_title
+
+press CROSS         # Play -> world list                                       (2)
+wait 60                                                                        (60)
+mark at_worlds
+
+press CROSS         # -> "Create new world" form                               (2)
+wait 60                                                                        (60)
+mark at_create
+
+# Name -> Game Mode pill -> Create World!. No RIGHT: the pill stays Survival.
+press DOWN                                                                     (2)
+wait 15                                                                        (15)
+press DOWN                                                                     (2)
+wait 15                                                                        (15)
+press DOWN                                                                     (2)
+wait 15                                                                        (15)
+press CROSS         # create the SURVIVAL world and enter it                   (2)
+mark creating_world
+wait 3000           # terrain generation + drop into the world              (3000)
+mark in_game
+
+# --- 1. look: every face button must reach the local player -----------------
+hold TRIANGLE 30                                                            (30)
+hold CIRCLE 30                                                              (30)
+press SQUARE                                                                   (2)
+press CROSS                                                                    (2)
+mark looked_around
+
+# --- 2. walk: what actually streams chunks in and out ----------------------
+stick 128 0 90                                                              (90)
+wait 24                                                                     (24)
+stick 255 128 60                                                            (60)
+wait 24                                                                     (24)
+stick 128 0 90      # crosses at least one chunk seam                       (90)
+wait 24                                                                     (24)
+mark walked
+
+# --- 3. jump: jump/fall path + exhaustion charge --------------------------
+hold START 24                                                               (24)
+wait 24                                                                     (24)
+hold START 24                                                               (24)
+wait 24                                                                     (24)
+mark jumped
+
+# --- 4. mine: hold RTRIGGER so continueMining() runs to a real break ------
+press CROSS                                                                    (2)
+wait 8                                                                       (8)
+hold RTRIGGER 100   # drops an ItemEntity                                   (100)
+wait 24                                                                     (24)
+hold RTRIGGER 100                                                           (100)
+wait 24                                                                     (24)
+mark mined
+
+# --- 5. inventory open/close: teardown is where leaks show -----------------
+press ACT_INVENTORY                                                            (2)
+wait 120                                                                   (120)
+mark inventory_open
+press DOWN                                                                     (2)
+wait 15                                                                       (15)
+press RIGHT                                                                    (2)
+wait 15                                                                       (15)
+mark inventory_cursor_moved
+press CIRCLE        # close                                                    (2)
+wait 90                                                                      (90)
+mark inventory_closed
+
+# --- 6. craft: SQUARE in the inventory is the 2x2 Craft button ------------
+press ACT_INVENTORY                                                            (2)
+wait 120                                                                   (120)
+press SQUARE        # INV_BTN_CRAFT -> craftOpen(2x2)                          (2)
+wait 90                                                                     (90)
+mark craft_open
+hold DOWN 40        # walk the recipe list (d-pad auto-repeat)                (40)
+mark craft_scrolled
+press CIRCLE        # back to the inventory                                    (2)
+wait 40                                                                      (40)
+press CIRCLE        # close the inventory                                      (2)
+wait 90                                                                      (90)
+mark craft_closed
+
+# --- 7. walk again over the same seams, then look -------------------------
+stick 128 0 90                                                               (90)
+wait 24                                                                     (24)
+stick 0 128 90      # strafe left                                           (90)
+wait 24                                                                     (24)
+press TRIANGLE                                                                 (2)
+wait 15                                                                       (15)
+mark walked_again
+
+# --- 8. LONG IDLE TAIL ----------------------------------------------------
+# The harness needs this to (a) fit the leak slope where worldgen has settled
+# and (b) tell a static frame from a hung loop: pixels identical + frame counter
+# climbing = alive, pixels identical + counter frozen = HUNG. Nothing is pressed
+# but the world keeps ticking -- mobs move, hunger drains, autosave fires,
+# particles age -- so the heap stays under real gameplay load throughout.
+wait 1500
+mark settled

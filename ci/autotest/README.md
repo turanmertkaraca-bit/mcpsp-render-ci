@@ -8,6 +8,7 @@ The game reads `data/autotest.txt` next to the EBOOT, one directive per line:
 | `press <NAME>` | tap for 2 frames |
 | `hold <NAME> <n>` | hold for n frames (menu auto-repeat fires while held) |
 | `mark <name>` | write a `mark` row to `diag.txt` -- a checkpoint the report shows |
+| `stick <LX> <LY> [n]` | drive the left analog stick (0..255, 128 centred) for n frames (default 30) |
 | `# ...` | comment |
 
 `<NAME>` is either a raw PSP button (`CROSS`, `CIRCLE`, `START`, `DOWN`,
@@ -55,3 +56,23 @@ few thousand frames, `mark` again. The harness needs the quiet tail to tell
 `ACT_INVENTORY` on those layouts. The script format has no "hold two buttons"
 directive, so those layouts need either a script-engine change or the
 `screens/inventory_workaround.txt` path. Scripts here assume layout 0.
+
+## Movement needs `stick`, not `hold`
+
+In-game movement is **analog only**: `LocalPlayer::aiStep` reads `pad.Lx`/`pad.Ly`.
+The d-pad `LEFT`/`RIGHT` are bound to hotbar cycling, so `hold LEFT` moves the
+*selection*, not the player. Any script that needs to actually walk -- and in
+particular any stability soak, which must cross chunk boundaries to exercise
+streaming, eviction and mob spawning -- has to use `stick`.
+
+With 128 centred:
+
+| directive | effect |
+| --- | --- |
+| `stick 128 0 120` | forward |
+| `stick 128 255 120` | backward |
+| `stick 0 128 120` | left |
+| `stick 255 128 120` | right |
+| `stick 128 128 30` | centred (deadzone 0.20, so no drift) |
+
+Values outside 0..255 are clamped, not rejected.
