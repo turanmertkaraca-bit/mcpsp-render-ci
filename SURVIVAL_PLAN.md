@@ -183,3 +183,35 @@ on things that need a real GPU.
 - [ ] 900 s survival soak: stable heap, no OOM, no stalls, 60 fps-ish.
 - [ ] Every survival-reachable screen renders in-hint, integer-scaled, unclipped.
 - [ ] No creative-only feature required to complete the game loop.
+
+---
+
+## 5. NEWLY FOUND — survival-blocking bug worth fixing next
+
+### 5.1 Tile entities are never persisted (data loss)
+`chunkStorageSave()` writes blocks + metadata + light + a CRC and nothing else.
+Grep for any save/load path over `Level::tileEntities` returns **zero hits**.
+
+Consequence in survival, and it is exactly the loop this release is about:
+- **Chest contents vanish** on quit/reload.
+- **Furnace contents vanish**, and so does in-progress cook/burn state.
+- **Sign text vanishes.**
+
+All three classes already implement `save()`/`load()` against NBT
+(`sign_tile_entity`, `chest_tile_entity`, `furnace_tile_entity`) — the code
+exists and is simply never called. That makes this a wiring job, not new logic.
+
+Constraint: `CH_RECORD` is a fixed size and `chunkStorageLoad()` rejects
+anything shorter than it, so the chunk format has to either grow a tile-entity
+section or keep it in a **separate side file**. A side file is strongly
+preferred: it leaves the block record — and therefore existing saved worlds —
+byte-compatible, and a missing side file just means "no tile entities".
+
+### 5.2 Structures currently place placeholders, not loot
+`feature_dungeon.cpp` and `feature_temple.cpp` substitute a **crafting table**
+for a chest and a **cobweb** for the monster spawner, because there is no Level
+in the decoration phase. A dungeon with no loot and no spawner is not a dungeon
+for a survival player. Once 5.1 exists, chests can hold real loot.
+
+Both need a decision on loot tables (which items, how many rolls) — vanilla's
+three dungeon tables are the obvious default.

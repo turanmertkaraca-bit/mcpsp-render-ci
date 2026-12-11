@@ -22,7 +22,7 @@ on:
       autotest:
         description: 'Autotest script to run (path under ci/)'
         required: false
-        default: 'ci/autotest_inventory_direct.txt'
+        default: 'ci/autotest/screens/survival_soak.txt'
       hang_frames:
         description: 'Identical trailing frames that count as a hang'
         required: false
@@ -95,7 +95,7 @@ jobs:
         run: |
           set -eux
           AUTOTEST="${{ github.event.inputs.autotest }}"
-          AUTOTEST="${AUTOTEST:-ci/autotest_inventory_direct.txt}"
+          AUTOTEST="${AUTOTEST:-ci/autotest/screens/survival_soak.txt}"
           test -f "$AUTOTEST" || { echo "MISSING autotest script: $AUTOTEST"; exit 1; }
           echo "AUTOTEST_SCRIPT=$AUTOTEST" >> "$GITHUB_ENV"
           echo "chosen autotest: $AUTOTEST"
