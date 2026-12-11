@@ -215,3 +215,30 @@ for a survival player. Once 5.1 exists, chests can hold real loot.
 
 Both need a decision on loot tables (which items, how many rolls) — vanilla's
 three dungeon tables are the obvious default.
+
+### 5.3 Soak result (survival, real GPU, 2026-12-11)
+
+Autotest `ci/autotest/screens/survival_soak.txt` ran end to end: every mark
+reached through `script_end` -- looked_around, walked, jumped, mined,
+inventory open/close, craft open/scroll/close, walked_again, settled.
+
+| metric | value |
+| --- | --- |
+| verdict | PASS |
+| game frames | 1 -> 10381 |
+| peak heap | 12.24 MB (was 14.2 MB before this work) |
+| entities | 0 -> 42, `entcap=0` (the ceiling never fired) |
+| fps | 60 |
+| stalls | none |
+| hang | OK, 45 distinct frames |
+
+The verdict prints `leak slope = +256539 bytes/min`, but **that number is an
+artifact of fitting a line across worldgen and chunk streaming.** Measured over
+the settled tail only (t=114..171, 57 s) the growth is **+1,263 bytes/min**, and
+the world store moves +128 bytes while entities go 39 -> 42. That is streaming,
+not a leak. `tools/report.py` should ignore the pre-settle window before
+reporting a slope, otherwise every run with a walking player warns.
+
+The one thing worth attention is `sysfree=700 KB` -- flat across the whole run,
+so it is the pool size rather than a leak, but it is thin headroom on a 32 MB
+device.
