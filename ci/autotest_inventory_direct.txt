@@ -52,14 +52,19 @@ press ACT_INVENTORY
 wait 180
 mark inventory_open
 
-# Move the cursor so the captured frame is provably not a frozen image.
+# Walk the cursor onto the hotbar ROW (3 DOWNs reach slots 27..35) and hold it
+# there long enough to be captured. The capture cadence is one frame every 20 s
+# of wall time, so a screen that is open for a couple of seconds can fall
+# entirely between frames and a green run would never actually show it.
 press DOWN
 wait 20
 press DOWN
 wait 20
-press RIGHT
-wait 30
-mark inventory_cursor_moved
+press DOWN
+wait 20
+mark inventory_cursor_on_hotbar
+wait 1500
+mark inventory_held_for_capture
 
 # Close it: the teardown path is where leaks usually show up.
 press CIRCLE

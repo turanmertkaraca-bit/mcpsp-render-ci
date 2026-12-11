@@ -123,11 +123,28 @@ mark mined
 press ACT_INVENTORY                                                            (2)
 wait 120                                                                   (120)
 mark inventory_open
+
+# Drive the cursor to the hotbar ROW of the inventory and hold it there.
+#
+# Three DOWNs from anywhere in the grid reach row 3 (slots 27..35). This used to
+# stop at slot 26 because the screen only drew 27 slots, so the bar row was
+# unreachable and the selection frame was never drawn on it -- the "selection
+# box won't go into the bar" defect. The frame below is the visual proof.
 press DOWN                                                                     (2)
 wait 15                                                                       (15)
-press RIGHT                                                                    (2)
+press DOWN                                                                     (2)
 wait 15                                                                       (15)
-mark inventory_cursor_moved
+press DOWN                                                                     (2)
+wait 15                                                                       (15)
+mark inventory_cursor_on_hotbar
+
+# The capture cadence is one frame every 20 s of WALL time, and the inventory
+# used to be open for about 2.5 s -- so it could fall entirely between two
+# captures and a green run would never actually show the screen it claimed to
+# test. Hold it ~25 s so at least one capture cannot miss it.
+wait 1500                                                                  (1500)
+mark inventory_held_for_capture
+
 press CIRCLE        # close                                                    (2)
 wait 90                                                                      (90)
 mark inventory_closed
