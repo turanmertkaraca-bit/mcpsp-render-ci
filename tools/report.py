@@ -7,6 +7,13 @@ the EBOOT), the captured frames (f_<n>s.png), and PPSSPP's exit status, and
 prints a PASS/FAIL block with peak memory, leak slope in bytes/minute, minimum
 free memory and a crash/hang verdict.
 
+The leak slope is fitted to the SETTLED window (from the autotest's
+`mark settled`, or the idle tail it closes) and that is the only slope that can
+fail the run. The all-rows slope is still printed as an informational number
+labelled as including worldgen: fitting across worldgen and chunk streaming
+measures those one-off allocation waves, not a leak, and gating on it raised a
+false alarm on every run with a walking player.
+
 Plain python3 + stdlib. PIL is optional (only used for an extra pixel-diff).
 
 Usage:
@@ -38,6 +45,20 @@ SYSFREE_DRAIN_WARN_KB   = 384
 PEAK_HEAP_FAIL_BYTES    = 30 * 1024 * 1024
 HANG_MIN_FRAMES         = 6               # identical trailing captures (>=120s)
 HANG_FRAME_STALL        = 60              # ...and fewer than 60 game frames in that window
+# A slope only means anything as a trend if it has a few samples spread over
+# more than one sampling interval. diag.cpp emits a periodic row every 30 s, so
+# 30 s is the shortest window in which two points are separated by data rather
+# than by a single screen change. Below this the fit is a step, not a slope, and
+# the honest answer is "not measured" rather than a number (a 0 would pass).
+SLOPE_MIN_POINTS        = 3
+SLOPE_MIN_SPAN_S        = 30
+
+# Autotest scripts drop `mark <name>` checkpoints into the same stream as the
+# periodic rows, so the event names are free-form. `mark settled` closes the
+# long idle tail in survival_soak.txt (the only tail where worldgen and chunk
+# streaming are both done); any event whose name contains "settl" is accepted so
+# a renamed mark (settled2, settle_tail) still works.
+SETTLED_EVENT_RE = re.compile(r"settl", re.IGNORECASE)
 
 FIELD_RE = re.compile(r"(\w+)=([^\s]+)")
 
@@ -149,6 +170,75 @@ def linear_slope(points):
     return (n * sxy - sx * sy) / den
 
 
+def fit_window(points):
+    """(slope_per_second, span_seconds) for one window, or None if unusable.
+
+    None rather than 0.0 on purpose: a run that died before it produced two
+    samples must not come out as a perfectly flat heap, because a 0 slope reads
+    as "no leak" and silently passes the gate.
+    """
+    if len(points) < 2:
+        return None
+    span = points[-1][0] - points[0][0]
+    if span <= 0:
+        return None
+    return linear_slope(points), span
+
+
+def window_usable(points, fit):
+    if fit is None:
+        return False
+    return len(points) >= SLOPE_MIN_POINTS and fit[1] >= SLOPE_MIN_SPAN_S
+
+
+# Rows the periodic sampler emits; anything else is an autotest mark.
+PERIODIC_EVENTS = ("tick", "state", "stall")
+
+
+def settled_window(rows, pts):
+    """(points, description, is_settled) -- the window the leak gate fits.
+
+    Preferred: everything at or after the last `settled` mark, because from
+    there on worldgen and the walk-driven chunk streaming are both finished and
+    what is left is the steady state the gate is about.
+
+    Every committed script however CLOSES its long idle tail with the mark
+    (`wait <long>` then `mark settled`), so nothing follows it. In that shape the
+    tail the mark closes is the settled data -- survival_soak.txt's documented
+    t=115..171 window -- so the window runs back to the previous autotest mark,
+    which is the last non-periodic row before it.
+
+    With no mark at all the historical rule is kept verbatim -- gate on every
+    row after the first 60 s -- but it is flagged False so the caller also fits
+    and prints the pre-settle ramp separately: the two numbers together are what
+    let a reader tell worldgen from a leak when the mark is missing.
+    """
+    last = None
+    for i, r in enumerate(rows):
+        if isinstance(r.get("t"), int) and \
+                SETTLED_EVENT_RE.search(str(r.get("event", ""))):
+            last = i
+    if last is not None:
+        t_s = rows[last]["t"]
+        after = [p for p in pts if p[0] >= t_s]
+        if window_usable(after, fit_window(after)):
+            return after, "settled, t>=%ds" % t_s, True
+        prev_t = None
+        for r in rows[:last]:
+            if isinstance(r.get("t"), int) and \
+                    str(r.get("event", "")) not in PERIODIC_EVENTS:
+                prev_t = r["t"]
+        if prev_t is not None and prev_t < t_s:
+            tail = [p for p in pts if prev_t <= p[0] <= t_s]
+            if window_usable(tail, fit_window(tail)):
+                return tail, "settled tail, %ds..%ds" % (prev_t, t_s), True
+    # No usable settled window. Keep the historical rule bit-for-bit so a run
+    # whose numbers used to be comparable stays comparable; the caller prints
+    # the pre-settle ramp beside it so the worldgen contribution is visible.
+    fb = [p for p in pts if p[0] >= pts[0][0] + 60] if len(pts) > 3 else pts
+    return fb, "no settled mark: all rows after the first 60s", False
+
+
 def analyse(rows, shots, exit_status, killed_by_us, expect_frames,
             hang_frames):
     res = {"fail": [], "warn": [], "info": []}
@@ -227,22 +317,98 @@ def analyse(rows, shots, exit_status, killed_by_us, expect_frames,
                 "(flat, so this is the pool size, not a leak -- watch for "
                 "allocation failures)" % res["min_sysfree_kb"])
 
-    # leak slope: bytes per minute of wall time, on the sampled rows only
+    # Leak slope: bytes per minute of wall time, fitted in separate windows.
+    #
+    # Only the SETTLED window may decide the verdict. Fitting across the whole
+    # run measures worldgen and chunk streaming, which are one-off allocation
+    # waves rather than a leak: the committed soak run reports +256539 bytes/min
+    # over all rows but +1263 bytes/min over its settled tail, a 200x difference
+    # made entirely of worldgen. Gating on that number warned or failed every
+    # run with a walking player, and a gate that cries wolf is a gate people
+    # learn to ignore.
+    #
+    # The other numbers are still printed, labelled, but never gate: the
+    # whole-run fit (what the old code gated on, includes worldgen) and the
+    # pre-settle ramp before the gated window opened. Printing them keeps a
+    # genuine monotonic climb visible to a human while the pass/fail decision
+    # rests only on data where a leak would actually show.
     pts = [(r["t"], r["heap"]) for r in rows
            if isinstance(r.get("t"), int) and isinstance(r.get("heap"), int)]
-    # drop the first 60s (world gen + texture loads are one-off, not a leak)
-    nz = [p for p in pts if p[0] >= pts[0][0] + 60] if len(pts) > 3 else pts
-    slope_s = linear_slope(nz)
-    res["slope_bytes_min"] = slope_s * 60.0
-    res["slope_bytes_total"] = slope_s * max(0, nz[-1][0] - nz[0][0]) if nz else 0.0
-    res["slope_points"] = len(nz)
-    sb = res["slope_bytes_min"]
-    if sb > LEAK_FAIL_BYTES_PER_MIN or res["slope_bytes_total"] > LEAK_FAIL_TOTAL_BYTES:
-        res["fail"].append("heap grows %.0f bytes/min (%.2f MB over the run) "
-                           "-- leak"
-                           % (sb, res["slope_bytes_total"] / 1048576.0))
-    elif sb > LEAK_WARN_BYTES_PER_MIN:
-        res["warn"].append("heap grows %.0f bytes/min -- watch" % sb)
+    win, win_desc, win_settled = settled_window(rows, pts)
+    res["slope_window"] = win_desc
+    res["slope_settled"] = win_settled
+    res["slope_points"] = len(win)
+
+    fit = fit_window(win)
+    if not window_usable(win, fit):
+        fit = None
+    if fit is None:
+        # Too little data to describe a trend. Report NO slope rather than 0.0:
+        # a run that died before settling must not come out looking perfectly
+        # flat, because 0 reads as "no leak" and would pass the gate on the
+        # strength of having no evidence at all.
+        res["slope_bytes_min"] = None
+        res["slope_bytes_total"] = None
+        res["slope_unmeasured"] = True
+        res["warn"].append(
+            "heap trend could not be measured: %d sample(s) over %ds (%s), need "
+            "%d over %ds -- telemetry stopped before a slope existed, so the "
+            "leak gate did not run and this run cannot be called leak-free"
+            % (len(win), (win[-1][0] - win[0][0]) if len(win) > 1 else 0,
+               win_desc, SLOPE_MIN_POINTS, SLOPE_MIN_SPAN_S))
+    else:
+        slope_s, span = fit
+        res["slope_bytes_min"] = slope_s * 60.0
+        res["slope_bytes_total"] = slope_s * span
+        res["slope_settled_span_s"] = span
+        res["slope_unmeasured"] = False
+        sb = res["slope_bytes_min"]
+        # Name the window honestly: calling a fallback window "settled" would
+        # restate the old bug in the message that reports it.
+        where = "settled %ds" % span if win_settled else \
+                "%ds after the first 60s (NOT settled)" % span
+        if sb > LEAK_FAIL_BYTES_PER_MIN or res["slope_bytes_total"] > LEAK_FAIL_TOTAL_BYTES:
+            res["fail"].append("heap grows %.0f bytes/min (%.2f MB over the %s) "
+                               "-- leak" % (sb, res["slope_bytes_total"] / 1048576.0,
+                                            where))
+        elif sb > LEAK_WARN_BYTES_PER_MIN:
+            res["warn"].append("heap grows %.0f bytes/min over the %s -- watch"
+                               % (sb, where))
+        if not win_settled:
+            # This number is the old gated one and still contains worldgen, so
+            # it is not evidence of a leak on its own. Name the fix.
+            res["info"].append(
+                "no `mark settled` reached in the diag stream, so the gate fell "
+                "back to every row after the first 60s and this slope still "
+                "carries worldgen -- add `wait <long>` + `mark settled` to the "
+                "autotest script to gate on a settled number")
+
+    # Informational: the ramp BEFORE the gated window opened -- worldgen and
+    # texture/atlas loads for a settled run, the first 60s for the fallback.
+    # This is the "large fake slope" the settled number is contrasted against.
+    res["slope_presettle_bytes_min"] = None
+    res["slope_presettle_points"] = 0
+    res["slope_presettle_span_s"] = None
+    if win:
+        pre = [p for p in pts if p[0] < win[0][0]]
+        pfit = fit_window(pre)
+        if pfit is not None:
+            res["slope_presettle_bytes_min"] = pfit[0] * 60.0
+            res["slope_presettle_points"] = len(pre)
+            res["slope_presettle_span_s"] = pfit[1]
+
+    # Informational only: the fit that produced the +256539 bytes/min the old
+    # code gated on -- every row after the first 60 s, worldgen and chunk
+    # streaming included. Kept recognisable so the settled number can be
+    # compared against the one that used to warn/fail runs, and so a runaway
+    # whole-run climb is still visible to a human. Never gates.
+    whole = [p for p in pts if p[0] >= pts[0][0] + 60] if len(pts) > 3 else pts
+    wfit = fit_window(whole)
+    if not window_usable(whole, wfit):
+        wfit = None       # same standard as the gate: no data, no number
+    res["slope_allrun_bytes_min"] = wfit[0] * 60.0 if wfit else None
+    res["slope_allrun_span_s"] = wfit[1] if wfit else None
+    res["slope_allrun_points"] = len(whole)
 
     world = [r for r in rows if isinstance(r.get("world"), int) and r.get("world")]
     if world:
@@ -403,11 +569,30 @@ def render(res):
              or "none"))
     print(" peak heap          : %s" % mb(res.get("peak_heap", 0)))
     print(" final heap         : %s" % mb(res.get("final_heap", 0)))
-    slope = res.get("slope_bytes_min")
-    if slope is not None:
-        print(" leak slope         : %+.0f bytes/min  (%+.2f MB over the run, "
-              "%d samples)" % (slope, res.get("slope_bytes_total", 0.0) / 1048576.0,
-                               res.get("slope_points", 0)))
+    # Three slopes, deliberately on separate lines with the gated one first and
+    # marked: the settled number is the only one that can fail the run, and the
+    # other two exist so a reader can see the worldgen artifact next to it
+    # instead of having it folded into the verdict.
+    if res.get("slope_bytes_min") is not None:
+        print(" LEAK SLOPE (gated) : %+.0f bytes/min  (%+.2f MB over %ds, %d "
+              "samples; %s)"
+              % (res["slope_bytes_min"], (res.get("slope_bytes_total") or 0.0) / 1048576.0,
+                 res.get("slope_settled_span_s") or 0,
+                 res.get("slope_points", 0), res.get("slope_window", "?")))
+    elif res.get("slope_unmeasured"):
+        print(" LEAK SLOPE (gated) : NOT MEASURED -- %s" % res.get("slope_window", "?"))
+    if res.get("slope_presettle_bytes_min") is not None:
+        print("   pre-settle ramp  : %+.0f bytes/min  (info only: worldgen + "
+              "chunk streaming, %ds before the window opened)"
+              % (res["slope_presettle_bytes_min"],
+                 res.get("slope_presettle_span_s") or 0))
+    # Only meaningful when the gated window is a settled one: in the fallback
+    # case this IS the gated window, and printing it twice reads as two
+    # measurements of the same thing.
+    if res.get("slope_allrun_bytes_min") is not None and res.get("slope_settled"):
+        print("   all rows (>=60s) : %+.0f bytes/min  (info only, the number the "
+              "old gate used: INCLUDES worldgen + chunk streaming)"
+              % res["slope_allrun_bytes_min"])
     if res.get("world_bytes_last") is not None:
         print(" world store        : %s -> %s (%+d bytes)"
               % (mb(res["world_bytes_first"]), mb(res["world_bytes_last"]),
@@ -453,7 +638,14 @@ def write_summary(path, res, verdict_text):
                      % (res["frames_first"], res["frames_last"]))
     lines.append("| peak heap | %s |" % mb(res.get("peak_heap", 0)))
     if res.get("slope_bytes_min") is not None:
-        lines.append("| leak slope | %+.0f bytes/min |" % res["slope_bytes_min"])
+        lines.append("| leak slope (settled, gated) | %+.0f bytes/min (%s) |"
+                     % (res["slope_bytes_min"], res.get("slope_window", "?")))
+    elif res.get("slope_unmeasured"):
+        lines.append("| leak slope (settled, gated) | not measured (%s) |"
+                     % res.get("slope_window", "?"))
+    if res.get("slope_allrun_bytes_min") is not None and res.get("slope_settled"):
+        lines.append("| leak slope (all rows incl. worldgen, info only) | "
+                     "%+.0f bytes/min |" % res["slope_allrun_bytes_min"])
     if res.get("min_sysfree_kb") is not None:
         lines.append("| min free system mem | %d KB |" % res["min_sysfree_kb"])
     lines.append("| hang verdict | %s |" % res.get("hang", "unknown"))
@@ -508,6 +700,50 @@ def _synthetic(kind):
             r["frame"] = rows[0]["frame"]
         rows[-1]["event"] = "stall"
     rows[-1]["peak"] = heap
+    return rows
+
+
+def _synthetic_worldgen(marks=True):
+    """A walking-player run: a steep worldgen/streaming ramp, then a flat tail.
+
+    Shape of the committed soak, which is what the gate got wrong: the heap
+    climbs several MB while the first chunks generate and the player walks over
+    new seams, then stops climbing while the world keeps ticking. The tail is
+    closed by the `mark settled` exactly as survival_soak.txt closes it.
+    """
+    rows = []
+
+    def row(t, heap, ev="tick"):
+        rows.append(Row({"t": t, "frame": 400 + t * 60, "state": "game",
+                         "heap": int(heap), "arena": int(heap) + 4096,
+                         "peak": int(heap), "world": 8 << 20,
+                         "block": 6 << 20, "data": 1 << 20, "light": 1 << 20,
+                         "sysfree": 700, "sysmin": 700, "ents": 40, "gs": t,
+                         "frozen": 0, "fps": 60, "oom": 0, "stall": 0,
+                         "event": ev}))
+
+    row(0, 5.0e6, "state")
+    if marks:
+        row(2, 5.2e6, "in_game")
+    for t in range(5, 111, 5):                       # worldgen + streaming
+        row(t, 5.0e6 + t * (7.0e6 / 110.0))
+    if marks:
+        row(110, 12.0e6, "walked_again")             # last real checkpoint
+    for t in range(115, 176, 5):                     # settled, under real load
+        row(t, 12.0e6 + (t - 110) * (2000.0 / 60.0))
+    if marks:
+        row(175, 12.0e6 + 65 * (2000.0 / 60.0), "settled")
+    return rows
+
+
+def _synthetic_early_crash():
+    """Dying before the world settles: three rows, no `settled` mark."""
+    rows = []
+    for t, h in ((0, 5 << 20), (2, 12 << 20), (4, 12 << 20)):
+        rows.append(Row({"t": t, "frame": 100 + t, "state": "game", "heap": h,
+                         "arena": h + 4096, "peak": h, "sysfree": 12000,
+                         "sysmin": 9000, "oom": 0, "stall": 0,
+                         "event": "state"}))
     return rows
 
 
@@ -600,6 +836,73 @@ def selftest():
             ok = False
         print("  %-11s frame counter stalls while telemetry continues -> loop_frozen=%s (%s)"
               % ("frozen-loop", res.get("loop_frozen"), "ok" if ok_case else "MISMATCH"))
+
+    # --- settled-window regression -------------------------------------------
+    # With `mark settled` in the stream (every committed script has one) the
+    # gate must fit the flat tail and pass, while still printing the big
+    # all-rows number. With no mark the gate keeps the historical window but
+    # must ALSO expose the trailing slope, so the ramp stays visible.
+    with tempfile.TemporaryDirectory() as td:
+        for i in range(45):
+            with open(os.path.join(td, "f_%ds.png" % (20 * (i + 1))), "wb") as f:
+                f.write(b"F%d" % i)
+
+        rows = _synthetic_worldgen(True)
+        res = analyse(rows, parse_shots(td), 143, True, 45, HANG_MIN_FRAMES)
+        # Flat tail is 2000 B/min; the ramp is ~1.5 MB/min over the run.
+        ok_case = (res["slope_bytes_min"] is not None
+                   and abs(res["slope_bytes_min"] - 2000) < 200
+                   and res.get("slope_allrun_bytes_min") > 10 * 128 * 1024
+                   and not res["fail"])
+        if not ok_case:
+            ok = False
+        print("  %-16s settled=%+.0f B/min (%s) | all-rows=%+.0f | %s"
+              % ("settled-mark", res["slope_bytes_min"] or 0.0,
+                 res.get("slope_window", "?"),
+                 res.get("slope_allrun_bytes_min") or 0.0,
+                 "ok" if ok_case else "MISMATCH"))
+
+        # No `settled` mark: keep the historical window, but the pre-settle
+        # ramp and the all-rows fit must still be there so the two numbers stay
+        # distinguishable without the mark.
+        rows = _synthetic_worldgen(False)
+        res = analyse(rows, parse_shots(td), 143, True, 45, HANG_MIN_FRAMES)
+        ok_case = (res.get("slope_settled") is False
+                   and res.get("slope_presettle_bytes_min") is not None
+                   and res.get("slope_allrun_bytes_min") is not None)
+        if not ok_case:
+            ok = False
+        print("  %-16s gated=%+.0f B/min (no mark) | pre-settle=%+.0f | %s"
+              % ("settled-fallback", res["slope_bytes_min"] or 0.0,
+                 res.get("slope_presettle_bytes_min") or 0.0,
+                 "ok" if ok_case else "MISMATCH"))
+
+        # A real leak in the settled window must still FAIL the gate.
+        rows = _synthetic_worldgen(True)
+        for r in rows:
+            if r["t"] >= 115:
+                r["heap"] = int(r["heap"] + (r["t"] - 115) * 12000)
+        res = analyse(rows, parse_shots(td), 143, True, 45, HANG_MIN_FRAMES)
+        ok_case = bool(res["fail"]) and res["slope_bytes_min"] > LEAK_FAIL_BYTES_PER_MIN
+        if not ok_case:
+            ok = False
+        print("  %-16s settled=%+.0f B/min -> %s (%s)"
+              % ("settled-leak", res["slope_bytes_min"] or 0.0,
+                 "FAIL" if res["fail"] else "PASS", "ok" if ok_case else "MISMATCH"))
+
+        # A run that dies before settling has no slope. It must warn, not
+        # divide by zero and not report a placid 0 bytes/min.
+        res = analyse(_synthetic_early_crash(), parse_shots(td), 143, True, 45,
+                      HANG_MIN_FRAMES)
+        ok_case = (res.get("slope_bytes_min") is None
+                   and res.get("slope_unmeasured") is True
+                   and any("could not be measured" in w for w in res["warn"]))
+        if not ok_case:
+            ok = False
+        print("  %-16s slope=%s -> %s (%s)"
+              % ("early-crash", res.get("slope_bytes_min"),
+                 "unmeasured+WARN" if res.get("slope_unmeasured") else "MEASURED",
+                 "ok" if ok_case else "MISMATCH"))
 
     print("### selftest: %s" % ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
