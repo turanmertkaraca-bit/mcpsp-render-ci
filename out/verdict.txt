@@ -1,4 +1,4 @@
 PASS
 report.py exit code: 0
 
-PPSSPP ran the full capture window (last capture 900s).
+PPSSPP ran the full capture window (last capture 1500s).
