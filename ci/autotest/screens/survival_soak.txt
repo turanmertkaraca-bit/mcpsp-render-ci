@@ -141,8 +141,14 @@ mark inventory_cursor_on_hotbar
 # The capture cadence is one frame every 20 s of WALL time, and the inventory
 # used to be open for about 2.5 s -- so it could fall entirely between two
 # captures and a green run would never actually show the screen it claimed to
-# test. Hold it ~25 s so at least one capture cannot miss it.
-wait 1500                                                                  (1500)
+# test.
+#
+# This hold is sized in guest frames but the thing it must outlast is WALL time,
+# and under llvmpipe 1500 frames is ~25 guest s = ~180 wall s. That spent a fifth
+# of the entire 900 s capture window on one screenshot. 400 frames is ~7 guest s
+# = ~50 wall s, still enough to straddle two 20 s capture ticks, and it hands
+# ~130 wall seconds back to the idle tail that the leak gate actually needs.
+wait 400                                                                    (400)
 mark inventory_held_for_capture
 
 press CIRCLE        # close                                                    (2)
@@ -186,14 +192,21 @@ mark walked_again
 # worldgen ramp, and that fallback is wildly run-to-run variable (266 KB/min one
 # run, 566 the next) because it samples different parts of worldgen.
 #
-# 2400 frames is ~40s of guest time, and with the sampler ticking every 10s the
-# mark closes a 4-5 point window spanning ~35-40s -- over report.py's 3-point /
-# 30s minimum with margin to spare. 1800 was tried first and measured 29s, i.e.
-# one second short, which sent the gate back to the ungated fallback even though
-# the heap was provably flat (slope 0.000) across the whole tail.
+# The mark goes BEFORE the tail, not after it. report.py's preferred window is
+# "everything at or after the last settled mark", so this shape makes the whole
+# idle tail the measured window -- no dependence on reaching a final mark at the
+# very end of the capture.
 #
-# The margin is deliberate: the window is measured from the previous autotest
-# mark, so the span depends on which 10s sample lands nearest it, and sitting on
-# the threshold would make this flap between gated and ungated run to run.
-wait 2400
+# That matters because under llvmpipe the guest speed swings a lot between runs:
+# the same script has been observed reaching anywhere from guest t=121 to t=162
+# inside the same 900s wall window. A trailing mark therefore sometimes never
+# arrives, and the run silently loses its gated window and its hang check. A
+# leading mark is reached at ~guest t=114 every time, and whatever part of the
+# idle tail the window does cover is all steady-state data.
+#
+# 2400 frames is ~40s: with the 10s sampler that is 4-5 points over 35-40s,
+# over report.py's 3-point / 30s minimum with margin. 1800 was tried first and
+# measured 29s -- one second short -- which sent the gate back to the ungated
+# fallback even though the heap was provably flat (slope 0.000) across the tail.
 mark settled
+wait 2400                                                                  (2400)

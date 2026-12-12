@@ -42,7 +42,11 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # 40 was sized for a 900s capture. The window is now 1500s because the guest
+    # runs at 0.11-0.18 guest-s per wall-s under llvmpipe, so the soak script
+    # needs up to ~1180s of wall clock at the slow end; 40 min would cut a slow
+    # run off mid-capture and turn a good build into a red X.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -180,7 +184,7 @@ jobs:
           KILLED_BY_US=0
           DIED_EARLY=0
           last_capture=0
-          for t in $(seq 20 20 900); do
+          for t in $(seq 20 20 1500); do
             sleep 20
             if import -window root "shots/f_${t}s.png" 2>/dev/null; then
               echo "captured ${t}s"
@@ -252,10 +256,10 @@ jobs:
           RC="${RC:-unknown}"
           echo "exit status from PPSSPP: RC=$RC DIED_EARLY=${DIED_EARLY:-?} KILLED_BY_US=${KILLED_BY_US:-?}"
 
-          # One capture every 20s (seq 20 20 900 -> 45 of them). Expect exactly
+          # One capture every 20s (seq 20 20 1500 -> 75 of them). Expect exactly
           # as many as the window got through; a short count is a WARN, while the
           # crash path is what FAILs.
-          EXPECT=45
+          EXPECT=75
           case "${LAST_CAPTURE:-}" in
             ''|*[!0-9]*) ;;
             *) [ "$LAST_CAPTURE" -ge 20 ] && EXPECT=$(( LAST_CAPTURE / 20 )) ;;
