@@ -186,13 +186,14 @@ mark walked_again
 # worldgen ramp, and that fallback is wildly run-to-run variable (266 KB/min one
 # run, 566 the next) because it samples different parts of worldgen.
 #
-# 1800 frames is ~30s of guest time. With the sampler now ticking every 10s the
-# mark closes a 3-4 point / 30s window, which is exactly report.py's minimum.
+# 2400 frames is ~40s of guest time, and with the sampler ticking every 10s the
+# mark closes a 4-5 point window spanning ~35-40s -- over report.py's 3-point /
+# 30s minimum with margin to spare. 1800 was tried first and measured 29s, i.e.
+# one second short, which sent the gate back to the ungated fallback even though
+# the heap was provably flat (slope 0.000) across the whole tail.
 #
-# Keep this tight. Under llvmpipe the guest advances only ~0.13 guest-seconds per
-# wall-second, and everything before this tail already costs ~115 guest seconds,
-# so a longer tail simply runs past the end of the capture window and the mark is
-# never reached -- which is a worse failure than the ungated fallback, because a
-# script that cannot finish also loses the hang check at the end.
-wait 1800
+# The margin is deliberate: the window is measured from the previous autotest
+# mark, so the span depends on which 10s sample lands nearest it, and sitting on
+# the threshold would make this flap between gated and ungated run to run.
+wait 2400
 mark settled
