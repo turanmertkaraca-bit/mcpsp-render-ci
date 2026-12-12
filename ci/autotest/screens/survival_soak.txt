@@ -179,11 +179,20 @@ mark walked_again
 # but the world keeps ticking -- mobs move, hunger drains, autosave fires,
 # particles age -- so the heap stays under real gameplay load throughout.
 #
-# `wait` counts FRAMES, so 1500 was only ~25s at 60fps. The diag sampler emits
-# a row every 30s (DIAG_INTERVAL_US), so a 25s tail produced at most one sample
-# and report.py could not fit a settled slope at all -- it always fell back to
-# the ungated "everything after 60s" rule, which still carries the worldgen
-# ramp. 4200 frames is ~70s, giving the gate 3+ samples across a 30s+ span so
-# `mark settled` actually gates something.
-wait 4200
+# `wait` counts FRAMES, so 1500 was only ~25s of guest time at 60fps, and the
+# diag sampler writes a row every 30s of guest time -- so the tail produced at
+# most one sample and report.py could never fit a settled slope. It always fell
+# back to the ungated "everything after 60s" rule, which still carries the
+# worldgen ramp, and that fallback is wildly run-to-run variable (266 KB/min one
+# run, 566 the next) because it samples different parts of worldgen.
+#
+# 1800 frames is ~30s of guest time. With the sampler now ticking every 10s the
+# mark closes a 3-4 point / 30s window, which is exactly report.py's minimum.
+#
+# Keep this tight. Under llvmpipe the guest advances only ~0.13 guest-seconds per
+# wall-second, and everything before this tail already costs ~115 guest seconds,
+# so a longer tail simply runs past the end of the capture window and the mark is
+# never reached -- which is a worse failure than the ungated fallback, because a
+# script that cannot finish also loses the hang check at the end.
+wait 1800
 mark settled
