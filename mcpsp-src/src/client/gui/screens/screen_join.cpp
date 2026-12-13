@@ -6,6 +6,15 @@
 #include "client/gui/screens/screen.h"
 #include "client/gui/java_ui.h"
 
+void joinListReset(MenuState& s) {
+    externalServersLoad(&s.servers);
+    s.joinUiRow = (s.servers.count > 0) ? 0 : 1;
+    s.joinBarSel = (s.servers.count > 0) ? 0 : 1;
+    s.joinRow = 0;
+    s.joinScroll = 0.0f;
+    s.joinEditMode = 0;
+}
+
 struct JoinScreen : Screen {
     void renderBackground(MenuState& s);
     void renderContent(MenuState& s);
