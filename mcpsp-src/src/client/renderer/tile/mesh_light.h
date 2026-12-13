@@ -19,10 +19,13 @@ static inline void faceCornerColors(const World* w, const unsigned char* lc,
                                     unsigned char* llc, int nbi, int nx, int ny, int nz,
                                     int f, unsigned char id, unsigned int tint,
                                     unsigned int shade, unsigned int cc[2][2]) {
-    float sm[2][2];
-    smoothFaceLight(w, lc, llc, nbi, nx, ny, nz, f, sm);
+    float sr[2][2], sg[2][2], sb[2][2];
+    smoothFaceLightRGB(w, lc, llc, nbi, nx, ny, nz, f, sr, sg, sb);
     unsigned int shadeTint = mulColor(shade, tint);
-    float emit = g_brightRamp[lightEmit(id)];
+    int emLvl = lightEmit(id);
+    float emR = (emLvl > 0) ? g_lightmapR[emLvl] : 0.0f;
+    float emG = (emLvl > 0) ? g_lightmapG[emLvl] : 0.0f;
+    float emB = (emLvl > 0) ? g_lightmapB[emLvl] : 0.0f;
 
     /* Ambient occlusion. Java 1.7.10 RenderBlocks (refactored in 1.8 as
      * AmbientOcclusionFace) averages, per face vertex, the AO light value of
@@ -57,13 +60,18 @@ static inline void faceCornerColors(const World* w, const unsigned char* lc,
             const int d2 = j ? 1 : -1;
             int qd[3] = { q1[i][0], q1[i][1], q1[i][2] }; qd[a2] += d2;
             const float od = aoLightValue(w, lc, ai[i] + d2 * s2, qd[0], qd[1], qd[2]);
-            sm[i][j] *= (o1[i] + o2[j] + od + self) * 0.25f;
+            const float ao = (o1[i] + o2[j] + od + self) * 0.25f;
+            sr[i][j] *= ao; sg[i][j] *= ao; sb[i][j] *= ao;
         }
     }
 
     for (int i = 0; i < 2; i++)
-    for (int j = 0; j < 2; j++)
-        cc[i][j] = mulColor(shadeTint, brightColorF(sm[i][j] < emit ? emit : sm[i][j]));
+    for (int j = 0; j < 2; j++) {
+        float r = (sr[i][j] < emR) ? emR : sr[i][j];
+        float g = (sg[i][j] < emG) ? emG : sg[i][j];
+        float b = (sb[i][j] < emB) ? emB : sb[i][j];
+        cc[i][j] = mulColor(shadeTint, brightColorRGB(r, g, b));
+    }
 }
 
 static inline unsigned int tileHash81(int x, int y, int z) {

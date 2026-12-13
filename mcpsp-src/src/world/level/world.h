@@ -551,6 +551,111 @@ static inline void smoothFaceLightAt(const World* w, int nx, int ny, int nz,
     smoothFaceLight(w, 0, 0, 0, nx, ny, nz, f, br);
 }
 
+static inline unsigned char lightPackedAtNoProp(const World* w, int x, int y, int z) {
+    if (y >= WORLD_H) return 0xF0u;
+    if (y < 0) return 0x00u;
+    if (!worldReady(w, x, z)) {
+        if (!g_edgeColumn) return 0x00u;
+        int s = (y >= g_edgeSkyFromY) ? 15 : 2;
+        return (unsigned char)(s << 4);
+    }
+    int s = lightLayerGet(w, 0, x, y, z) & 15;
+    int b = lightLayerGet(w, 1, x, y, z) & 15;
+    return (unsigned char)((s << 4) | b);
+}
+
+static inline unsigned char lightPackedAt(const World* w, int x, int y, int z) {
+    unsigned char id = worldBlock(w, x, y, z);
+    if (isSlab(id) || id == BLOCK_FARMLAND) {
+        unsigned char p0 = lightPackedAtNoProp(w, x, y + 1, z);
+        int ms = p0 >> 4, mb = p0 & 15;
+        static const signed char kOff[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
+        for (int k = 0; k < 4; k++) {
+            unsigned char pk = lightPackedAtNoProp(w, x + kOff[k][0], y, z + kOff[k][1]);
+            int s = pk >> 4, b = pk & 15;
+            if (s > ms) ms = s;
+            if (b > mb) mb = b;
+        }
+        return (unsigned char)((ms << 4) | mb);
+    }
+    return lightPackedAtNoProp(w, x, y, z);
+}
+
+static inline unsigned char lightPackedLazy(const World* w, unsigned char* cache, int i, int x, int y, int z) {
+    unsigned char v = cache[i];
+    if (v != 0xFFu) return v;
+    v = lightPackedAt(w, x, y, z);
+    cache[i] = v;
+    return v;
+}
+
+static inline unsigned char lightPackedSample(const World* w, unsigned char* cache, int i, int x, int y, int z) {
+    return cache ? lightPackedLazy(w, cache, i, x, y, z) : lightPackedAt(w, x, y, z);
+}
+
+static inline void smoothFaceLightRGB(const World* w, const unsigned char* lc,
+                                      unsigned char* llc, int nbi, int nx, int ny, int nz,
+                                      int f, float rr[2][2], float gg[2][2], float bb[2][2]) {
+    static const int kAxisStride[3] = { 18 * 18, 1, 18 };
+    const int a  = f >> 1;
+    const int a1 = (a + 1) % 3, a2 = (a + 2) % 3;
+    const int s1 = kAxisStride[a1], s2 = kAxisStride[a2];
+    const int p0[3] = { nx, ny, nz };
+    const unsigned char mpk = lightPackedSample(w, llc, nbi, nx, ny, nz);
+    const float mr = g_lightmapR[mpk], mg = g_lightmapG[mpk], mb = g_lightmapB[mpk];
+    if (!g_smoothLighting) {
+        for (int i = 0; i < 2; i++)
+        for (int j = 0; j < 2; j++) { rr[i][j] = mr; gg[i][j] = mg; bb[i][j] = mb; }
+        return;
+    }
+
+    int ei[2], ej[2];
+    int ep1[2][3], ep2[2][3];
+    float er1[2], eg1[2], eb1[2];
+    float er2[2], eg2[2], eb2[2];
+    bool et1[2], et2[2];
+    for (int i = 0; i < 2; i++) {
+        const int d1 = i ? 1 : -1;
+        ei[i] = nbi + d1 * s1;
+        ep1[i][0] = p0[0]; ep1[i][1] = p0[1]; ep1[i][2] = p0[2]; ep1[i][a1] += d1;
+        unsigned char pk = lightPackedSample(w, llc, ei[i], ep1[i][0], ep1[i][1], ep1[i][2]);
+        er1[i] = g_lightmapR[pk]; eg1[i] = g_lightmapG[pk]; eb1[i] = g_lightmapB[pk];
+        et1[i] = translucentSample(w, lc, ei[i], ep1[i][0], ep1[i][1], ep1[i][2]);
+    }
+    for (int j = 0; j < 2; j++) {
+        const int d2 = j ? 1 : -1;
+        ej[j] = nbi + d2 * s2;
+        ep2[j][0] = p0[0]; ep2[j][1] = p0[1]; ep2[j][2] = p0[2]; ep2[j][a2] += d2;
+        unsigned char pk = lightPackedSample(w, llc, ej[j], ep2[j][0], ep2[j][1], ep2[j][2]);
+        er2[j] = g_lightmapR[pk]; eg2[j] = g_lightmapG[pk]; eb2[j] = g_lightmapB[pk];
+        et2[j] = translucentSample(w, lc, ej[j], ep2[j][0], ep2[j][1], ep2[j][2]);
+    }
+    for (int i = 0; i < 2; i++)
+    for (int j = 0; j < 2; j++) {
+        const int d2 = j ? 1 : -1;
+        const int i1 = ei[i];
+        const int* p1 = ep1[i];
+        float cr = (a == 2) ? er1[i] : er2[j];
+        float cg = (a == 2) ? eg1[i] : eg2[j];
+        float cb = (a == 2) ? eb1[i] : eb2[j];
+        if (et1[i] || et2[j]) {
+            int pd[3] = { p1[0], p1[1], p1[2] }; pd[a2] += d2;
+            unsigned char pk = lightPackedSample(w, llc, i1 + d2 * s2, pd[0], pd[1], pd[2]);
+            cr = g_lightmapR[pk]; cg = g_lightmapG[pk]; cb = g_lightmapB[pk];
+        }
+        rr[i][j] = (mr + er1[i] + er2[j] + cr) * 0.25f;
+        gg[i][j] = (mg + eg1[i] + eg2[j] + cg) * 0.25f;
+        bb[i][j] = (mb + eb1[i] + eb2[j] + cb) * 0.25f;
+    }
+}
+
+static inline unsigned int brightColorRGB(float r, float g, float b) {
+    int cr = (int)(r * 255.0f + 0.5f); if (cr > 255) cr = 255; else if (cr < 0) cr = 0;
+    int cg = (int)(g * 255.0f + 0.5f); if (cg > 255) cg = 255; else if (cg < 0) cg = 0;
+    int cb = (int)(b * 255.0f + 0.5f); if (cb > 255) cb = 255; else if (cb < 0) cb = 0;
+    return 0xFF000000u | ((unsigned)cb << 16) | ((unsigned)cg << 8) | (unsigned)cr;
+}
+
 static inline unsigned int brightColorF(float b) {
     int c = (int)(b * 255.0f + 0.5f);
     if (c > 255) c = 255;

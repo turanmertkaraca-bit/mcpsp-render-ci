@@ -268,7 +268,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
 
     static const int MAX_CAND = 48;
 
-    static const unsigned int TIME_BUDGET_US = 2000;
+    static const unsigned int TIME_BUDGET_US = 2600;
     float buildD2 = viewDist * viewDist;
 
     profBegin(PROF_RSCAN);
@@ -387,7 +387,27 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
             nOpaque++;
         }
     }
-    qsort(g_opaqueList, nOpaque, sizeof(OpaqueSec), cmpOpaqueAsc);
+    /* O(N) 32-bucket front-to-back sort (avoids qsort callback overhead on MIPS) */
+    (void)cmpOpaqueAsc;
+    static const int BUCKETS = 32;
+    int bCount[BUCKETS];
+    memset(bCount, 0, sizeof(bCount));
+    const float invMaxD2 = (float)(BUCKETS - 1) / (maxD2 + 256.0f);
+    static OpaqueSec s_sortedOpaque[WORLD_SLOT_N * N_SECTIONS];
+    for (int i = 0; i < nOpaque; i++) {
+        int b = (int)(g_opaqueList[i].d2 * invMaxD2);
+        if (b < 0) b = 0; else if (b >= BUCKETS) b = BUCKETS - 1;
+        bCount[b]++;
+    }
+    int bOff[BUCKETS];
+    int acc = 0;
+    for (int b = 0; b < BUCKETS; b++) { bOff[b] = acc; acc += bCount[b]; }
+    for (int i = 0; i < nOpaque; i++) {
+        int b = (int)(g_opaqueList[i].d2 * invMaxD2);
+        if (b < 0) b = 0; else if (b >= BUCKETS) b = BUCKETS - 1;
+        s_sortedOpaque[bOff[b]++] = g_opaqueList[i];
+    }
+
     sceGuDisable(GU_ALPHA_TEST);
 
     extern int g_noMipmap;
@@ -399,13 +419,23 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
         if (g_noMipmap) textureBindNoMip(terrain);
         else            textureBind(terrain);
     }
+    const float crispD2 = MIP_CRISP_RADIUS * MIP_CRISP_RADIUS;
+    int lastMipQ = -1;
     for (int i = 0; i < nOpaque; i++) {
         if (distMip) {
-            float lvl = (sqrtf(g_opaqueList[i].d2) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
-            if (lvl < 0.0f) lvl = 0.0f; else if (lvl > maxLvl) lvl = maxLvl;
-            sceGuTexLevelMode(GU_TEXTURE_CONST, lvl);
+            float d2 = s_sortedOpaque[i].d2;
+            float lvl = 0.0f;
+            if (d2 > crispD2) {
+                lvl = (sqrtf(d2) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
+                if (lvl > maxLvl) lvl = maxLvl;
+            }
+            int q = (int)(lvl * 4.0f + 0.5f);
+            if (q != lastMipQ) {
+                lastMipQ = q;
+                sceGuTexLevelMode(GU_TEXTURE_CONST, q * 0.25f);
+            }
         }
-        chunkDrawSection(g_opaqueList[i].s);
+        chunkDrawSection(s_sortedOpaque[i].s);
     }
 #if WORLD_SIZE_CHUNKS
     seaDraw(false, distMip, maxLvl);
@@ -492,8 +522,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
     }
 
     if (distMip)
-        sceGuTexFilter(g_fancyGraphics ? GU_NEAREST_MIPMAP_NEAREST
-                                       : GU_NEAREST_MIPMAP_LINEAR, GU_NEAREST);
+        sceGuTexFilter(GU_NEAREST_MIPMAP_NEAREST, GU_NEAREST);
     sceGuEnable(GU_ALPHA_TEST);
     for (int i = 0; i < g_nVisChunks; i++) {
         const ChunkMesh* c = g_visChunks[i];
@@ -517,7 +546,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
     }
 
     if (distMip) {
-        sceGuTexFilter(GU_NEAREST_MIPMAP_LINEAR, GU_NEAREST);
+        sceGuTexFilter(GU_NEAREST_MIPMAP_NEAREST, GU_NEAREST);
         textureMipAuto();
     }
 

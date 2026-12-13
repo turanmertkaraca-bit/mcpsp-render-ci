@@ -1,5 +1,6 @@
 
 #include "world/level/world.h"
+#include "client/renderer/level/lod_horizon.h"
 #include "world/level/storage/chunk_storage.h"
 #include "world/level/chunk/chunk_cache.h"
 #include "world/level/level.h"
@@ -67,6 +68,7 @@ void worldUpdateSkyDarken(World* w) {
     int nd = calcSkyDarken(w->dayTime);
     if (nd == g_skyDarken) return;
     g_skyDarken = nd;
+    chunkInitBrightRamp();
     for (int ci = 0; ci < WORLD_SLOT_N; ci++)
         for (int si = 0; si < N_SECTIONS; si++)
             if (w->chunks[ci].sec[si].skyLit)
@@ -277,6 +279,7 @@ void worldFree(World* w) {
 
     worldGenWorkerStop();
     worldGenFree();
+    lodHorizonReset();
     for (int i = 0; i < WORLD_SLOT_N; i++)
         chunkFreeMesh(&w->chunks[i]);
     blockFree(w);

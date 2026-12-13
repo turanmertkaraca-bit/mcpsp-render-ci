@@ -11,6 +11,7 @@
 #include "platform/audio/sound.h"
 #include "gpu/sprite.h"
 #include "client/gui/hud.h"
+#include "client/renderer/level/lod_horizon.h"
 #include "platform/path.h"
 #include "client/skin/skin_pack.h"
 #include "gpu/gui_atlas.h"
@@ -77,7 +78,8 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
     },
     {
 
-        { "Graphics", "View Distance",   {"Tiny", "Short", "Normal", "Far"}, 4, 2 },
+        { "Graphics", "View Distance",   {"Short", "Normal", "Far", "Extreme"}, 4, 1 },
+        { 0,          "Distant Horizons",{"Off", "12 Chunks", "16 Chunks", "24 Chunks"}, 4, 2 },
 
         { 0,          "Clouds",          {"Off", "Fast", "Fancy"}, 3, 1 },
 
@@ -89,7 +91,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
         { 0,          "Particles",       {"Off", "On", 0, 0}, 2, 1 },
         { 0,          "Smooth Lighting", {"Off", "On", 0, 0}, 2, 1 },
 
-        { 0,          "Brightness",      {0, 0, 0, 0}, 11, 0, true, 0, 10 },
+        { 0,          "Brightness",      {0, 0, 0, 0}, 11, 5, true, 0, 10 },
 
         { 0,          "30 FPS Cap",      {"Off", "On", 0, 0}, 2, 0 },
         { "Experimental", "Mipmapping",  {"Off", "On", 0, 0}, 2, 1 },
@@ -112,7 +114,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
     },
 };
 
-static const int g_optionRowCount[OPT_CATEGORIES] = { 11, 6, 12, 8 };
+static const int g_optionRowCount[OPT_CATEGORIES] = { 11, 6, 13, 8 };
 static const char* g_optionCategoryNames[OPT_CATEGORIES] = { "Game", "Controls", "Video Settings", "Music & Sounds" };
 static int g_optionValueIdx[OPT_CATEGORIES][OPT_MAX_ROWS];
 
@@ -152,19 +154,20 @@ extern World g_world;
 
 #define CAT_GRAPHICS    2
 #define ROW_RENDERDIST  0
-#define ROW_CLOUDS      1
-#define ROW_LEAVES      2
-#define ROW_BOBBING     3
-#define ROW_ANIMTEX     4
-#define ROW_PARTICLES   5
-#define ROW_SMOOTHLIGHT 6
-#define ROW_BRIGHTNESS  7
-#define ROW_FPSCAP30    8
-#define ROW_MIPMAP      9
-#define ROW_DITHER      10
-#define ROW_BEDROCKFOG  11
+#define ROW_DISTHORIZ   1
+#define ROW_CLOUDS      2
+#define ROW_LEAVES      3
+#define ROW_BOBBING     4
+#define ROW_ANIMTEX     5
+#define ROW_PARTICLES   6
+#define ROW_SMOOTHLIGHT 7
+#define ROW_BRIGHTNESS  8
+#define ROW_FPSCAP30    9
+#define ROW_MIPMAP      10
+#define ROW_DITHER      11
+#define ROW_BEDROCKFOG  12
 
-static const float kRenderDist[4] = { 16.0f, 32.0f, 48.0f, 64.0f };
+static const float kRenderDist[4] = { 48.0f, 64.0f, 80.0f, 96.0f };
 extern int g_lowMemPsp;
 
 static int renderDistChoices() { return g_lowMemPsp ? 2 : 4; }
@@ -228,7 +231,10 @@ static void optionsApply() {
 
     if (rd >= renderDistChoices()) rd = 0;
     g_optionValueIdx[CAT_GRAPHICS][ROW_RENDERDIST] = rd;
-    g_viewDist    = kRenderDist[rd];
+    g_viewDist    = g_lowMemPsp ? (rd == 0 ? 32.0f : 48.0f) : kRenderDist[rd];
+    int lm = g_optionValueIdx[CAT_GRAPHICS][ROW_DISTHORIZ];
+    if (lm < 0) lm = 0; else if (lm > 3) lm = 3;
+    g_lodMode = lm;
     g_noMipmap    = (g_optionValueIdx[CAT_GRAPHICS][ROW_MIPMAP] == 1) ? 0 : 1;
     g_showFps     = g_optionValueIdx[CAT_GAME][ROW_SHOWFPS];
     g_showCoords  = g_optionValueIdx[CAT_GAME][ROW_SHOWCOORDS];

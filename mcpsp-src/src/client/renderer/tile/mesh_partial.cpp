@@ -64,14 +64,14 @@ int emitPartialBox(const World* w, int gx, int y, int gz, unsigned char id, unsi
             if (edgeFace && id == BLOCK_GLASS_PANE) { col = PANE_EDGE_COL; row = PANE_EDGE_ROW; }
             float u0 = col * TILE_UV, v0 = row * TILE_UV;
 
-            int faceBr;
+            unsigned char facePk;
             unsigned int shade;
 
             int sx = gx, sy = y, sz = gz;
 
             if (isPane(id)) {
                 shade = 0xFFFFFFFFu;
-                faceBr = lightRawAt(w, gx, y, gz);
+                facePk = lightPackedAt(w, gx, y, gz);
             } else {
 
                 sx = gx + kFaceNeighbor[f][0];
@@ -84,12 +84,12 @@ int emitPartialBox(const World* w, int gx, int y, int gz, unsigned char id, unsi
                     sx = gx; sy = y; sz = gz;
                 }
                 shade = g_faceShade[f];
-                faceBr = lightRawAt(w, sx, sy, sz);
+                facePk = lightPackedAt(w, sx, sy, sz);
             }
-            if (lightEmit(id) > faceBr) faceBr = lightEmit(id);
+            facePk = lightPackEmit(facePk, lightEmit(id));
             if (lightEmit(id) > 0) shade = 0xFFFFFFFFu;
 
-            unsigned int color = mulColor(mulColor(shade, tint), g_brightColor[faceBr]);
+            unsigned int color = mulColor(mulColor(shade, tint), g_lightmapColor[facePk]);
 
             unsigned int cc[2][2];
             const bool smooth = !isPane(id) && lightEmit(id) == 0;
@@ -398,8 +398,7 @@ int emitDoor(const World* w, int gx, int y, int gz, unsigned char id, unsigned c
         flipWest  = !flipWest;  flipEast  = !flipEast;
     }
 
-    int selfBr = lightRawAt(w, gx, y, gz);
-    if (lightEmit(id) > selfBr) selfBr = lightEmit(id);
+    unsigned char selfPk = lightPackEmit(lightPackedAt(w, gx, y, gz), lightEmit(id));
 
     auto emitFace = [&](int f, unsigned int shade, bool isBoundary, int nx, int ny, int nz,
                         float p0x, float p0y, float p0z,
@@ -412,14 +411,9 @@ int emitDoor(const World* w, int gx, int y, int gz, unsigned char id, unsigned c
         int col, row; unsigned int tint;
         tileForBlock(id, data, f, &col, &row, &tint);
 
-        int br;
-        if (isBoundary) {
-            br = lightRawAt(w, nx, ny, nz);
-        } else {
-            br = selfBr;
-        }
-        if (lightEmit(id) > 0) { shade = 0xFFFFFFFFu; br = 15; }
-        unsigned int color = mulColor(mulColor(shade, tint), g_brightColor[br]);
+        unsigned char pk = isBoundary ? lightPackedAt(w, nx, ny, nz) : selfPk;
+        if (lightEmit(id) > 0) { shade = 0xFFFFFFFFu; pk = lightPackEmit(pk, 15); }
+        unsigned int color = mulColor(mulColor(shade, tint), g_lightmapColor[pk]);
 
         float tu = col * TILE_UV;
         float tv = row * TILE_UV;
@@ -710,10 +704,10 @@ int emitBed(const World* w, int gx, int y, int gz, unsigned char id, unsigned ch
 
         unsigned int shade = g_faceShade[f];
 
-        int faceBr = (f == F_DOWN) ? lightRawAt(w, gx, y, gz)
-                                   : lightRawAt(w, nx, ny, nz);
-        if (lightEmit(id) > faceBr) faceBr = lightEmit(id);
-        unsigned int color = mulColor(mulColor(shade, tint), g_brightColor[faceBr]);
+        unsigned char facePk = (f == F_DOWN) ? lightPackedAt(w, gx, y, gz)
+                                             : lightPackedAt(w, nx, ny, nz);
+        facePk = lightPackEmit(facePk, lightEmit(id));
+        unsigned int color = mulColor(mulColor(shade, tint), g_lightmapColor[facePk]);
 
         for (int t = 0; t < 6; t++) {
             int k = tri[t];

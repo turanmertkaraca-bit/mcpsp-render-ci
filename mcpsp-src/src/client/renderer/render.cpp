@@ -1,5 +1,6 @@
 #include "client/skin/skin_pack.h"
 #include "client/renderer/render.h"
+#include "client/renderer/level/lod_horizon.h"
 #include "platform/dcache.h"
 #include "world/level/level.h"
 #include "world/entity/local_player.h"
@@ -1894,7 +1895,9 @@ void gameRender(MenuState& s) {
         sceGuFog(s_worldFogNear, s_worldFogFar, s_worldFogColor); \
     } while (0)
     float lqNear, lqFar; unsigned int lqCol;
-    if (liquidEyeFog((int)floorf(ix), (int)floorf(iy), (int)floorf(iz), &lqNear, &lqFar, &lqCol)) {
+    const bool inLiquidFog = liquidEyeFog((int)floorf(ix), (int)floorf(iy), (int)floorf(iz), &lqNear, &lqFar, &lqCol);
+    float lodFar = 0.0f;
+    if (inLiquidFog) {
 
         SET_WORLD_FOG(lqNear, lqFar, lqCol);
 
@@ -1915,9 +1918,43 @@ void gameRender(MenuState& s) {
             }
         }
 
-        /* Java EntityRenderer.setupFog(): glFogStart(farPlaneDistance * 0.75F),
-         * glFogEnd(farPlaneDistance). 0.70 pulled the haze in too close. */
-        SET_WORLD_FOG(fogDist * 0.75f, fogDist, g_skyColorNow);
+        /* Distant Horizons two-pass depth-split LOD horizon pass:
+         * Render far LOD terrain (12-24 chunks) with near=12 to avoid 16-bit Z-fighting,
+         * clear depth buffer, then draw full-detail chunks seamlessly on top! */
+        const float wantLod = lodHorizonDistance();
+        if (wantLod > vdEff + 16.0f && fogDist >= vdEff) {
+            lodFar = wantLod;
+            sceGumMatrixMode(GU_PROJECTION);
+            sceGumPushMatrix();
+            sceGumLoadIdentity();
+            sceGumPerspective(fov, (float)GU_SCR_WIDTH / (float)GU_SCR_HEIGHT, 12.0f, lodFar + 64.0f);
+            sceGumMatrixMode(GU_MODEL);
+
+            sceGuFog(lodFar * 0.62f, lodFar, g_skyColorNow);
+            lodHorizonDraw(&g_world, px0, py0, pz0, ifx, ifz, fov, vdEff, lodFar);
+
+            /* Clear only depth so real full-detail chunks cleanly overwrite LOD overlap */
+            sceGuClearDepth(0);
+            sceGuClear(GU_DEPTH_BUFFER_BIT);
+
+            sceGumMatrixMode(GU_PROJECTION);
+            sceGumPopMatrix();
+            sceGumMatrixMode(GU_MODEL);
+
+            /* Restore terrain texture & state after untextured LOD pass */
+            if (g_haveTerrain) {
+                if (g_noMipmap) textureBindNoMip(&g_terrain);
+                else            textureBind(&g_terrain);
+            }
+            sceGuEnable(GU_ALPHA_TEST);
+            sceGuAlphaFunc(GU_GREATER, 0, 0xff);
+            sceGuDisable(GU_BLEND);
+            SET_WORLD_FOG(lodFar * 0.62f, lodFar, g_skyColorNow);
+        } else {
+            /* Java EntityRenderer.setupFog(): glFogStart(farPlaneDistance * 0.75F),
+             * glFogEnd(farPlaneDistance). */
+            SET_WORLD_FOG(fogDist * 0.75f, fogDist, g_skyColorNow);
+        }
 
         if (fogDist < vdEff) g_fogCullDist = fogDist + 24.0f;
     }

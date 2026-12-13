@@ -128,10 +128,9 @@ int emitLiquid(const World* w, int gx, int y, int gz, unsigned char id, ChunkVer
         v0 += TE; v1 -= TE;
 
         unsigned int shade = (lightEmit(id) > 0) ? 0xFFFFFFFFu : g_faceShade[f];
-        int faceBr = lightRawAt(w, nx, ny, nz);
-        if (lightEmit(id) > faceBr) faceBr = lightEmit(id);
+        unsigned char facePk = lightPackEmit(lightPackedAt(w, nx, ny, nz), lightEmit(id));
         unsigned int color = mulColor(mulColor(shade, tint),
-                                      g_brightColor[faceBr]);
+                                      g_lightmapColor[facePk]);
 
         if (f == F_TOP) {
 

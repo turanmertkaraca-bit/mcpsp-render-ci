@@ -31,13 +31,14 @@ McpeGen::McpeGen(long seed)
     rndSky((long)((unsigned int)seed * 7919u)), skyBottom0(&rndSky, 8), skyBottom1(&rndSky, 8),
     mSky(false),
     buffer(0), pnr(0), ar(0), br(0), sr(0), dr(0),
-    rawTemp(0), rawDownfall(0), rawNoise(0), worldSeed(seed)
+    rawTemp(0), rawDownfall(0), rawNoise(0), hTemp(0), hDown(0), hNoise(0), worldSeed(seed)
 {
     buffer = new float[1024];
 }
 McpeGen::~McpeGen() {
     delete[] buffer; delete[] pnr; delete[] ar; delete[] br; delete[] sr; delete[] dr;
     delete[] rawTemp; delete[] rawDownfall; delete[] rawNoise;
+    delete[] hTemp; delete[] hDown; delete[] hNoise;
 }
 
 float* McpeGen::getHeights(int x, int y, int z, int xSize, int ySize, int zSize) {
@@ -51,45 +52,71 @@ float* McpeGen::getHeights(int x, int y, int z, int xSize, int ySize, int zSize)
     ar = lperlinNoise1.getRegion(ar, (float)x, (float)y, (float)z, xSize, ySize, zSize, s, hs, s);
     br = lperlinNoise2.getRegion(br, (float)x, (float)y, (float)z, xSize, ySize, zSize, s, hs, s);
 
+    /* Sample biome climate at exact world grid coordinates (x+xx)*NCELL_W so
+     * shared chunk border nodes (xx=4 vs neighbor xx=0) are bit-for-bit identical,
+     * eliminating chunk-edge cliffs and floating ledges. */
+    hTemp  = temperatureMap.getRegion(hTemp,  x, z, xSize, zSize, BIOME_TEMP_SCALE  * NCELL_W, BIOME_TEMP_SCALE  * NCELL_W, 0.25f);
+    hDown  = downfallMap.getRegion(hDown,     x, z, xSize, zSize, BIOME_DOWN_SCALE  * NCELL_W, BIOME_DOWN_SCALE  * NCELL_W, 0.3333f);
+    hNoise = noiseMap.getRegion(hNoise,       x, z, xSize, zSize, BIOME_NOISE_SCALE * NCELL_W, BIOME_NOISE_SCALE * NCELL_W, 0.588f);
+
     int p = 0;
     int pp = 0;
 
-    int wScale = 16 / xSize;
     for (int xx = 0; xx < xSize; xx++) {
-        int xp = xx * wScale + wScale / 2;
         for (int zz = 0; zz < zSize; zz++) {
-            int zp = zz * wScale + wScale / 2;
-            float temperature = mTemp[xp * 16 + zp];
-            float downfall = mDownfall[xp * 16 + zp] * temperature;
-            float dd = 1 - downfall;
-            dd = dd * dd;
-            dd = dd * dd;
-            dd = 1 - dd;
+            float noise = (hNoise[pp] * 1.1f + 0.5f);
+            float temperature = (hTemp[pp] * 0.15f + 0.7f) * 0.99f + noise * 0.01f;
+            float rawDf = (hDown[pp] * 0.15f + 0.5f) * 0.998f + noise * 0.002f;
+            temperature = 1.0f - ((1.0f - temperature) * (1.0f - temperature));
+            if (temperature < 0.0f) temperature = 0.0f; else if (temperature > 1.0f) temperature = 1.0f;
+            if (rawDf < 0.0f) rawDf = 0.0f; else if (rawDf > 1.0f) rawDf = 1.0f;
 
-            float scale = ((sr[pp] + 256.0f) / 512);
+            BiomeId b = classifyBiome(temperature, rawDf);
+            float downfall = rawDf * temperature;
+            float dd = 1.0f - downfall;
+            dd = dd * dd;
+            dd = dd * dd;
+            dd = 1.0f - dd;
+
+            float scale = ((sr[pp] + 256.0f) / 512.0f);
             scale *= dd;
-            if (scale > 1) scale = 1;
+            if (scale > 1.0f) scale = 1.0f;
 
             float depth = (dr[pp] / 8000.0f);
-            if (depth < 0) depth = -depth * 0.3f;
+            if (depth < 0.0f) depth = -depth * 0.3f;
             depth = depth * 3.0f - 2.0f;
 
-            if (depth < 0) {
-                depth = depth / 2;
-                if (depth < -1) depth = -1;
+            if (depth < 0.0f) {
+                depth = depth * 0.5f;
+                if (depth < -1.0f) depth = -1.0f;
                 depth = depth / 1.4f;
-                depth /= 2;
-                scale = 0;
+                depth *= 0.5f;
+                scale *= 0.25f;
             } else {
-                if (depth > 1) depth = 1;
-                depth = depth / 8;
+                if (depth > 1.0f) depth = 1.0f;
+                depth = depth * 0.16f;
             }
 
-            if (scale < 0) scale = 0;
-            scale = (scale) + 0.5f;
-            depth = depth * ySize / 16;
+            /* Java-like biome height character: smooth rolling plains/deserts,
+             * dramatic hills in forests/taiga/rainforest, cleaner ocean basins. */
+            if (b == B_PLAINS || b == B_SAVANNA) {
+                scale *= 0.55f;
+                if (depth > 0.0f) depth *= 0.75f;
+            } else if (b == B_DESERT) {
+                scale *= 0.65f;
+                if (depth > 0.0f) depth += 0.04f;
+            } else if (b == B_FOREST || b == B_TAIGA || b == B_SEASONAL || b == B_RAIN) {
+                scale *= 1.15f;
+                if (depth > 0.02f) depth *= 1.35f;
+            }
 
-            float yCenter = ySize / 2.0f + depth * 4;
+            if (scale < 0.0f) scale = 0.0f;
+            scale = scale + 0.45f;
+            depth = depth * ySize / 16.0f;
+
+            float yCenter = ySize * 0.5f + depth * 4.2f;
+            if (yCenter < 6.2f) yCenter = 6.2f;
+            if (yCenter > 11.4f) yCenter = 11.4f;
 
             pp++;
 
@@ -264,15 +291,17 @@ void McpeGen::buildSurfacesChunk(World* w, int chunkX, int chunkZ) {
 
     for (int x = 0; x < 16; x++) {
         for (int z = 0; z < 16; z++) {
-            float temp = 1;
+            const int bIdx = x * 16 + z;
+            float temp = mTemp[bIdx];
 
-            BiomeId biome = classifyBiome(mTemp[z + x * 16], mDownfall[z + x * 16]);
+            BiomeId biome = classifyBiome(mTemp[bIdx], mDownfall[bIdx]);
             unsigned char bTop, bMat;
             biomeSurface(biome, &bTop, &bMat);
 
-            bool sand   = (sandBuffer[z + x * 16]   + random.nextFloat() * 0.2f) > 0;
-            bool gravel = (gravelBuffer[z + x * 16] + random.nextFloat() * 0.2f) > 3;
-            int  runDepth = (int)(depthBuffer[z + x * 16] / 3 + 3 + random.nextFloat() * 0.25f);
+            bool sand   = (sandBuffer[z + x * 16]   + random.nextFloat() * 0.2f) > 0.0f;
+            bool gravel = (gravelBuffer[z + x * 16] + random.nextFloat() * 0.2f) > 3.2f;
+            int  runDepth = (int)(depthBuffer[z + x * 16] / 3.0f + 3.0f + random.nextFloat() * 0.25f);
+            if (runDepth < 2) runDepth = 2;
 
             int run = -1;
             unsigned char top = bTop;
@@ -282,6 +311,19 @@ void McpeGen::buildSurfacesChunk(World* w, int chunkX, int chunkZ) {
 
             unsigned char col[WORLD_H];
             blockColumnGet(w, gx, gz, col);
+
+            /* Remove thin 1-block floating stone/land crusts perched directly over water
+             * at sea level (prevents jagged 1-block stone slabs and isolated grass dots on water). */
+            if (!mSky) {
+                for (int y = waterHeight - 1; y <= waterHeight + 1; y++) {
+                    if (col[y] == BLOCK_STONE &&
+                        (col[y - 1] == BLOCK_CALM_WATER || col[y - 1] == BLOCK_AIR) &&
+                        col[y + 1] == BLOCK_AIR) {
+                        col[y] = (y < waterHeight) ? BLOCK_CALM_WATER : BLOCK_AIR;
+                    }
+                }
+            }
+
             for (int y = 127; y >= 0; y--) {
                 unsigned char* cell = &col[y];
 
@@ -289,31 +331,37 @@ void McpeGen::buildSurfacesChunk(World* w, int chunkX, int chunkZ) {
                     *cell = BLOCK_BEDROCK;
                 } else {
                     unsigned char old = *cell;
-                    if (old == BLOCK_AIR) {
+                    if (old == BLOCK_AIR || old == BLOCK_CALM_WATER || old == BLOCK_ICE) {
                         run = -1;
                     } else if (old == BLOCK_STONE) {
                         if (run == -1) {
-                            if (runDepth <= 0) {
-                                top = BLOCK_AIR;
-                                material = BLOCK_STONE;
-                            } else if (mSky) {
-
-                                top = bTop; material = bMat;
-                            } else if (y >= waterHeight - 4 && y <= waterHeight + 1) {
-                                top = bTop; material = bMat;
-                                if (gravel) { top = BLOCK_AIR;  material = BLOCK_GRAVEL; }
-                                if (sand)   { top = BLOCK_SAND; material = BLOCK_SAND; }
-                            }
-                            if (y < waterHeight && top == BLOCK_AIR && !mSky) {
-                                top = (temp < 0.15f) ? BLOCK_ICE : BLOCK_CALM_WATER;
+                            top = bTop;
+                            material = bMat;
+                            if (!mSky && y >= waterHeight - 4 && y <= waterHeight + 2) {
+                                if (gravel) {
+                                    top = BLOCK_GRAVEL;
+                                    material = BLOCK_GRAVEL;
+                                }
+                                if (sand) {
+                                    top = BLOCK_SAND;
+                                    material = BLOCK_SAND;
+                                }
                             }
                             run = runDepth;
-                            *cell = (y >= waterHeight - 1 || mSky) ? top : material;
+                            if (y >= waterHeight || mSky) {
+                                *cell = top;
+                            } else if (y == waterHeight - 1) {
+                                *cell = (top == BLOCK_GRASS) ? BLOCK_DIRT : top;
+                            } else {
+                                *cell = (material == BLOCK_DIRT && sand && y >= waterHeight - 6)
+                                            ? BLOCK_SAND
+                                            : material;
+                            }
                         } else if (run > 0) {
                             run--;
                             *cell = material;
                             if (run == 0 && material == BLOCK_SAND) {
-                                run = random.nextInt(4);
+                                run = random.nextInt(4) + 1;
                                 material = BLOCK_SANDSTONE;
                             }
                         }

@@ -186,6 +186,7 @@ OBJS = \
 	src/world/level/light_store.o \
 	src/world/level/block_store.o \
 	src/client/renderer/level/worldrender.o \
+	src/client/renderer/level/lod_horizon.o \
 	src/client/renderer/level/isomap.o \
 	src/client/renderer/level/near_patch.o \
 	src/world/level/liquid.o \
@@ -243,7 +244,7 @@ INCDIR = src
 # (framelog.csv, always on). Default empty -- the shipped build carries neither.
 EXTRA_CFLAGS ?=
 
-CFLAGS = -O2 -G0 -Wall -MMD -MP $(EXTRA_CFLAGS)
+CFLAGS = -O3 -ffast-math -fno-math-errno -fomit-frame-pointer -G0 -Wall -MMD -MP $(EXTRA_CFLAGS)
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 ASFLAGS = $(CFLAGS)
 

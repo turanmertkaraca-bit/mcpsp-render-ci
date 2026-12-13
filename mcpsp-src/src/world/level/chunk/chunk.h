@@ -222,8 +222,12 @@ static inline unsigned char rotFaceMask(unsigned char id) { return Tile::tiles[i
 
 extern unsigned int g_brightColor[16];
 extern float g_brightRamp[16];
+extern unsigned int g_lightmapColor[256];
+extern float g_lightmapR[256];
+extern float g_lightmapG[256];
+extern float g_lightmapB[256];
 
-#define BRIGHT_GAMMA_MAX 0.6f
+#define BRIGHT_GAMMA_MAX 1.0f
 extern float g_brightGamma;
 
 static inline float brightGammaApply(float b, float gamma) {
@@ -235,8 +239,29 @@ static inline float brightGammaApply(float b, float gamma) {
 
 void chunkInitBrightRamp(void);
 
-#define ENTITY_LIGHT_FLOOR     0.35f
-#define TILE_ENTITY_LIGHT_FLOOR 0.4f
+#define ENTITY_LIGHT_FLOOR      0.14f
+#define TILE_ENTITY_LIGHT_FLOOR 0.18f
+
+static inline unsigned char lightPackEmit(unsigned char pk, int emit) {
+    int b = pk & 15;
+    if (emit > b) b = emit;
+    return (unsigned char)((pk & 0xF0u) | (unsigned char)(b & 15));
+}
+
+static inline unsigned int brightColorPackedFloored(unsigned char pk, float floorB) {
+    float r = g_lightmapR[pk], g = g_lightmapG[pk], b = g_lightmapB[pk];
+    if (r < floorB) r = floorB;
+    if (g < floorB) g = floorB;
+    if (b < floorB * 1.15f) b = floorB * 1.15f;
+    if (r > 1.0f) r = 1.0f;
+    if (g > 1.0f) g = 1.0f;
+    if (b > 1.0f) b = 1.0f;
+    unsigned int cr = (unsigned int)(r * 255.0f + 0.5f);
+    unsigned int cg = (unsigned int)(g * 255.0f + 0.5f);
+    unsigned int cb = (unsigned int)(b * 255.0f + 0.5f);
+    return 0xFF000000u | (cb << 16) | (cg << 8) | cr;
+}
+
 static inline unsigned int brightColorFloored(int raw, float floorB) {
     if (raw < 0)  raw = 0;
     if (raw > 15) raw = 15;

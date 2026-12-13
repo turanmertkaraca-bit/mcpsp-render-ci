@@ -342,7 +342,7 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
         memset(llc, 0xFF, sizeof llc);
     }
     #define LCB(X, Y, Z) lc[((((X) - ox + 1) * 18 + ((Z) - oz + 1)) * 18) + ((Y) - y0 + 1)]
-    #define LLB(X, Y, Z) lightLazy(w, llc, \
+    #define LLB(X, Y, Z) lightPackedLazy(w, llc, \
         ((((X) - ox + 1) * 18 + ((Z) - oz + 1)) * 18) + ((Y) - y0 + 1), (X), (Y), (Z))
 
     for (int lx = 0; lx < CHUNK_SX; lx++)
@@ -381,41 +381,41 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
 
         if (layer == 3 && isStemTile(id)) {
             if (out && n + 36 > cap) return -1;
-            if (out) n = emitMelonStem(w, out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[LLB(gx, y, gz)]);
+            if (out) n = emitMelonStem(w, out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[LLB(gx, y, gz)]);
             else n += 36;
             continue;
         }
 
         if (layer == 3 && isCropTile(id)) {
             if (out && n + 48 > cap) return -1;
-            if (out) emitCropRows(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[LLB(gx, y, gz)]);
+            if (out) emitCropRows(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[LLB(gx, y, gz)]);
             n += 48;
             continue;
         }
 
         if (layer == 3 && isCrossShaped(id)) {
             if (out && n + 24 > cap) return -1;
-            if (out) emitCross(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[LLB(gx, y, gz)]);
+            if (out) emitCross(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[LLB(gx, y, gz)]);
             n += 24;
             continue;
         }
 
         if (layer == 3 && id == BLOCK_FIRE) {
             if (out && n + 60 > cap) return -1;
-            n = emitFire(out, n, w, gx, y, gz, out ? g_brightColor[LLB(gx, y, gz)] : 0);
+            n = emitFire(out, n, w, gx, y, gz, out ? g_lightmapColor[LLB(gx, y, gz)] : 0);
             continue;
         }
 
         if (layer == 3 && isLadder(id)) {
             if (out && n + 12 > cap) return -1;
-            if (out) n = emitLadder(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[LLB(gx, y, gz)]);
+            if (out) n = emitLadder(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[LLB(gx, y, gz)]);
             else n += 12;
             continue;
         }
 
         if (layer == 3 && isRail(id)) {
             if (out && n + 12 > cap) return -1;
-            if (out) n = emitRail(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[LLB(gx, y, gz)]);
+            if (out) n = emitRail(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[LLB(gx, y, gz)]);
             else n += 12;
             continue;
         }
@@ -656,7 +656,7 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
         lc[li++] = worldBlock(w, ox - 1 + dx, y0 - 1 + dy, oz - 1 + dz);
     memset(llc, 0xFF, sizeof llc);
     #define LCB(X, Y, Z) lc[((((X) - ox + 1) * 18 + ((Z) - oz + 1)) * 18) + ((Y) - y0 + 1)]
-    #define LLB(X, Y, Z) lightLazy(w, llc, \
+    #define LLB(X, Y, Z) lightPackedLazy(w, llc, \
         ((((X) - ox + 1) * 18 + ((Z) - oz + 1)) * 18) + ((Y) - y0 + 1), (X), (Y), (Z))
 
     static const int kFaceStride[6] = { -324, 324, -1, 1, -18, 18 };
@@ -693,12 +693,12 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
 
             case BLOCK_MELON_STEM: case BLOCK_PUMPKIN_STEM:
                 if (!sinkReserve(&sk, 3, 36)) return -1;
-                nn = emitMelonStem(w, sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[lightLazy(w, llc, base, gx, y, gz)]);
+                nn = emitMelonStem(w, sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)]);
                 continue;
 
             case BLOCK_WHEAT: case BLOCK_CARROTS: case BLOCK_POTATOES: case BLOCK_BEETROOT:
                 if (!sinkReserve(&sk, 3, 48)) return -1;
-                nn = emitCropRows(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[lightLazy(w, llc, base, gx, y, gz)]);
+                nn = emitCropRows(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)]);
                 continue;
 
             case BLOCK_FLOWER: case BLOCK_ROSE:
@@ -706,23 +706,23 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
             case BLOCK_REEDS: case BLOCK_SAPLING:
             case BLOCK_TALLGRASS: case BLOCK_COBWEB:
                 if (!sinkReserve(&sk, 3, 24)) return -1;
-                emitCross(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[lightLazy(w, llc, base, gx, y, gz)]);
+                emitCross(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)]);
                 nn += 24;
                 continue;
 
             case BLOCK_FIRE:
                 if (!sinkReserve(&sk, 3, 60)) return -1;
-                nn = emitFire(sk.buf[3], nn, w, gx, y, gz, g_brightColor[lightLazy(w, llc, base, gx, y, gz)]);
+                nn = emitFire(sk.buf[3], nn, w, gx, y, gz, g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)]);
                 continue;
 
             case BLOCK_LADDER:
                 if (!sinkReserve(&sk, 3, 12)) return -1;
-                nn = emitLadder(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[lightLazy(w, llc, base, gx, y, gz)]);
+                nn = emitLadder(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)]);
                 continue;
 
             case BLOCK_RAIL: case BLOCK_GOLDEN_RAIL:
                 if (!sinkReserve(&sk, 3, 12)) return -1;
-                nn = emitRail(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_brightColor[lightLazy(w, llc, base, gx, y, gz)]);
+                nn = emitRail(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)]);
                 continue;
 
             case BLOCK_BED:
