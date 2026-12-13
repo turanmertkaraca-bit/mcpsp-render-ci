@@ -1,0 +1,119 @@
+name: Build MCPSP Java Edition (PSPDEV)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_pspgame:
+        description: "Commit built EBOOT.PBP into pspgame/EBOOT.PBP"
+        required: false
+        default: "false"
+      release_tag:
+        description: "If set (e.g. v1.0-java), publish a GitHub Release with MCPSP-Java-PSP.zip"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  host-tests:
+    name: Host Survival & UI Logic Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run host survival test suite
+        working-directory: mcpsp-src
+        run: |
+          if [ -f tools/run_survival_tests.sh ]; then
+            bash tools/run_survival_tests.sh
+          else
+            echo "No host test script found"
+          fi
+
+  build-eboot:
+    name: Compile EBOOT.PBP (PSPDEV)
+    runs-on: ubuntu-latest
+    container:
+      image: pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PSPDEV toolchain
+        run: |
+          export PSPDEV=/usr/local/pspdev
+          export PATH="$PSPDEV/bin:$PATH"
+          which psp-gcc psp-g++ psp-config
+          psp-gcc --version
+          psp-config --pspsdk-path
+      - name: Build EBOOT.PBP
+        working-directory: mcpsp-src
+        run: |
+          export PSPDEV=/usr/local/pspdev
+          export PATH="$PSPDEV/bin:$PATH"
+          make clean || true
+          make -j$(nproc)
+          ls -lh EBOOT.PBP
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpsp-eboot
+          path: |
+            mcpsp-src/EBOOT.PBP
+            mcpsp-src/PARAM.SFO
+
+  package-and-release:
+    name: Package MCPSP-Java-PSP.zip & Release
+    needs: [build-eboot]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcpsp-eboot
+          path: mcpsp-src
+      - name: Assemble PSP/GAME/MCPSP bundle
+        run: |
+          rm -rf dist_pkg && mkdir -p dist_pkg/MCPSP/data
+          cp mcpsp-src/EBOOT.PBP dist_pkg/MCPSP/EBOOT.PBP
+          cp -r mcpsp-src/data/. dist_pkg/MCPSP/data/
+          rm -rf dist_pkg/MCPSP/data/sound/aac dist_pkg/MCPSP/data/sound/cave dist_pkg/MCPSP/data/sound/extra
+          rm -rf dist_pkg/MCPSP/data/skinpacks* && mkdir -p dist_pkg/MCPSP/data/skinpacks
+          cat > dist_pkg/MCPSP/README.txt << 'EOF'
+MCPSP - Minecraft Java Edition UI for PSP
+
+=== Run on a real PSP (64MB: 2000/3000/Go/Street) ===
+1. Copy the MCPSP folder to ms0:/PSP/GAME/MCPSP
+   (so EBOOT.PBP and data/ sit side by side inside PSP/GAME/MCPSP/)
+2. Launch from the PSP Game menu.
+
+=== Run on PPSSPP ===
+Open MCPSP/EBOOT.PBP directly (keep the data/ folder next to EBOOT.PBP).
+EOF
+          (cd dist_pkg && zip -r ../MCPSP-Java-PSP.zip MCPSP)
+          ls -lh MCPSP-Java-PSP.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MCPSP-Java-PSP
+          path: MCPSP-Java-PSP.zip
+      - name: Deploy EBOOT.PBP to pspgame/
+        if: ${{ github.event.inputs.deploy_pspgame == 'true' }}
+        run: |
+          cp mcpsp-src/EBOOT.PBP pspgame/EBOOT.PBP
+          git config user.name "MCPSP Java Builder"
+          git config user.email "ci@mcpsp.local"
+          git add pspgame/EBOOT.PBP
+          if ! git diff --cached --quiet; then
+            git commit -m "build: update pspgame/EBOOT.PBP from Java Edition rebuild"
+            git push origin HEAD:main
+          else
+            echo "EBOOT.PBP unchanged"
+          fi
+      - name: Publish GitHub Release
+        if: ${{ github.event.inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.release_tag }}"
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          git push origin ":refs/tags/$TAG" 2>/dev/null || true
+          gh release create "$TAG" MCPSP-Java-PSP.zip \
+            --title "MCPSP Java Edition ($TAG)" \
+            --notes "Pure Minecraft Java Edition UI overhaul + visual parity fixes for PSP (480x272). Extract MCPSP/ to PSP/GAME/MCPSP/ or open EBOOT.PBP in PPSSPP."
