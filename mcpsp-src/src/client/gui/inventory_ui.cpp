@@ -28,7 +28,27 @@ void creativeRebuild() { CreativeItems::populate(); }
 int  creativeCount()   { return CreativeItems::tabCount(g_creativeTab); }
 const CreativeEntry* creativeEntry(int i) { return CreativeItems::at(g_creativeTab, i); }
 bool creativeLocate(short id, short aux, int* tab, int* idx) {
-    return CreativeItems::find(id, aux, tab, idx);
+    CreativeItems::populate();
+    int fallbackTab = -1, fallbackIdx = -1;
+    for (int t = 0; t < CREATIVE_TABS; t++) {
+        int n = CreativeItems::tabCount(t);
+        for (int i = 0; i < n; i++) {
+            const CreativeEntry* e = CreativeItems::at(t, i);
+            if (!e || e->id != id) continue;
+            if (e->aux == aux || aux < 0) {
+                if (tab) *tab = t;
+                if (idx) *idx = i;
+                return true;
+            }
+            if (fallbackTab < 0) { fallbackTab = t; fallbackIdx = i; }
+        }
+    }
+    if (fallbackTab >= 0) {
+        if (tab) *tab = fallbackTab;
+        if (idx) *idx = fallbackIdx;
+        return true;
+    }
+    return false;
 }
 
 bool invHeaderButton(MenuState& s, int i, float* x, float* w) {

@@ -1,4 +1,5 @@
 #include "client/gui/hud.h"
+#include "client/gui/java_ui.h"
 #include "world/item/bucket_item.h"
 #include "world/item/item.h"
 #include "world/item/spawn_egg_item.h"
@@ -1543,7 +1544,6 @@ static int hudHint(ButtonHint* out, unsigned int logical, const char* label) {
 #include "client/gamemode/gamemode.h"
 #include "world/level/tile/entity/furnace_tile_entity.h"
 #include "gpu/gui_atlas.h"
-#include "client/gui/java_ui.h"
 
 extern int g_classicPick;
 
