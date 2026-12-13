@@ -1,6 +1,11 @@
 name: Build MCPSP Java Edition (PSPDEV)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "mcpsp-src/**"
+      - ".github/workflows/build-java-psp.yml"
   workflow_dispatch:
     inputs:
       deploy_pspgame:
@@ -76,17 +81,7 @@ jobs:
           cp -r mcpsp-src/data/. dist_pkg/MCPSP/data/
           rm -rf dist_pkg/MCPSP/data/sound/aac dist_pkg/MCPSP/data/sound/cave dist_pkg/MCPSP/data/sound/extra
           rm -rf dist_pkg/MCPSP/data/skinpacks* && mkdir -p dist_pkg/MCPSP/data/skinpacks
-          cat > dist_pkg/MCPSP/README.txt << 'EOF'
-MCPSP - Minecraft Java Edition UI for PSP
-
-=== Run on a real PSP (64MB: 2000/3000/Go/Street) ===
-1. Copy the MCPSP folder to ms0:/PSP/GAME/MCPSP
-   (so EBOOT.PBP and data/ sit side by side inside PSP/GAME/MCPSP/)
-2. Launch from the PSP Game menu.
-
-=== Run on PPSSPP ===
-Open MCPSP/EBOOT.PBP directly (keep the data/ folder next to EBOOT.PBP).
-EOF
+          printf "MCPSP - Minecraft Java Edition for PSP\n\n=== Run on a real PSP (64MB: 2000/3000/Go/Street) ===\n1. Copy the MCPSP folder to ms0:/PSP/GAME/MCPSP\n   (so EBOOT.PBP and data/ sit side by side inside PSP/GAME/MCPSP/)\n2. Launch from the PSP Game menu.\n\n=== Run on PPSSPP ===\nOpen MCPSP/EBOOT.PBP directly (keep the data/ folder next to EBOOT.PBP).\n" > dist_pkg/MCPSP/README.txt
           (cd dist_pkg && zip -r ../MCPSP-Java-PSP.zip MCPSP)
           ls -lh MCPSP-Java-PSP.zip
       - uses: actions/upload-artifact@v4
@@ -114,6 +109,4 @@ EOF
           TAG="${{ github.event.inputs.release_tag }}"
           gh release delete "$TAG" --yes 2>/dev/null || true
           git push origin ":refs/tags/$TAG" 2>/dev/null || true
-          gh release create "$TAG" MCPSP-Java-PSP.zip \
-            --title "MCPSP Java Edition ($TAG)" \
-            --notes "Pure Minecraft Java Edition UI overhaul + visual parity fixes for PSP (480x272). Extract MCPSP/ to PSP/GAME/MCPSP/ or open EBOOT.PBP in PPSSPP."
+          gh release create "$TAG" MCPSP-Java-PSP.zip --title "MCPSP Java Edition ($TAG)" --notes "Pure Minecraft Java Edition UI overhaul + visual parity fixes for PSP (480x272). Extract MCPSP/ to PSP/GAME/MCPSP/ or open EBOOT.PBP in PPSSPP."
