@@ -44,11 +44,25 @@ bool genFeatureUsable(const MenuState& s, int feature) {
     return genFeaturesUsable(s) && levelSourceFor(s.newWorldType).genFeatureAllowed(feature);
 }
 
+int effectiveGameMode(const MenuState& s) {
+    int forced = levelSourceFor(s.newWorldType).forcedGameType();
+    return (forced >= 0) ? forced : s.newWorldGamemode;
+}
+
 void triggerCreate(MenuState& s) {
     if (s.newWorldName[0] == '\0') snprintf(s.newWorldName, sizeof(s.newWorldName), "New World");
-    s.newWorldCreated = true;
-    snprintf(s.statusMsg, sizeof(s.statusMsg), "Creating: %s", s.newWorldName);
-    s.screen = SCREEN_GAME;
+    char created[64];
+    long seed = worldSeedFromString(s.newWorldSeed);
+    if (worldListCreate(&s.worlds, s.newWorldName, created,
+                        effectiveGameMode(s), seed, s.newWorldType,
+                        s.newWorldGenMask)) {
+        snprintf(s.statusMsg, sizeof(s.statusMsg), "Loading: %s", created);
+        s.worldSelected = s.worlds.count - 1;
+        s.screen = SCREEN_GAME;
+    } else {
+        s.screen = SCREEN_WORLDS;
+    }
+    s.uiRow = 1;
 }
 } // namespace
 
@@ -59,8 +73,8 @@ void createFormReset(MenuState& s) {
     s.newWorldSeed[0] = '\0';
     s.newWorldGamemode = 0;
     s.newWorldType = WORLD_TYPE_OLD;
-    s.newWorldGenFeatures = GEN_FEAT_DEFAULT;
-    s.newWorldCreated = false;
+    s.newWorldGenMask = genFeaturesDefaultMask();
+    s.createScroll = 0.0f;
 }
 
 struct CreateScreen : Screen {
@@ -174,7 +188,7 @@ void CreateScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int)
             } else if (sel >= M_FEAT0 && sel < M_DONE) {
                 int f = sel - M_FEAT0;
                 if (genFeatureUsable(s, f))
-                    s.newWorldGenFeatures ^= kGenFeatures[f].bit;
+                    s.newWorldGenMask = genFeatureToggled(s.newWorldGenMask, f);
             } else if (sel == M_DONE) {
                 s_moreOptions = false;
                 sel = B_MORE;
@@ -270,7 +284,7 @@ void CreateScreen::renderContent(MenuState& s) {
             float bx = tx0 + (float)col * (twW + twGap);
             float by = ty0 + (float)row * 22.0f;
             bool usable = genFeatureUsable(s, f);
-            bool on = usable && ((s.newWorldGenFeatures & kGenFeatures[f].bit) != 0);
+            bool on = usable && genFeatureEnabled(s.newWorldGenMask, f);
             char lbl[48];
             snprintf(lbl, sizeof(lbl), "%s: %s", kGenFeatures[f].label, on ? "ON" : "OFF");
             bool hov = (s.createSelected == M_FEAT0 + f);
