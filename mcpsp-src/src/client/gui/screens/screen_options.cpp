@@ -14,6 +14,7 @@
 #include "platform/path.h"
 #include "client/skin/skin_pack.h"
 #include "gpu/gui_atlas.h"
+#include "client/gui/java_ui.h"
 #include "world/level/world.h"
 #include "client/renderer/particle.h"
 #include "client/gui/screens/control_scheme.h"
@@ -48,7 +49,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
         { 0,      "Auto Save",    {"Off", "5 min", "15 min", "20 min", "30 min"}, 5, 2 },
 
         { 0,      "Change Skin",  {0, 0, 0, 0}, 1, 0, false, 0, 0, true },
-        { "Interface", "Bar On Top", {"Off", "On", 0, 0}, 2, 0 },
+        { "Interface", "GUI Scale", {"Small (1x)", "Normal (1.5x)", "Large (2x)", 0}, 3, 0 },
         { 0,           "Show FPS",   {"Off", "On", 0, 0}, 2, 0 },
 
         { 0,           "Show Coordinates", {"Off", "On", 0, 0}, 2, 0 },
@@ -112,7 +113,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
 };
 
 static const int g_optionRowCount[OPT_CATEGORIES] = { 11, 6, 12, 8 };
-static const char* g_optionCategoryNames[OPT_CATEGORIES] = { "Game", "Controls", "Graphics", "Audio" };
+static const char* g_optionCategoryNames[OPT_CATEGORIES] = { "Game", "Controls", "Video Settings", "Music & Sounds" };
 static int g_optionValueIdx[OPT_CATEGORIES][OPT_MAX_ROWS];
 
 extern float g_viewDist;
@@ -231,7 +232,8 @@ static void optionsApply() {
     g_noMipmap    = (g_optionValueIdx[CAT_GRAPHICS][ROW_MIPMAP] == 1) ? 0 : 1;
     g_showFps     = g_optionValueIdx[CAT_GAME][ROW_SHOWFPS];
     g_showCoords  = g_optionValueIdx[CAT_GAME][ROW_SHOWCOORDS];
-    g_barOnTop    = g_optionValueIdx[CAT_GAME][ROW_BARONTOP];
+    g_barOnTop    = 1;
+    { static const float kScales[3] = { 1.0f, 1.5f, 2.0f }; int gs = g_optionValueIdx[CAT_GAME][ROW_BARONTOP]; if (gs < 0 || gs > 2) gs = 0; extern float g_hotbarScale; g_hotbarScale = kScales[gs]; g_guiScale = (gs == 2) ? 2.0f : 1.0f; }
     int ai = g_optionValueIdx[CAT_GAME][ROW_AUTOSAVE];
     if (ai < 0) ai = 0; else if (ai > 4) ai = 4;
     g_autosave    = kAutosaveTicks[ai];
@@ -468,64 +470,104 @@ static bool optionRowIsBoolean(const OptionRowDef& row) {
 }
 
 struct OptionsScreen : Screen {
+    void renderBackground(MenuState& s);
     void renderContent(MenuState& s);
     void handleInput(MenuState& s, unsigned int pressed, unsigned int held);
 };
 
-void OptionsScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int ) {
+void OptionsScreen::renderBackground(MenuState& s) {
+    sceGuDisable(GU_DEPTH_TEST);
+    if (g_optionsOpen) {
+        javaDrawWorldBackdrop();
+    } else {
+        javaDrawDirtList(s, 44.0f, 44.0f);
+    }
+    sceGuEnable(GU_DEPTH_TEST);
+}
 
+void OptionsScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int) {
     if (controlsPageIsOpen()) { controlsPageInput(s, pressed); return; }
     if (skinPageIsOpen())     { skinPageInput(s, pressed); return; }
 
-    int& optFocus = s.optFocus;
-    int& optCategory = s.optCategory;
-    int& optTabHighlight = s.optTabHighlight;
+    int& optCategory      = s.optCategory;
     int& optItemHighlight = s.optItemHighlight;
-    AppScreen& screen = s.screen;
+    s.optFocus = 1;
 
-    int rowCount = g_optionRowCount[optCategory];
-
-    optFocus = 1;
     if (pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) {
         optCategory += (pressed & PSP_CTRL_LTRIGGER) ? -1 : 1;
         if (optCategory < 0) optCategory = OPT_CATEGORIES - 1;
         else if (optCategory >= OPT_CATEGORIES) optCategory = 0;
-        optItemHighlight = 0; s.optScroll = 0.0f;
+        optItemHighlight = 0;
+        s.optScroll = 0.0f;
     }
-    optTabHighlight = optCategory;
-    rowCount = g_optionRowCount[optCategory];
+    s.optTabHighlight = optCategory;
 
-    if ((pressed & PSP_CTRL_UP)   && optItemHighlight > 0)            optItemHighlight--;
-    if ((pressed & PSP_CTRL_DOWN) && optItemHighlight < rowCount - 1) optItemHighlight++;
+    const int rowCount = g_optionRowCount[optCategory];
+    // Index rowCount represents the bottom "Done" button
+    if (optItemHighlight < 0) optItemHighlight = 0;
+    if (optItemHighlight > rowCount) optItemHighlight = rowCount;
 
+    if (pressed & PSP_CTRL_UP) {
+        if (optItemHighlight == rowCount) optItemHighlight = rowCount - 1;
+        else if (optItemHighlight >= 2)   optItemHighlight -= 2;
+    }
+    if (pressed & PSP_CTRL_DOWN) {
+        if (optItemHighlight < rowCount) {
+            int next = optItemHighlight + 2;
+            optItemHighlight = (next < rowCount) ? next : rowCount;
+        }
+    }
     if (pressed & PSP_CTRL_CIRCLE) {
         optionsSave();
         optionsBrightnessCommit();
-
         if (g_optionsOpen) { g_optionsOpen = false; g_paused = true; }
-        else               screen = SCREEN_TITLE;
+        else               s.screen = SCREEN_TITLE;
+        return;
     }
 
-    {
-        const OptionRowDef& row = g_optionRows[optCategory][optItemHighlight];
-        int  idx  = g_optionValueIdx[optCategory][optItemHighlight];
-        int  nVal = rowValueCount(optCategory, optItemHighlight);
+    if (optItemHighlight == rowCount) {
+        if (pressed & PSP_CTRL_CROSS) {
+            optionsSave();
+            optionsBrightnessCommit();
+            if (g_optionsOpen) { g_optionsOpen = false; g_paused = true; }
+            else               s.screen = SCREEN_TITLE;
+        }
+        return;
+    }
 
-        if ((pressed & PSP_CTRL_LEFT) && idx > 0) {
+    const OptionRowDef& row = g_optionRows[optCategory][optItemHighlight];
+    int  idx  = g_optionValueIdx[optCategory][optItemHighlight];
+    int  nVal = rowValueCount(optCategory, optItemHighlight);
+    bool isSlider = row.percent || (!optionRowIsBoolean(row) && !row.button && nVal > 4);
+
+    if (pressed & PSP_CTRL_LEFT) {
+        if (isSlider && idx > 0) {
+            g_optionValueIdx[optCategory][optItemHighlight] = idx - 1;
+            optionsApply();
+        } else if ((optItemHighlight % 2) == 1) {
+            optItemHighlight--;
+        } else if (idx > 0) {
             g_optionValueIdx[optCategory][optItemHighlight] = idx - 1;
             optionsApply();
         }
-        if ((pressed & PSP_CTRL_RIGHT) && idx < nVal - 1) {
+    }
+    if (pressed & PSP_CTRL_RIGHT) {
+        if (isSlider && idx < nVal - 1) {
+            g_optionValueIdx[optCategory][optItemHighlight] = idx + 1;
+            optionsApply();
+        } else if ((optItemHighlight % 2) == 0 && optItemHighlight + 1 < rowCount) {
+            optItemHighlight++;
+        } else if (idx < nVal - 1) {
             g_optionValueIdx[optCategory][optItemHighlight] = idx + 1;
             optionsApply();
         }
-        if ((pressed & PSP_CTRL_CROSS) && row.button) {
+    }
+    if (pressed & PSP_CTRL_CROSS) {
+        if (row.button) {
             if (optCategory == CAT_GAME && optItemHighlight == ROW_SKIN) skinPageOpen();
             else controlsPageOpen();
-        }
-
-        if ((pressed & PSP_CTRL_CROSS) && optionRowIsBoolean(row)) {
-            g_optionValueIdx[optCategory][optItemHighlight] ^= 1;
+        } else if (nVal > 1) {
+            g_optionValueIdx[optCategory][optItemHighlight] = (idx + 1) % nVal;
             optionsApply();
         }
     }
@@ -535,209 +577,104 @@ void OptionsScreen::renderContent(MenuState& s) {
     if (controlsPageIsOpen()) { controlsPageRender(s); return; }
     if (skinPageIsOpen())     { skinPageRender(s); return; }
 
-    Font& font = s.font; bool haveFont = s.haveFont;
+    Font& font = s.font;
+    if (!s.haveFont) return;
+    sceGuDisable(GU_DEPTH_TEST);
 
-    bool haveArt = s.haveGui;
-    int& optFocus = s.optFocus;
-    int& optCategory = s.optCategory;
-    int& optItemHighlight = s.optItemHighlight;
+    // Header title
+    const char* title = g_optionCategoryNames[s.optCategory];
+    float tw = (float)fontTextWidth(&font, title);
+    fontDrawTextShadow(&font, floorf((480.0f - tw) * 0.5f), 6.0f, title, JAVA_COL_WHITE, 1.0f);
 
-    if (haveArt && haveFont) {
-        sceGuDisable(GU_DEPTH_TEST);
-
-        drawRect(0.0f, 0.0f, (OPT_CAT_BTN + 10.0f) * UI_SCALE, VH * UI_SCALE, 0xFF828795u);
-
-        float barBtnH = MENU_BAR_H;
-        {
-            float lb = 4.0f * MENU_PX + menuBarButtonW(s, "Back");
-            drawMenuHeader(s, "Options", 0.0f, VW, MENU_BAR_H, MENU_BAR_TEXT, lb, VW - lb);
-        }
-        {
-            float bw = menuBarButtonW(s, "Back");
-            menuBarButton(s, 4.0f * MENU_PX, bw, "Back", optFocus == 2);
-        }
-
-        const float catBtn = OPT_CAT_BTN, catPitch = OPT_CAT_PITCH;
-
-        float catSpan = catBtn * OPT_CATEGORIES + (catPitch - catBtn) * (OPT_CATEGORIES - 1);
-
-        const float hintsTop = UI_HINTS_Y / UI_SCALE - 1.0f;
-        float catY0 = floorf(barBtnH + 3.0f + ((hintsTop - barBtnH - 3.0f) - catSpan) / 2.0f);
-        for (int i = 0; i < OPT_CATEGORIES; i++) {
-            bool tabActive = (optCategory == i);
-            float cY = catY0 + i * catPitch;
-
-            drawNinePatch(s, GA_SS_SLOT_X + (tabActive ? 0.0f : 8.0f), GA_SS_SLOT_Y, 8.0f, 8.0f, 2.0f,
-                          OPT_CAT_X, cY, catBtn, catBtn);
-            if (s.haveGui) {
-
-                textureBind(&s.guiAtlas);
-
-                const float isz = OPT_CAT_ICON * UI_SCALE;
-                const float ix = floorf(OPT_CAT_X * UI_SCALE + (catBtn * UI_SCALE - isz) / 2.0f);
-                float iy = floorf(cY * UI_SCALE + (catBtn * UI_SCALE - isz) / 2.0f);
-
-                if (i == CAT_AUDIO) iy += 2.0f;
-                spriteDraw(&s.guiAtlas, ix, iy, isz, isz,
-                           GA_SS_OPTCAT_X + kCatIconUV[i][0],
-                           GA_SS_OPTCAT_Y + kCatIconUV[i][1], OPT_CAT_ICON, OPT_CAT_ICON, WHITE);
-            } else {
-
-                float tw = fontTextWidth(&font, g_optionCategoryNames[i]) * UI_SCALE;
-                fontDrawTextShadow(&font, OPT_CAT_X * UI_SCALE + (catBtn * UI_SCALE - tw) / 2.0f,
-                                   (cY + (catBtn - 8.0f) / 2.0f) * UI_SCALE,
-                                   g_optionCategoryNames[i], tabActive ? 0xFFA0FFFFu : 0xFFE0E0E0u, UI_SCALE);
-            }
-        }
-
-        int rowCount = g_optionRowCount[optCategory];
-        float itemsX = OPT_CAT_BTN + 20.0f;
-        float itemsW = VW - itemsX - 6.0f;
-        float rowH = kOptRowH;
-        float paneY0 = barBtnH + 3.0f;
-
-        // The pane must stop above the button-hint row (UI_HINTS_Y = 255).
-        // The old +3/UI_SCALE fudge pushed its bottom edge to y=256, one pixel
-        // into the hint row, and the scissor below inherited that overrun.
-        // +1/UI_SCALE lands on 254.0, so the scrollbar track and the last
-        // visible option row both stop clear of the hints.
-        float paneH  = (UI_HINTS_Y / UI_SCALE - 1.0f) - paneY0 + 1.0f / UI_SCALE;
-        float contentH = optionPaneHeight(optCategory);
-
-        int firstRow = (int)s.optScroll;
-        if (firstRow < 0) firstRow = 0;
-        if (firstRow > rowCount - 1) firstRow = rowCount - 1;
-
-        if (firstRow > optItemHighlight) firstRow = optItemHighlight;
-
-        {
-            float selBottom = optionRowTop(optCategory, optItemHighlight) +
-                              optionRowSpan(optCategory, optItemHighlight);
-            while (firstRow < optItemHighlight &&
-                   selBottom - optionRowTop(optCategory, firstRow) > paneH)
-                firstRow++;
-        }
-
-        while (firstRow > 0) {
-            float h = 0.0f;
-            for (int r = firstRow - 1; r < rowCount; r++) h += optionRowSpan(optCategory, r);
-            if (h > paneH) break;
-            firstRow--;
-        }
-        float scroll = optionRowTop(optCategory, firstRow);
-        s.optScroll = (float)firstRow;
-        float rowY0 = paneY0 - scroll;
-
-        float visH = 0.0f;
-        for (int r = firstRow; r < rowCount; r++) {
-            float span = optionRowSpan(optCategory, r);
-            if (visH + span > paneH) break;
-            visH += span;
-        }
-        if (visH <= 0.0f) visH = paneH;
-
-        sceGuScissor((int)(itemsX * UI_SCALE), (int)(paneY0 * UI_SCALE),
-                     (int)((VW - itemsX) * UI_SCALE), (int)(visH * UI_SCALE));
-        for (int r = 0; r < rowCount; r++) {
-            const OptionRowDef& row = g_optionRows[optCategory][r];
-            int valIdx = g_optionValueIdx[optCategory][r];
-            float rY = optionRowY(optCategory, r, rowY0);
-            if (rY > paneY0 + visH || rY + rowH < paneY0 - kOptHeaderH) continue;
-
-            if (row.group)
-                fontDrawTextShadow(&font, (itemsX + 2.0f) * UI_SCALE, (rY - kOptHeaderH + 2.0f) * UI_SCALE,
-                                   row.group, 0xFFFFFFFFu, UI_SCALE);
-            bool rowHovered = (optFocus == 1 && optItemHighlight == r);
-
-            unsigned int labelCol = rowHovered ? 0xFFFFFFFFu : 0xFFBBBBBBu;
-            unsigned int togTint  = WHITE;
-
-            const float kWidgetMargin = 6.0f;
-            const float togW = TOGGLE_CELL_W, togH = TOGGLE_CELL_H;
-
-            const float sliderW = 60.0f, sliderH = kOptRowH;
-            bool isBool = optionRowIsBoolean(row);
-            int  nVals  = rowValueCount(optCategory, r);
-
-            char valBuf[16];
-            const char* valTxt = 0;
-
-            const int nCap   = (int)(sizeof(row.values) / sizeof(row.values[0]));
-            const int nShown = (nVals < nCap) ? nVals : nCap;
-            if (row.button) {
-                valTxt = (valIdx >= 0 && valIdx < nShown) ? row.values[valIdx] : 0;
-            } else if (!isBool) {
-                if (row.percent) {
-                    snprintf(valBuf, sizeof(valBuf), "%d%%", row.percentMin + valIdx * row.percentStep);
-                    valTxt = valBuf;
-                } else if (valIdx >= 0 && valIdx < nShown) {
-                    valTxt = row.values[valIdx];
-                }
-            }
-
-            const float btnW = row.button ? fontTextWidth(&font, "Open") + 10.0f : 0.0f;
-            float widgetX  = itemsX + itemsW - (row.button ? btnW : isBool ? togW : sliderW) - kWidgetMargin;
-            float valW     = valTxt ? fontTextWidth(&font, valTxt) : 0.0f;
-            float labelMax = (widgetX - itemsX) - (valTxt ? valW + 8.0f : 4.0f);
-            if (labelMax < 8.0f) labelMax = 8.0f;
-
-            fontDrawTextClipped(&font, itemsX * UI_SCALE, (rY + (rowH - 8.0f) / 2.0f) * UI_SCALE,
-                                row.label, labelCol, UI_SCALE, labelMax);
-
-            if (row.button) {
-
-                const float bh = kOptRowH - 2.0f;
-                const float by = rY + 1.0f;
-                guiTButton(s, widgetX, by, btnW, bh, rowHovered, MENU_BEVEL);
-                guiTButtonLabel(s, widgetX, by, btnW, bh, "Open", rowHovered, true);
-                if (valTxt)
-                    fontDrawTextShadow(&font, (widgetX - 4.0f) * UI_SCALE - valW * UI_SCALE,
-                                       (rY + (rowH - 8.0f) / 2.0f) * UI_SCALE, valTxt,
-                                       rowHovered ? 0xFFFFFFFFu : 0xFFBBBBBBu, UI_SCALE);
-            } else if (isBool) {
-
-                guiOptionSwitch(s, widgetX, rY + (rowH - togH) / 2.0f, togW, togH,
-                                valIdx == 1, rowHovered, togTint, 2.0f);
-            } else {
-
-                const float K = 2.0f;
-                float sliderX = widgetX;
-                float sliderY = rY + (rowH - sliderH) / 2.0f;
-
-                const float cy       = floorf((sliderY + sliderH * 0.5f) * UI_SCALE);
-                const float trackX0  = sliderX * UI_SCALE + 5.0f * K;
-                const float barWidth = sliderW * UI_SCALE - 10.0f * K;
-
-                drawRect(trackX0, cy - 1.5f * K, barWidth, 3.0f * K, 0xFF706C70u);
-
-                if (!row.percent && nVals > 2) {
-                    float step = barWidth / (float)(nVals - 1);
-                    float tx = trackX0 - 1.0f * K;
-                    for (int i = 0; i < nVals; i++, tx += step)
-                        drawRect(floorf(tx), cy - 3.5f * K, 4.0f * K, 7.0f * K, 0xFF908590u);
-                }
-
-                float progress = (nVals > 1) ? (float)valIdx / (float)(nVals - 1) : 0.0f;
-                float knobCx = trackX0 + barWidth * progress;
-                uiDraw(s, floorf(knobCx - KNOB_CELL_W * K * 0.5f),
-                       cy - KNOB_CELL_H * K * 0.5f,
-                       KNOB_CELL_W * K, KNOB_CELL_H * K, 225.0f, 125.0f,
-                       GA_SS_SLIDER_KNOB_X, GA_SS_SLIDER_KNOB_Y,
-                       KNOB_CELL_W, KNOB_CELL_H, WHITE);
-
-                if (valTxt)
-                    fontDrawTextShadow(&font, (sliderX - 4.0f) * UI_SCALE - valW * UI_SCALE,
-                                       (rY + (rowH - 8.0f) / 2.0f) * UI_SCALE, valTxt,
-                                       rowHovered ? 0xFFFFFFFFu : 0xFFBBBBBBu, UI_SCALE);
-            }
-        }
-        sceGuScissor(0, 0, 480, 272);
-
-        guiScrollbar((VW - 3.0f) * UI_SCALE, paneY0 * UI_SCALE, 2.0f * UI_SCALE,
-                     paneH * UI_SCALE, contentH * UI_SCALE, scroll * UI_SCALE);
-
-        sceGuEnable(GU_DEPTH_TEST);
+    // Horizontal Java category buttons (L/R switches)
+    const float tabW = 108.0f, tabH = 18.0f, tabGap = 6.0f;
+    const float tabX0 = (480.0f - (tabW * 4.0f + tabGap * 3.0f)) * 0.5f;
+    for (int c = 0; c < OPT_CATEGORIES; c++) {
+        float tx = tabX0 + (float)c * (tabW + tabGap);
+        bool activeTab = (s.optCategory == c);
+        javaDrawButton(tx, 20.0f, tabW, tabH, activeTab, true);
+        javaDrawButtonLabel(font, tx, 20.0f, tabW, tabH, g_optionCategoryNames[c], activeTab, true, 1.0f);
     }
+
+    // 2-column grid of Java stone buttons & Java stone sliders
+    const int rowCount = g_optionRowCount[s.optCategory];
+    const float paneY = 48.0f;
+    const float paneH = 178.0f; // 48..226
+    const float colW  = 212.0f;
+    const float colGap = 12.0f;
+    const float gridX0 = (480.0f - (colW * 2.0f + colGap)) * 0.5f;
+    const float btnH   = 20.0f;
+    const float rowStep = 24.0f;
+
+    const int numGridRows = (rowCount + 1) / 2;
+    const float contentH  = (float)numGridRows * rowStep + 4.0f;
+    int selGridRow = (s.optItemHighlight < rowCount) ? (s.optItemHighlight / 2) : (numGridRows - 1);
+    float targetScroll = (float)selGridRow * rowStep - (paneH - rowStep) * 0.5f;
+    float maxScroll = contentH - paneH;
+    if (maxScroll < 0.0f) maxScroll = 0.0f;
+    if (targetScroll < 0.0f) targetScroll = 0.0f;
+    if (targetScroll > maxScroll) targetScroll = maxScroll;
+    s.optScroll += (targetScroll - s.optScroll) * 0.35f;
+    if (fabsf(targetScroll - s.optScroll) < 0.5f) s.optScroll = targetScroll;
+
+    sceGuScissor(0, (int)paneY, 480, (int)paneH);
+    for (int r = 0; r < rowCount; r++) {
+        const OptionRowDef& row = g_optionRows[s.optCategory][r];
+        int valIdx = g_optionValueIdx[s.optCategory][r];
+        int nVals  = rowValueCount(s.optCategory, r);
+        int gc = r % 2;
+        int gr = r / 2;
+        float bx = gridX0 + (float)gc * (colW + colGap);
+        float by = paneY + 2.0f + (float)gr * rowStep - s.optScroll;
+        if (by + btnH < paneY || by > paneY + paneH) continue;
+
+        bool hovered = (s.optItemHighlight == r);
+        char lbl[96];
+        const int nCap = (int)(sizeof(row.values) / sizeof(row.values[0]));
+        const int nShown = (nVals < nCap) ? nVals : nCap;
+        if (row.button) {
+            if (valIdx >= 0 && valIdx < nShown && row.values[valIdx])
+                snprintf(lbl, sizeof(lbl), "%s: %s", row.label, row.values[valIdx]);
+            else
+                snprintf(lbl, sizeof(lbl), "%s...", row.label);
+            javaDrawButton(bx, by, colW, btnH, hovered);
+            javaDrawButtonLabel(font, bx, by, colW, btnH, lbl, hovered);
+        } else if (row.percent) {
+            int pct = row.percentMin + valIdx * row.percentStep;
+            if (strcmp(row.label, "Brightness") == 0) {
+                if (valIdx == 0) snprintf(lbl, sizeof(lbl), "Brightness: Moody");
+                else if (valIdx == nVals - 1) snprintf(lbl, sizeof(lbl), "Brightness: Bright");
+                else snprintf(lbl, sizeof(lbl), "Brightness: +%d%%", pct);
+            } else {
+                snprintf(lbl, sizeof(lbl), "%s: %d%%", row.label, pct);
+            }
+            float frac = (nVals > 1) ? (float)valIdx / (float)(nVals - 1) : 0.0f;
+            javaDrawSlider(font, bx, by, colW, btnH, lbl, frac, hovered);
+        } else {
+            const char* vtxt = (valIdx >= 0 && valIdx < nShown && row.values[valIdx]) ? row.values[valIdx] : "";
+            if (strcmp(vtxt, "On") == 0) vtxt = "ON";
+            else if (strcmp(vtxt, "Off") == 0) vtxt = "OFF";
+            snprintf(lbl, sizeof(lbl), "%s: %s", row.label, vtxt);
+            javaDrawButton(bx, by, colW, btnH, hovered);
+            javaDrawButtonLabel(font, bx, by, colW, btnH, lbl, hovered);
+        }
+    }
+    sceGuScissor(0, 0, 480, 272);
+
+    if (maxScroll > 0.0f) {
+        guiScrollbar(gridX0 + colW * 2.0f + colGap + 4.0f, paneY + 2.0f, 5.0f, paneH - 4.0f,
+                     contentH, s.optScroll);
+    }
+
+    // Centered "Done" button in bottom dirt band
+    const float doneW = 200.0f, doneH = 20.0f;
+    const float doneX = (480.0f - doneW) * 0.5f;
+    const float doneY = 232.0f;
+    bool doneHov = (s.optItemHighlight == rowCount);
+    javaDrawButton(doneX, doneY, doneW, doneH, doneHov);
+    javaDrawButtonLabel(font, doneX, doneY, doneW, doneH, "Done", doneHov);
+
+    sceGuEnable(GU_DEPTH_TEST);
 }
 
 static OptionsScreen s_optionsScreen;

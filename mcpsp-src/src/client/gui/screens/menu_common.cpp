@@ -12,6 +12,7 @@
 #include "client/gui/screens/control_scheme.h"
 #include "client/gui/screens/panorama.h"
 #include "client/gui/hud.h"
+#include "client/gui/java_ui.h"
 #include "gpu/gu.h"
 #include "gpu/button_icons.h"
 #include "world/level/tile/entity/sign_tile_entity.h"
@@ -48,39 +49,28 @@ void uiDraw(MenuState& s, float x, float y, float w, float h,
 
 void guiOptionSwitch(MenuState& s, float x, float y, float w, float h,
                      bool on, bool hovered, unsigned int tint, float scale) {
-
-    (void)hovered;
-    if (scale < 1.5f) scale = 1.0f; else scale = 2.0f;
-    const float dw = TOGGLE_CELL_W * scale, dh = TOGGLE_CELL_H * scale;
-    const float px = floorf(x * UI_SCALE + (w * UI_SCALE - dw) / 2.0f);
-    const float py = floorf(y * UI_SCALE + (h * UI_SCALE - dh) / 2.0f);
-    float onOff = on ? TOGGLE_CELL_W : 0.0f;
-    uiDraw(s, px, py, dw, dh,
-           160.0f + onOff, 206.0f, GA_SS_TOGGLE_X + onOff, GA_SS_TOGGLE_Y,
-           TOGGLE_CELL_W, TOGGLE_CELL_H, tint);
+    (void)tint; (void)scale;
+    const float px = x * UI_SCALE, py = y * UI_SCALE, pw = w * UI_SCALE, ph = h * UI_SCALE;
+    javaDrawButton(px, py, pw, ph, hovered, true);
+    if (s.haveFont)
+        javaDrawButtonLabel(s.font, px, py, pw, ph, on ? "ON" : "OFF", hovered, true, 1.0f);
 }
 
 void drawMenuHeader(MenuState& s, const char* title, float x, float w, float h, float textScale,
                     float titleX, float titleW) {
-    uiDraw(s, x * UI_SCALE, MENU_BAR_Y * UI_SCALE, 2.0f * UI_SCALE, (h - 1.0f) * UI_SCALE,
-           150.0f, 26.0f, GA_HDR_LEFT_X, GA_HDR_LEFT_Y, 2.0f, 25.0f, WHITE);
-    uiDraw(s, (x + 2.0f) * UI_SCALE, MENU_BAR_Y * UI_SCALE, (w - 4.0f) * UI_SCALE, (h - 1.0f) * UI_SCALE,
-           153.0f, 26.0f, GA_HDR_BODY_X, GA_HDR_BODY_Y, 8.0f, 25.0f, WHITE);
-    uiDraw(s, (x + w - 2.0f) * UI_SCALE, MENU_BAR_Y * UI_SCALE, 2.0f * UI_SCALE, (h - 1.0f) * UI_SCALE,
-           162.0f, 26.0f, GA_HDR_RIGHT_X, GA_HDR_RIGHT_Y, 2.0f, 25.0f, WHITE);
-    uiDraw(s, x * UI_SCALE, (MENU_BAR_Y + h - 1.0f) * UI_SCALE, w * UI_SCALE, 3.0f * UI_SCALE,
-           153.0f, 52.0f, GA_HDR_SHADOW_X, GA_HDR_SHADOW_Y, 8.0f, 3.0f, WHITE);
+    (void)x; (void)w;
+    if (s.haveBg)
+        drawDirtBackground(s, 0.0f, h * UI_SCALE, 0.0f, JAVA_RGB(64, 64, 64));
+    guiFillGradient(0.0f, h * UI_SCALE, 480.0f, 4.0f, JAVA_RGBA(0, 0, 0, 255), JAVA_RGBA(0, 0, 0, 0));
     if (!title || !s.haveFont) return;
-
-    if (titleW <= 0.0f) { titleX = x; titleW = w; }
+    if (titleW <= 0.0f) { titleX = 0.0f; titleW = VW; }
     float tw = fontTextWidth(&s.font, title) * textScale;
-
     while (textScale > 1.0f && tw > titleW * UI_SCALE) {
         textScale -= 1.0f;
         tw = fontTextWidth(&s.font, title) * textScale;
     }
     fontDrawTextShadow(&s.font, (titleX + titleW / 2.0f) * UI_SCALE - tw / 2.0f,
-                       (MENU_BAR_Y + h / 2.0f) * UI_SCALE - 4.0f * textScale, title, 0xFFE0E0E0u, textScale);
+                       (MENU_BAR_Y + h / 2.0f) * UI_SCALE - 4.0f * textScale, title, JAVA_COL_WHITE, textScale);
 }
 
 float menuBarButtonW(MenuState& s, const char* label) {
@@ -96,38 +86,18 @@ void menuBarButton(MenuState& s, float x, float w, const char* label, bool hover
 
 void drawTextField(MenuState& s, float x, float y, float w, float h,
                    const char* text, const char* placeholder, bool focused, float scale) {
-    const unsigned int FILL   = 0xFF353737u;
-    const unsigned int BORDER = 0xFF606067u;
-    drawRect(x * UI_SCALE, y * UI_SCALE, w * UI_SCALE, h * UI_SCALE, FILL);
-
-    unsigned int edge = focused ? 0xFFFFFFFFu : BORDER;
-    drawRect(x * UI_SCALE, y * UI_SCALE, w * UI_SCALE, UI_SCALE, edge);
-    drawRect(x * UI_SCALE, (y + h - 1.0f) * UI_SCALE, w * UI_SCALE, UI_SCALE, edge);
-    drawRect(x * UI_SCALE, y * UI_SCALE, UI_SCALE, h * UI_SCALE, edge);
-    drawRect((x + w - 1.0f) * UI_SCALE, y * UI_SCALE, UI_SCALE, h * UI_SCALE, edge);
     if (!s.haveFont) return;
-    bool empty = !text || !text[0];
-    const char* shown = empty ? placeholder : text;
-    if (!shown || !shown[0]) return;
-
-    fontDrawTextClipped(&s.font, (x + 5.0f) * UI_SCALE, (y + h / 2.0f) * UI_SCALE - 4.0f * scale,
-                        shown, empty ? 0xFF808080u : 0xFFFFFFFFu, scale,
-                        (w - 10.0f) * UI_SCALE / scale);
+    javaDrawTextField(s.font, x * UI_SCALE, y * UI_SCALE, w * UI_SCALE, h * UI_SCALE,
+                      text, placeholder, focused, scale);
 }
 
 void drawHeaderBar(MenuState& s, bool shadow) {
-    if (!s.haveGui) { guiFill(0, 0, G(VW), G(HEADER_H), 0xFF5B535Fu); return; }
-    textureBind(&s.guiAtlas);
-    spriteDraw(&s.guiAtlas, 0,             0, G(2),      G(HEADER_H), GA_HDR_LEFT,  0xFFFFFFFFu);
-    spriteDraw(&s.guiAtlas, G(2),          0, G(VW - 4), G(HEADER_H), GA_HDR_BODY,  0xFFFFFFFFu);
-    spriteDraw(&s.guiAtlas, G(VW - 2),     0, G(2),      G(HEADER_H), GA_HDR_RIGHT, 0xFFFFFFFFu);
-    if (shadow)
-        spriteDraw(&s.guiAtlas, 0, G(HEADER_H), G(VW), G(3), GA_HDR_SHADOW, 0xFFFFFFFFu);
+    (void)s; (void)shadow;
 }
 
 void drawWindowFrame(MenuState& s) {
-    drawNinePatch(s, GA_SS_WINDOW_X, GA_SS_WINDOW_Y, 16, 16, 4, 0, 0, VW, VH);
-    drawHeaderBar(s);
+    (void)s;
+    javaDrawWorldBackdrop();
 }
 
 void drawHeaderTitle(MenuState& s, const char* title, unsigned int color,

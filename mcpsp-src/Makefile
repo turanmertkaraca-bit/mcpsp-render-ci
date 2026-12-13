@@ -253,7 +253,7 @@ LIBS = -lpspgum -lpspgu -lpspge -lpspfpu -lpspdisplay -lpspctrl -lpsppower -lpsp
 
 EXTRA_TARGETS = EBOOT.PBP
 
-PSP_EBOOT_TITLE = Minecraft Pocket-Edition
+PSP_EBOOT_TITLE = Minecraft Java Edition
 
 PRESENT = presentation
 PSP_EBOOT_ICON  = $(if $(wildcard $(PRESENT)/ICON0.PNG),$(PRESENT)/ICON0.PNG,NULL)

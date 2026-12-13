@@ -460,8 +460,8 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
         }
     }
 
-    if (pressed & PSP_CTRL_LEFT)  { if (g_level.player->inventory->selected > 0) g_level.player->inventory->selected--; else g_level.player->inventory->selected = HOTBAR_SLOTS; }
-    if (pressed & PSP_CTRL_RIGHT) { if (g_level.player->inventory->selected < HOTBAR_SLOTS) g_level.player->inventory->selected++; else g_level.player->inventory->selected = 0; }
+    if (pressed & PSP_CTRL_LEFT)  { if (g_level.player->inventory->selected > 0) g_level.player->inventory->selected--; else g_level.player->inventory->selected = HOTBAR_SLOTS - 1; }
+    if (pressed & PSP_CTRL_RIGHT) { if (g_level.player->inventory->selected < HOTBAR_SLOTS - 1) g_level.player->inventory->selected++; else g_level.player->inventory->selected = 0; }
 
     if (((pressed & PSP_CTRL_UP) && g_level.player->inventory->selected == HOTBAR_SLOTS)
         || (pressed & ACT_THIRDPERSON)) {

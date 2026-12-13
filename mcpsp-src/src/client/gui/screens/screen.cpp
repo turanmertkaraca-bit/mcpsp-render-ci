@@ -4,6 +4,7 @@
 #include "world/level/level.h"
 #include "world/entity/local_player.h"
 #include "gpu/gu.h"
+#include "client/gui/java_ui.h"
 
 #include <pspgu.h>
 
@@ -19,14 +20,15 @@ void Screen::render(MenuState& s) {
 
 void Screen::renderBackground(MenuState& s) {
     sceGuDisable(GU_DEPTH_TEST);
-    if (g_worldBuilt)           drawRect(0.0f, 0.0f, 480.0f, 272.0f, 0x7F000000u);
+    if (g_worldBuilt)           javaDrawWorldBackdrop();
     else if (!panoramaRender()) drawDirtBackground(s);
     sceGuEnable(GU_DEPTH_TEST);
 }
 
 void ContainerScreen::renderBackground(MenuState& s) {
+    (void)s;
     sceGuDisable(GU_DEPTH_TEST);
-    drawWindowFrame(s);
+    javaDrawWorldBackdrop();
 }
 
 Screen* menuScreen(AppScreen which) {

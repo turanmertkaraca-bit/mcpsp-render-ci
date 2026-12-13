@@ -67,11 +67,11 @@ extern bool    g_haveGuiBlocks;
 // 273x33px (57% of the width), a clearly smaller bar, while the status rows keep
 // the 2.0 they need to be legible and the 24px hotbar slot still lands the stack
 // count on a crisp 1.5x half step.
-float g_guiScale = 2.0f;
+float g_guiScale = 1.0f;
 
 // Scale of the hotbar widget alone. See above: must be an integer or a half
 // step that keeps 8*scale whole.
-float g_hotbarScale = 1.5f;
+float g_hotbarScale = 1.0f;
 
 extern int g_barOnTop;
 
@@ -80,7 +80,7 @@ extern int g_barOnTop;
 #define HUD_SMALL_S (g_guiScale * HUD_SMALL_SCALE_FRAC)
 #define HUD_S       g_guiScale
 #define HUD_NAME_S  (g_barOnTop ? HUD_SMALL_S : g_guiScale)
-#define HUD_N   (HOTBAR_SLOTS + 1)
+#define HUD_N   HOTBAR_SLOTS
 
 void hudChatMessage(const char* msg) {
     if (!msg || !*msg) return;
@@ -132,7 +132,7 @@ void hudChatMessage(const char* msg) {
 // The bar's own scale, and the "bar on top" packed layout one step smaller
 // still. Kept separate from g_guiScale so the status icons stay legible at 2.0
 // while the bar itself is drawn smaller.
-static inline float hbS(void) { return g_barOnTop ? (g_hotbarScale * HUD_SMALL_SCALE_FRAC) : g_hotbarScale; }
+static inline float hbS(void) { return g_hotbarScale; }
 #define HB_S       (hbS())
 
 // Bottom margin below the hotbar.  The button hints sit below it and are drawn
@@ -153,11 +153,11 @@ static inline float hbS(void) { return g_barOnTop ? (g_hotbarScale * HUD_SMALL_S
 
 #define HUD_HINT_S  UI_HINT_S
 
-#define HUD_ST_S     g_guiScale
-#define HUD_ST_BAR_S HUD_SMALL_S
+#define HUD_ST_S     g_hotbarScale
+#define HUD_ST_BAR_S g_hotbarScale
 #define HUD_HINTS_Y UI_HINTS_Y
 
-int g_barOnTop = 0;
+int g_barOnTop = 1;
 static const unsigned int HUD_WHITE = 0xFFFFFFFFu;
 
 float g_hudOpacity = 0.8f;
@@ -1234,18 +1234,13 @@ void hotbarDraw(MenuState& s) {
 
     extern float g_dropCharge;
     unsigned int selTint = (g_dropCharge >= 0.0f) ? 0xFF40FF40u : HUD_WHITE;
-    spriteDraw(&s.guiAtlas, barX + (20.0f * g_level.player->inventory->selected - 1.0f) * HB_S, barY - 1.0f * HB_S,
+    int selIdx = g_level.player ? g_level.player->inventory->selected : 0;
+    if (selIdx < 0) selIdx = 0;
+    if (selIdx >= HOTBAR_SLOTS) selIdx = HOTBAR_SLOTS - 1;
+    spriteDraw(&s.guiAtlas, barX + (20.0f * selIdx - 1.0f) * HB_S, barY - 1.0f * HB_S,
                24.0f * HB_S, 24.0f * HB_S, GA_SEL_FRAME, selTint);
 
-    {
-        const float dot = 4.0f * HB_S, gap = 1.0f * HB_S;
-        const float run = 3.0f * dot + 2.0f * gap;
-        const float slotX = barX + (3.0f + 20.0f * HOTBAR_SLOTS) * HB_S;
-        const float x0 = slotX + (16.0f * HB_S - run) * 0.5f;
-        const float y0 = barY + 3.0f * HB_S + (16.0f * HB_S - dot) * 0.5f;
-        for (int i = 0; i < 3; i++)
-            spriteDraw(&s.guiAtlas, x0 + i * (dot + gap), y0, dot, dot, GA_DOTS, HUD_WHITE);
-    }
+    /* Pure Java 9-slot hotbar: no MCPE three-dots slot */
 
     extern float g_dropCharge;
     if (g_dropCharge >= 0.0f) {
@@ -1306,29 +1301,42 @@ void hotbarDraw(MenuState& s) {
         // (armour is one row above the health row in Java 1.7.10 too). Without
         // this the 10 drumsticks land straight on top of the 10 armour icons.
         float hx0, hy, armorX, armorY, airX, airY, foodRight;
-        if (!g_barOnTop) {
-            hx0    = 2.0f * sts;                               hy     = 2.0f * sts;
-            armorX = 480.0f - 2.0f * sts - armorW;             armorY = hy + 10.0f * sts;
-            airX   = armorX;                                   airY   = hy + 20.0f * sts;
-            foodRight = 480.0f - 2.0f * sts;   // mirror of the hearts' left origin
-
-            if (armorVal <= 0) airY = armorY;
-        } else {
-            const float barW = HOTBAR_ART_W * HB_S;
+        {
+            const float barW = HOTBAR_W;
             const float barX = HOTBAR_X;
-            const float gap  = 2.0f;
-            float row1 = HUD_HOTBAR_TOP - hs - gap;
+            const float xpH  = 5.0f * sts;
+            const float xpY  = HUD_HOTBAR_TOP - xpH - 2.0f * sts;
+            // Java 1.7.10 experience bar (182x5) directly above the hotbar
+            guiFill(barX, xpY, barW, xpH, JAVA_RGB(20, 31, 10));
+            guiFill(barX + 1.0f, xpY + 1.0f, barW - 2.0f, xpH - 2.0f, JAVA_RGB(40, 56, 22));
+            const int xpScore = g_level.player->getScore();
+            const int xpLevel = xpScore / 100;
+            const float xpFrac = (float)(xpScore % 100) / 100.0f;
+            if (xpFrac > 0.0f) {
+                guiFill(barX + 1.0f, xpY + 1.0f, (barW - 2.0f) * xpFrac, xpH - 2.0f, JAVA_RGB(128, 255, 32));
+            }
+            if (xpLevel > 0 && s.haveFont) {
+                char lvlBuf[16];
+                snprintf(lvlBuf, sizeof(lvlBuf), "%d", xpLevel);
+                float lw = (float)fontTextWidth(&s.font, lvlBuf) * sts;
+                float lx = floorf(barX + (barW - lw) * 0.5f);
+                float ly = floorf(xpY - 6.0f * sts);
+                fontDrawText(&s.font, lx - 1.0f, ly, lvlBuf, JAVA_COL_BLACK, sts);
+                fontDrawText(&s.font, lx + 1.0f, ly, lvlBuf, JAVA_COL_BLACK, sts);
+                fontDrawText(&s.font, lx, ly - 1.0f, lvlBuf, JAVA_COL_BLACK, sts);
+                fontDrawText(&s.font, lx, ly + 1.0f, lvlBuf, JAVA_COL_BLACK, sts);
+                fontDrawText(&s.font, lx, ly, lvlBuf, JAVA_RGB(128, 255, 32), sts);
+            }
+            const float gap  = 2.0f * sts;
+            float row1 = xpY - hs - gap;
             float row2 = row1 - hs - gap;
-            float row3 = row2 - hs - gap;
-
-            const float POKE = 0.0f;
-
-            const float rightX = barX + barW - armorW + POKE;
-            hx0    = barX - POKE;                              hy     = row1;
-            armorX = rightX;                                   armorY = row2;
-            airX   = rightX;
-            airY   = (armorVal > 0) ? row3 : row2;
-            foodRight = barX + barW;           // hotbar's right edge
+            hx0       = barX;
+            hy        = row1;
+            armorX    = barX;                        // Java 1.7.10: armor above hearts on LEFT
+            armorY    = row2;
+            airX      = barX + barW - armorW;        // Java 1.7.10: air bubbles above hunger on RIGHT
+            airY      = row2;
+            foodRight = barX + barW;
         }
         textureBind(&s.guiAtlas);
         for (int i = 0; i < hearts; i++) {
@@ -1441,7 +1449,7 @@ void hotbarDraw(MenuState& s) {
             float scale = HUD_NAME_S;
             int tw = fontTextWidth(&s.font, name);
             float textX = 240.0f - (tw * scale) * 0.5f;
-            float textY = barY - 18.0f * scale;
+            float textY = barY - (g_level.player && g_level.player->inventory->isCreative() ? 18.0f : 34.0f) * HB_S;
             int alpha = 255;
             if (since > 1.5f) {
                 alpha = (int)(255.0f * (2.0f - since) / 0.5f);
@@ -1535,6 +1543,7 @@ static int hudHint(ButtonHint* out, unsigned int logical, const char* label) {
 #include "client/gamemode/gamemode.h"
 #include "world/level/tile/entity/furnace_tile_entity.h"
 #include "gpu/gui_atlas.h"
+#include "client/gui/java_ui.h"
 
 extern int g_classicPick;
 
@@ -1604,12 +1613,11 @@ void gameHintsDraw(MenuState& s) {
         h[n++] = menuFaceHint(true, armorFocusIsWornSlot() ? "Take Off" : "Put On");
         h[n++] = menuFaceHint(false, "Exit");
     } else if (g_craftOpen) {
-        h[n++] = menuFaceHint(true, "Create");
+        h[n++] = menuFaceHint(true, "Pick / Craft");
+        h[n++] = (ButtonHint){ BTN_ICON_SQUARE,   PSP_CTRL_SQUARE,   "Half / 1" };
+        h[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Quick" };
+        h[n++] = (ButtonHint){ menuShoulderIcon(true), PSP_CTRL_RTRIGGER, "Recipe" };
         h[n++] = menuFaceHint(false, "Exit");
-        if (craftHasCategories()) {
-            h[n++] = (ButtonHint){ menuShoulderIcon(false), PSP_CTRL_LTRIGGER, "" };
-            h[n++] = (ButtonHint){ menuShoulderIcon(true),  PSP_CTRL_RTRIGGER, "Change Group" };
-        }
     } else if (g_invOpen) {
         h[n++] = menuFaceHint(true, g_invHeaderSel >= 0 ? "Press" : "Take");
         h[n++] = menuFaceHint(false, "Exit");
@@ -1656,11 +1664,11 @@ void gameHintsDraw(MenuState& s) {
         }
 
         static const char* kNextView[3] = { "Third Person", "Front View", "First Person" };
-        if (g_level.player->inventory->selected == HOTBAR_SLOTS)
+        if (false)
             n += hudHint(&h[n], PSP_CTRL_UP,
                          kNextView[(g_thirdPerson >= 0 && g_thirdPerson < 3) ? g_thirdPerson : 0]);
 
-        if (g_level.player->inventory->selected == HOTBAR_SLOTS)
+        if (false)
             n += hudHint(&h[n], PSP_CTRL_LTRIGGER, "Inventory");
         else if (t.useLabel) n += hudHint(&h[n], PSP_CTRL_LTRIGGER, t.useLabel);
         if (t.breakLabel)    n += hudHint(&h[n], PSP_CTRL_RTRIGGER, t.breakLabel);

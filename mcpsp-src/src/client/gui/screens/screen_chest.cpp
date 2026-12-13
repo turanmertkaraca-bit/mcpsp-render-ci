@@ -17,6 +17,7 @@
 #include "world/level/tile/entity/chest_tile_entity.h"
 #include "world/inventory/inventory.h"
 #include "gpu/gui_atlas.h"
+#include "client/gui/java_ui.h"
 
 extern Level g_level;
 

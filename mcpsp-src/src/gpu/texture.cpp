@@ -369,7 +369,7 @@ void textureBind(const Texture* tex) {
     {
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
 
-    sceGuTexFilter(tex->mipCount ? GU_NEAREST_MIPMAP_LINEAR : GU_NEAREST, GU_NEAREST);
+    sceGuTexFilter(tex->mipCount ? GU_NEAREST_MIPMAP_NEAREST : GU_NEAREST, GU_NEAREST);
 
     if (tex->mipCount) sceGuTexLevelMode(GU_TEXTURE_AUTO, s_mipBias);
     else               sceGuTexLevelMode(GU_TEXTURE_CONST, 0.0f);

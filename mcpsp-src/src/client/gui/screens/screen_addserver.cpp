@@ -1,124 +1,95 @@
-
 #include <pspctrl.h>
 #include <pspgu.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-
+#include <cmath>
 #include "client/gui/screens/menu.h"
 #include "client/gui/screens/screen.h"
-#include "gpu/sprite.h"
-#include "gpu/gui_atlas.h"
+#include "client/gui/java_ui.h"
 
 struct AddServerScreen : Screen {
+    void renderBackground(MenuState& s);
     void renderContent(MenuState& s);
     void handleInput(MenuState& s, unsigned int pressed, unsigned int held);
 };
 
 void addServerFormReset(MenuState& s) {
-    s.addSelected = 1;
+    s.addSelected = 0;
     s.addName[0] = '\0';
     snprintf(s.addAddr, sizeof(s.addAddr), "127.0.0.1");
     snprintf(s.addPort, sizeof(s.addPort), "19132");
 }
 
-static const float COL_X = 12.0f;
-static const float BOX_H = 16.0f;
-static float colW() { return VW / 2.0f - COL_X - 2.0f; }
-static float formTop()    { return MENU_BAR_H + 4.0f; }
-static float formBottom() { return UI_HINTS_Y / UI_SCALE - 4.5f; }
-
-static float labelY(int field) {
-    return formTop() + 3.5f + field * (BOX_H + 16.0f);
-}
-static float boxY(int field) { return labelY(field) + 12.0f; }
-
-static float addButtonW(MenuState& s) { return menuBarButtonW(s, "Add Server"); }
-static float addButtonY() { return labelY(1); }
-
 static bool formValid(const MenuState& s) {
     return s.addName[0] && s.addAddr[0] && strtol(s.addPort, 0, 0) > 0;
 }
 
-void AddServerScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int ) {
+void AddServerScreen::renderBackground(MenuState& s) {
+    sceGuDisable(GU_DEPTH_TEST);
+    if (s.haveBg) drawDirtBackground(s, 0.0f, 272.0f, 0.0f, JAVA_RGB(64, 64, 64));
+    else          guiFill(0.0f, 0.0f, 480.0f, 272.0f, JAVA_RGB(32, 24, 18));
+    sceGuEnable(GU_DEPTH_TEST);
+}
+
+void AddServerScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int) {
     int& sel = s.addSelected;
-    AppScreen& screen = s.screen;
-
-    static int lastField = 1;
-    if (sel >= 1 && sel <= 3) lastField = sel;
-
-    if (pressed & PSP_CTRL_DOWN) {
-        if (sel == 0) sel = lastField;
-        else if (sel >= 1 && sel < 3) sel++;
-    }
+    if (sel < 0 || sel > 4) sel = 0;
     if (pressed & PSP_CTRL_UP) {
-        if (sel == 4 || sel == 1) sel = 0;
-        else if (sel > 1) sel--;
+        if (sel == 4) sel = 2;
+        else if (sel > 0) sel--;
     }
-    if (pressed & PSP_CTRL_RIGHT) {
-        if (sel >= 1 && sel <= 3) sel = 4;
+    if (pressed & PSP_CTRL_DOWN) {
+        if (sel < 3) sel++;
     }
-    if (pressed & PSP_CTRL_LEFT) {
-        if (sel == 4 || sel == 0) sel = lastField;
-    }
-
-    if (pressed & PSP_CTRL_CIRCLE)
-        screen = SCREEN_JOIN;
-
+    if (pressed & PSP_CTRL_LEFT)  { if (sel == 4) sel = 3; }
+    if (pressed & PSP_CTRL_RIGHT) { if (sel == 3) sel = 4; }
+    if (pressed & PSP_CTRL_CIRCLE) s.screen = SCREEN_JOIN;
     if (pressed & PSP_CTRL_CROSS) {
         switch (sel) {
-            case 0: screen = SCREEN_JOIN; break;
-            case 1: startOsk(OSK_TARGET_SRV_NAME, "Server Name:", s.addName, 16); break;
-            case 2: startOsk(OSK_TARGET_SRV_ADDR, "Server Address:", s.addAddr, 63); break;
-            case 3: startOsk(OSK_TARGET_SRV_PORT, "Server Port:", s.addPort, 6); break;
-            case 4:
+            case 0: startOsk(OSK_TARGET_SRV_NAME, "Server Name:", s.addName, 16); break;
+            case 1: startOsk(OSK_TARGET_SRV_ADDR, "Server Address:", s.addAddr, 63); break;
+            case 2: startOsk(OSK_TARGET_SRV_PORT, "Server Port:", s.addPort, 6); break;
+            case 3:
                 if (formValid(s)) {
-                    externalServersAdd(&s.servers, s.addName, s.addAddr,
-                                       (int)strtol(s.addPort, 0, 0));
+                    externalServersAdd(&s.servers, s.addName, s.addAddr, (int)strtol(s.addPort, 0, 0));
                     s.joinRow = s.servers.count - 1;
                     if (s.joinRow < 0) s.joinRow = 0;
-                    screen = SCREEN_JOIN;
+                    s.screen = SCREEN_JOIN;
                 }
+                break;
+            case 4:
+                s.screen = SCREEN_JOIN;
                 break;
         }
     }
 }
 
 void AddServerScreen::renderContent(MenuState& s) {
-    if (!s.haveTouch || !s.haveFont || !s.haveGui) return;
-    int sel = s.addSelected;
-
+    Font& font = s.font;
+    if (!s.haveFont) return;
     sceGuDisable(GU_DEPTH_TEST);
 
-    drawNinePatch(s, GA_SS_PANEL, 3.0f,
-                  5.0f, formTop(), VW - 10.0f, formBottom() - formTop());
+    const char* title = "Edit Server Info";
+    float tw = (float)fontTextWidth(&font, title);
+    fontDrawTextShadow(&font, floorf((480.0f - tw) * 0.5f), 16.0f, title, JAVA_COL_WHITE, 1.0f);
 
-    const char* labels[3] = { "Server Name", "Address", "Port" };
-    const char* values[3] = { s.addName, s.addAddr, s.addPort };
+    const float fw = 200.0f, fx = (480.0f - fw) * 0.5f;
+    const char* labels[3] = { "Server Name", "Server Address", "Server Port" };
+    const char* vals[3]   = { s.addName, s.addAddr, s.addPort };
     for (int i = 0; i < 3; i++) {
-        fontDrawTextShadow(&s.font, COL_X * UI_SCALE, labelY(i) * UI_SCALE,
-                           labels[i], 0xFFBBBBBBu, UI_SCALE);
-        drawTextField(s, COL_X, boxY(i), colW(), BOX_H, values[i], labels[i], sel == i + 1);
+        float ly = 44.0f + (float)i * 42.0f;
+        fontDrawTextShadow(&font, fx, ly, labels[i], JAVA_COL_LABEL, 1.0f);
+        javaDrawTextField(font, fx, ly + 12.0f, fw, 20.0f, vals[i], labels[i], s.addSelected == i);
     }
 
-    fontDrawTextWrapped(&s.font, (VW / 2.0f + 10.0f) * UI_SCALE, labelY(0) * UI_SCALE,
-                        "Add server by IP/Address.", 0xFFBBBBBBu, UI_SCALE,
-                        VW / 2.0f - 20.0f);
+    const float bw = 98.0f, bh = 20.0f, gap = 4.0f;
+    const bool valid = formValid(s);
+    javaDrawButton(fx, 186.0f, bw, bh, s.addSelected == 3, valid);
+    javaDrawButtonLabel(font, fx, 186.0f, bw, bh, "Done", s.addSelected == 3, valid);
 
-    {
-        float bw = addButtonW(s), bh = MENU_BAR_BTNH;
-        float bx = 3.0f * ((VW - 10.0f) / 4.0f) - bw / 2.0f;
-        bool active = formValid(s), hovered = (sel == 4);
-        guiTButton(s, bx, addButtonY(), bw, bh, hovered, MENU_BEVEL);
-        guiTButtonLabel(s, bx, addButtonY(), bw, bh, "Add Server", hovered, active, MENU_BAR_TEXT);
-    }
-
-    {
-        float bw = menuBarButtonW(s, "Back");
-        float rb = VW - 4.0f * MENU_PX - bw;
-        drawMenuHeader(s, "Add External Server", 0.0f, VW, MENU_BAR_H, MENU_BAR_TEXT, 0.0f, rb);
-        menuBarButton(s, rb, bw, "Back", sel == 0);
-    }
+    javaDrawButton(fx + bw + gap, 186.0f, bw, bh, s.addSelected == 4, true);
+    javaDrawButtonLabel(font, fx + bw + gap, 186.0f, bw, bh, "Cancel", s.addSelected == 4, true);
 
     sceGuEnable(GU_DEPTH_TEST);
 }
