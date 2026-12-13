@@ -155,10 +155,10 @@ void WorldsScreen::renderContent(MenuState& s) {
                 guiFill(W_LIST_X - 2.0f, ry - 1.0f, W_LIST_W + 4.0f, W_ROW_H - 1.0f, border);
                 guiFill(W_LIST_X - 1.0f, ry, W_LIST_W + 2.0f, W_ROW_H - 3.0f, JAVA_COL_BLACK);
             }
-            const char* name = worlds.names[i];
-            const char* folder = worlds.folders[i];
+            const char* name = worlds.displayNames[i][0] ? worlds.displayNames[i] : worlds.names[i];
+            const char* folder = worlds.names[i];
             const char* date = worlds.dates[i];
-            const char* mode = (worlds.gamemodes[i] == 1) ? "Creative Mode" : "Survival Mode";
+            const char* mode = (worlds.gameModes[i] == 1) ? "Creative Mode" : "Survival Mode";
             fontDrawTextClipped(&font, W_LIST_X + 4.0f, ry + 3.0f, name,
                                 JAVA_COL_WHITE, 1.0f, W_LIST_W - 8.0f);
             char sub1[160];
