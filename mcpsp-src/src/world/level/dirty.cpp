@@ -61,7 +61,7 @@ static inline void markSecDirty(World* w, int cx, int cz, int y) {
     g_inEditQueue[ci][si] = true;
 }
 
-bool g_smoothLighting = true;
+bool g_smoothLighting = false;
 
 void worldMarkAllDirty(World* w) {
     for (int ci = 0; ci < WORLD_SLOT_N; ci++)

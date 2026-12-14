@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <pspkernel.h>
+#include <pspgu.h>
 #include "client/gui/screens/menu.h"
 #include "client/gui/hud.h"
 #include "gpu/font.h"
@@ -30,8 +31,10 @@ static constexpr unsigned int JAVA_COL_BLACK      = JAVA_RGB(0,   0,   0);
 
 // Exact Java 1.7.10 GuiScreen.drawWorldBackground() translucent dark gradient
 static inline void javaDrawWorldBackdrop() {
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
     guiFillGradient(0.0f, 0.0f, 480.0f, 272.0f,
-                    JAVA_RGBA(16, 16, 16, 192), JAVA_RGBA(16, 16, 16, 208));
+                    JAVA_RGBA(16, 16, 16, 108), JAVA_RGBA(16, 16, 16, 132));
 }
 
 // Java 1.7.10 GuiSlot darkened dirt scroll well + header/footer dirt bands +

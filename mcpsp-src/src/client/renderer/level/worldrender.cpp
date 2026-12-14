@@ -235,8 +235,11 @@ bool worldColumnDrawn(const World* w, float x, float z) {
     return worldMesh(w, cx, cz)->drawn;
 }
 
+unsigned int g_lastRebuildUs = 0;
+
 void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float viewDist) {
     World* w = (World*)cw;
+    unsigned int stepStart = sceKernelGetSystemTimeLow();
 
     chunkMeshHeapProbe();
 #if WORLD_SIZE_CHUNKS
@@ -245,7 +248,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
 
     profBegin(PROF_STREAM);
     extern volatile int g_powerSuspended;
-    if (!g_powerSuspended) profAdd(PROFC_STREAMIN, worldStream(w, camX, camZ, 4));
+    if (!g_powerSuspended) profAdd(PROFC_STREAMIN, worldStream(w, camX, camZ, 3));
     profEnd(PROF_STREAM);
 
     profBegin(PROF_LIGHT);
@@ -303,16 +306,23 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     profEnd(PROF_RSCAN);
     profBegin(PROF_RBUILD);
     unsigned int tStart = sceKernelGetSystemTimeLow();
+    unsigned int usedSoFar = tStart - stepStart;
+    unsigned int frameCap = 3400;
+    unsigned int remBudget = (usedSoFar < frameCap) ? (frameCap - usedSoFar) : 0;
+    if (remBudget > TIME_BUDGET_US) remBudget = TIME_BUDGET_US;
     int built = 0;
-    for (int k = 0; k < nc; k++) {
-        chunkBuildSection(cand[k].c, w, cand[k].si);
-        built++;
-        if (sceKernelGetSystemTimeLow() - tStart >= TIME_BUDGET_US) break;
+    if (remBudget >= 400) {
+        for (int k = 0; k < nc; k++) {
+            chunkBuildSection(cand[k].c, w, cand[k].si);
+            built++;
+            if (sceKernelGetSystemTimeLow() - tStart >= remBudget) break;
+        }
     }
     profAdd(PROFC_SECTIONS, built);
     profEnd(PROF_RBUILD);
     }
     profEnd(PROF_REBUILD);
+    g_lastRebuildUs = sceKernelGetSystemTimeLow() - stepStart;
 }
 
 void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDist, const Texture* terrain) {

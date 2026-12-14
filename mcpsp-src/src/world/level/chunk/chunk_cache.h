@@ -1,4 +1,3 @@
-
 #ifndef MCPSP_WORLD_CHUNK_CACHE_H
 #define MCPSP_WORLD_CHUNK_CACHE_H
 
@@ -19,6 +18,7 @@ bool worldStreamBusy();
 void worldSaveResident(World* w);
 
 void worldGenWorkerStart(World* w);
+void worldGenWorkerFlushSave();
 void worldGenWorkerStop();
 
 extern unsigned int g_streamIn, g_streamOut;

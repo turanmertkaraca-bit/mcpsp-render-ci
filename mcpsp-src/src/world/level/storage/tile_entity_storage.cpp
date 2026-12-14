@@ -104,6 +104,34 @@ static bool s_haveDir = false;
 static unsigned int s_crcFails = 0;
 static unsigned int s_saveFails = 0;
 
+struct MissingTeRegion { int rx, rz; bool valid; };
+static const int TE_MISSING_CACHE = 32;
+static MissingTeRegion s_missingTe[TE_MISSING_CACHE];
+static int s_missingTeNext = 0;
+
+static bool isTeRegionMissing(int rx, int rz) {
+    for (int i = 0; i < TE_MISSING_CACHE; i++)
+        if (s_missingTe[i].valid && s_missingTe[i].rx == rx && s_missingTe[i].rz == rz) return true;
+    return false;
+}
+static void markTeRegionMissing(int rx, int rz) {
+    for (int i = 0; i < TE_MISSING_CACHE; i++)
+        if (s_missingTe[i].valid && s_missingTe[i].rx == rx && s_missingTe[i].rz == rz) return;
+    s_missingTe[s_missingTeNext].rx = rx;
+    s_missingTe[s_missingTeNext].rz = rz;
+    s_missingTe[s_missingTeNext].valid = true;
+    s_missingTeNext = (s_missingTeNext + 1) % TE_MISSING_CACHE;
+}
+static void clearTeRegionMissing(int rx, int rz) {
+    for (int i = 0; i < TE_MISSING_CACHE; i++)
+        if (s_missingTe[i].valid && s_missingTe[i].rx == rx && s_missingTe[i].rz == rz)
+            s_missingTe[i].valid = false;
+}
+static void resetTeRegionMissing() {
+    for (int i = 0; i < TE_MISSING_CACHE; i++) s_missingTe[i].valid = false;
+    s_missingTeNext = 0;
+}
+
 unsigned int TileEntityStorage::crcFails()  { return s_crcFails; }
 unsigned int TileEntityStorage::saveFails() { return s_saveFails; }
 
@@ -459,10 +487,11 @@ void TileEntityStorage::shutdown() {
     // Nothing is held open between calls; this only forgets the directory.
     s_dir[0] = 0;
     s_haveDir = false;
+    resetTeRegionMissing();
 }
 
 void TileEntityStorage::dropOpenFiles() {
-    // Nothing is held open between calls.
+    resetTeRegionMissing();
 }
 
 void TileEntityStorage::discardChunk(int cx, int cz) {
@@ -537,12 +566,14 @@ bool TileEntityStorage::saveChunk(int cx, int cz, TileEntityEnv& env) {
     regionPath(path, sizeof(path), regionOf(cx), regionOf(cz));
     int s = slotOf(cx, cz);
 
+    const int rx = regionOf(cx), rz = regionOf(cz);
     if (!list) {
+        if (isTeRegionMissing(rx, rz)) return true;
         // No tile entities now. If the region file does not exist there is
         // nothing to do at all; otherwise clear this chunk's slot so a chest
         // that was emptied and broken does not come back.
         FILE* f = fopen(path, "r+b");
-        if (!f) return true;
+        if (!f) { markTeRegionMissing(rx, rz); return true; }
         long sz = 0;
         bool ok = readIndex(f, &sz);
         if (ok && idxOff(s)) {
@@ -568,6 +599,7 @@ bool TileEntityStorage::saveChunk(int cx, int cz, TileEntityEnv& env) {
         return false;
     }
 
+    clearTeRegionMissing(rx, rz);
     FILE* f = fopen(path, "r+b");
     if (!f) f = fopen(path, "w+b");
     if (!f) {
@@ -634,10 +666,13 @@ bool TileEntityStorage::saveChunk(int cx, int cz, TileEntityEnv& env) {
 void TileEntityStorage::loadChunk(int cx, int cz, TileEntityEnv& env) {
     if (!s_haveDir) return;
 
+    const int rx = regionOf(cx), rz = regionOf(cz);
+    if (isTeRegionMissing(rx, rz)) return;
+
     char path[320];
-    regionPath(path, sizeof(path), regionOf(cx), regionOf(cz));
+    regionPath(path, sizeof(path), rx, rz);
     FILE* f = fopen(path, "rb");
-    if (!f) return;                                    // no side file: no TEs
+    if (!f) { markTeRegionMissing(rx, rz); return; }   // no side file: no TEs
 
     long sz = 0;
     if (!readIndex(f, &sz)) { fclose(f); return; }

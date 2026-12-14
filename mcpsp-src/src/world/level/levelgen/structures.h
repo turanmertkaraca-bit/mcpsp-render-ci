@@ -41,7 +41,7 @@ enum {
     VILLAGE_RADIUS_CHUNKS = 1,
 
     STRUCT_SEA_LEVEL      = 63,     // nothing is sited at or below this
-    STRUCT_MAX_WRITES     = 1400,   // hard per-chunk write budget
+    STRUCT_MAX_WRITES     = 4096,   // hard per-chunk write budget
     STRUCT_FOUNDATION_CAP = 8       // deepest foundation fill under one column
 };
 

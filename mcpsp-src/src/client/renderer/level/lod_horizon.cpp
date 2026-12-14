@@ -517,7 +517,7 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
     sceGuEnable(GU_CULL_FACE);
     sceGuFrontFace(GU_CCW);
 
-    int relightBudget = 6;
+    int relightBudget = 2;
     const unsigned int fmt = GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D;
 
     for (int dz = -radTiles; dz <= radTiles; dz++) {
@@ -579,8 +579,10 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
         }
     }
 
-    // Stream-build 1 new LOD tile per frame (budgeted so FPS stays silky smooth)
-    if (haveBuild) {
+    // Stream-build 1 new LOD tile only when real chunk streaming/meshing did not saturate the frame
+    extern unsigned int g_lastRebuildUs;
+    extern bool worldStreamBusy();
+    if (haveBuild && g_lastRebuildUs < 2000u && !worldStreamBusy()) {
         LodTile* slot = allocTileSlot();
         buildTile(slot, bestBuildTx, bestBuildTz, isFlat);
     }

@@ -157,10 +157,20 @@ void worldInitLight(World* w) {
 }
 
 void worldRecalcChunkHeightmap(World* w, int cx, int cz) {
+    const int x0 = cx * 16, z0 = cz * 16;
+    int topY = WORLD_H - 1;
+    for (int sec = N_SECTIONS - 1; sec >= 0; sec--) {
+        unsigned char u = 0;
+        if (blockSectionUniform(w, x0, sec * SECTION_SY, z0, &u) && lightOpacity(u) == 0) {
+            topY = sec * SECTION_SY - 1;
+        } else {
+            break;
+        }
+    }
     for (int lx = 0; lx < 16; lx++)
         for (int lz = 0; lz < 16; lz++) {
-            int x = cx * 16 + lx, z = cz * 16 + lz, hy = 0;
-            for (int y = WORLD_H - 1; y >= 0; y--)
+            int x = x0 + lx, z = z0 + lz, hy = 0;
+            for (int y = topY; y >= 0; y--)
                 if (lightOpacity(worldBlock(w, x, y, z)) > 0) { hy = y + 1; break; }
             w->heightmap[worldColumn(w, x, z)] = (unsigned char)hy;
         }
@@ -214,14 +224,19 @@ void worldInitChunkLight(World* w, int cx, int cz) {
     lightFlood(w, 0);
 
     g_lightBfs.clear();
-    for (int lx = 0; lx < 16; lx++)
-        for (int lz = 0; lz < 16; lz++) {
-            int x = x0 + lx, z = z0 + lz;
-            for (int y = 0; y < WORLD_H; y++) {
-                int e = lightEmit(worldBlock(w, x, y, z));
-                if (e > 0) { lightBlockSet(w, x, y, z, e); g_lightBfs.push_back(lpack(w, x, y, z)); }
+    for (int sec = 0; sec < N_SECTIONS; sec++) {
+        const int y0 = sec * SECTION_SY;
+        unsigned char u = 0;
+        if (blockSectionUniform(w, x0, y0, z0, &u) && lightEmit(u) == 0) continue;
+        for (int lx = 0; lx < 16; lx++)
+            for (int lz = 0; lz < 16; lz++) {
+                int x = x0 + lx, z = z0 + lz;
+                for (int y = y0; y < y0 + SECTION_SY; y++) {
+                    int e = lightEmit(worldBlock(w, x, y, z));
+                    if (e > 0) { lightBlockSet(w, x, y, z, e); g_lightBfs.push_back(lpack(w, x, y, z)); }
+                }
             }
-        }
+    }
 
     for (int e = 0; e < 4; e++) {
         int lx = (e == 0) ? -1 : (e == 1) ? 16 : 0;

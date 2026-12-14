@@ -7,6 +7,7 @@
 #include "world/level/storage/chunk_storage.h"
 #include "world/level/storage/level_storage.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <pspkernel.h>
@@ -20,14 +21,46 @@ struct GenScope {
     ~GenScope() { w->lightReady = saved; }
 };
 
-enum { ST_DONE = 0, ST_DECOR0 = 1, ST_LIGHT = 5, ST_MISC = 6 };
+enum { ST_DONE = 0, ST_DECOR0 = 1, ST_STRUCT = 5, ST_LIGHT = 6, ST_MISC = 7 };
+
+static volatile bool g_jobPending = false, g_jobDone = false, g_workerQuit = false;
+static volatile int  g_jobX = 0, g_jobZ = 0;
+static volatile bool g_jobFromDisk = false, g_jobGotLight = false;
+static volatile bool g_jobPopulated = true, g_jobHasRedstone = false;
+
+static volatile bool g_savePending = false;
+static volatile int  g_saveCx = 0, g_saveCz = 0;
+static unsigned char* s_saveBuf = 0;
+static unsigned char* s_loadLightBuf = 0;
+
+static int s_workerThid = -1;
+static World* volatile s_genWorld = 0;
+
+void worldGenWorkerFlushSave() {
+    while (s_workerThid >= 0 && g_savePending) {
+        sceKernelDelayThread(500);
+    }
+}
 
 static void evict(World* w, int slotIdx) {
     LevelChunk* c = &w->slots[slotIdx];
     if (!c->resident) return;
     profBegin(PROF_SEVICT);
 
-    if (c->unsaved && !worldSlotBusy(c)) chunkStorageSave(w, c->x, c->z);
+    if (c->unsaved && !worldSlotBusy(c)) {
+        if (s_workerThid >= 0 && s_saveBuf) {
+            while (g_savePending) sceKernelDelayThread(500);
+            if (chunkStorageCaptureRecord(w, c->x, c->z, s_saveBuf)) {
+                g_saveCx = c->x;
+                g_saveCz = c->z;
+                g_savePending = true;
+            } else {
+                chunkStorageSave(w, c->x, c->z);
+            }
+        } else {
+            chunkStorageSave(w, c->x, c->z);
+        }
+    }
     c->resident = false;
 
     worldEditQueueDropSlot(slotIdx);
@@ -82,13 +115,11 @@ static void claim(World* w, int cx, int cz) {
 
 static bool s_pend = false;
 static int  s_pendX = 0, s_pendZ = 0;
-
-// True when the pending chunk's terrain was just generated (as opposed to
-// restored from disk). Structures are only added to fresh chunks: a saved chunk
-// already contains whatever the generator put there, and re-running the pass
-// after the light data came back from disk would need a relight.
 static bool s_pendFresh = false;
-
+static bool s_pendNeedTe = false;
+static bool s_pendGotLight = false;
+static bool s_pendSkipLight = false;
+static bool s_pendHasRedstone = false;
 static int  s_decorPhase = 0;
 
 static void finishBegin(World* w, int cx, int cz) {
@@ -107,7 +138,11 @@ static bool finishStep(World* w) {
     const int cx = s_pendX, cz = s_pendZ;
     LevelChunk* c = worldSlot(w, cx, cz);
 
-    if (!c->isAt(cx, cz)) { c->generating = false; c->stage = ST_DONE; s_pend = false; return false; }
+    if (!c->isAt(cx, cz)) {
+        c->generating = false; c->stage = ST_DONE;
+        s_pend = false; s_pendNeedTe = false; s_pendGotLight = false; s_pendSkipLight = false;
+        return false;
+    }
 
     GenScope gen(w);
     switch (c->stage) {
@@ -132,27 +167,41 @@ static bool finishStep(World* w) {
         break;
     }
 
-    case ST_LIGHT:
-        // Structures go in after every decoration phase has run on this chunk
-        // (so trees and lakes are already down) and before the light pass, so
-        // the torches and the sealed rooms are lit correctly on the first
-        // attempt. They only ever write inside this chunk, hence the heightmap
-        // refresh structuresGenerateChunk() does for us.
+    case ST_STRUCT:
+        if (s_pendNeedTe) {
+            profBegin(PROF_SDISK);
+            chunkStorageFinishLoad(w, cx, cz, s_pendHasRedstone);
+            profEnd(PROF_SDISK);
+            s_pendNeedTe = false;
+        }
         if (s_pendFresh) {
             profBegin(PROF_SDECOR);
             genFeaturesDecorateStructures(w, worldSeed(), LevelStorage::getActiveGenMask(), cx, cz);
             profEnd(PROF_SDECOR);
         }
+        break;
+
+    case ST_LIGHT:
         profBegin(PROF_SLIGHT);
-        worldInitChunkLight(w, cx, cz);
+        if (s_pendGotLight && s_loadLightBuf) {
+            worldRecalcChunkHeightmap(w, cx, cz);
+            lightLoadChunk(w, cx, cz, s_loadLightBuf,
+                           s_loadLightBuf + (chunkStorageLightNibbleBytes() / 2));
+            s_pendGotLight = false;
+        } else if (!s_pendSkipLight) {
+            worldInitChunkLight(w, cx, cz);
+        }
+        s_pendSkipLight = false;
         profEnd(PROF_SLIGHT);
         break;
+
     case ST_MISC:
     default:
         profBegin(PROF_SMISC);
-
-        worldPlaceMushrooms(w);
-        worldPlaceFlowers(w);
+        if (s_pendFresh) {
+            worldPlaceMushrooms(w);
+            worldPlaceFlowers(w);
+        }
         worldScheduleChunkTicks(w, cx, cz);
         profEnd(PROF_SMISC);
         c->stage = ST_DONE;
@@ -171,22 +220,23 @@ void worldGetChunk(World* w, int cx, int cz) {
 
     if (chunkStorageUnreachable()) return;
     claim(w, cx, cz);
+    bool fromDisk = false, gotLight = false, populated = true;
     {
         GenScope gen(w);
-        bool gotLight = false, populated = true;
         profBegin(PROF_SDISK);
-        bool fromDisk = chunkStorageLoad(w, cx, cz, &gotLight, &populated);
+        fromDisk = chunkStorageLoad(w, cx, cz, &gotLight, &populated);
         profEnd(PROF_SDISK);
         if (fromDisk) {
-
             worldSlot(w, cx, cz)->terrainPopulated = populated;
         } else {
             profBegin(PROF_SGEN);
             activeLevelSource().buildChunk(w, cx, cz);
             profEnd(PROF_SGEN);
-
         }
         s_pendFresh = !fromDisk;
+        s_pendNeedTe = false;
+        s_pendGotLight = false;
+        s_pendSkipLight = (fromDisk && gotLight);
     }
 
     finishBegin(w, cx, cz);
@@ -199,16 +249,32 @@ void worldEnsureArea(World* w, int cx, int cz, int r) {
             worldGetChunk(w, cx + dx, cz + dz);
 }
 
-static volatile bool g_jobPending = false, g_jobDone = false, g_workerQuit = false;
-static volatile int  g_jobX = 0, g_jobZ = 0;
-static int s_workerThid = -1;
-
-static World* volatile s_genWorld = 0;
-
 static int genWorker(SceSize, void*) {
-    while (!g_workerQuit) {
+    while (!g_workerQuit || g_savePending) {
+        if (g_savePending) {
+            chunkStorageWriteRecord(g_saveCx, g_saveCz, s_saveBuf);
+            g_savePending = false;
+            continue;
+        }
+        if (g_workerQuit) break;
         if (!g_jobPending) { sceKernelDelayThread(2000); continue; }
-        activeLevelSource().buildChunk(s_genWorld, g_jobX, g_jobZ);
+
+        bool gotLight = false, populated = true, hasRedstone = false;
+        bool onDisk = chunkStorageLoadTerrain(s_genWorld, g_jobX, g_jobZ,
+                                              &gotLight, &populated,
+                                              s_loadLightBuf, &hasRedstone);
+        if (onDisk) {
+            g_jobFromDisk = true;
+            g_jobGotLight = gotLight;
+            g_jobPopulated = populated;
+            g_jobHasRedstone = hasRedstone;
+        } else {
+            activeLevelSource().buildChunk(s_genWorld, g_jobX, g_jobZ);
+            g_jobFromDisk = false;
+            g_jobGotLight = false;
+            g_jobPopulated = false;
+            g_jobHasRedstone = false;
+        }
         g_jobPending = false;
         g_jobDone = true;
     }
@@ -219,7 +285,12 @@ void worldGenWorkerStart(World* w) {
     if (s_workerThid >= 0) return;
 
     if (worldFitsInWindow(w)) return;
-    g_workerQuit = false; g_jobPending = false; g_jobDone = false; s_pend = false;
+    g_workerQuit = false; g_jobPending = false; g_jobDone = false;
+    g_savePending = false;
+    s_pend = false; s_pendNeedTe = false; s_pendGotLight = false; s_pendSkipLight = false;
+
+    if (!s_saveBuf) s_saveBuf = (unsigned char*)malloc(chunkStorageRecordBytes());
+    if (!s_loadLightBuf) s_loadLightBuf = (unsigned char*)malloc(chunkStorageLightNibbleBytes());
 
     s_workerThid = sceKernelCreateThread("chunk_gen", genWorker, 0x24, 0x10000, 0, 0);
     if (s_workerThid >= 0) sceKernelStartThread(s_workerThid, 0, 0);
@@ -233,7 +304,10 @@ void worldGenWorkerStop() {
     sceKernelDeleteThread(s_workerThid);
     s_workerThid = -1;
 
-    g_jobPending = false; g_jobDone = false; s_pend = false;
+    g_jobPending = false; g_jobDone = false; g_savePending = false;
+    s_pend = false; s_pendNeedTe = false; s_pendGotLight = false; s_pendSkipLight = false;
+    free(s_saveBuf); s_saveBuf = 0;
+    free(s_loadLightBuf); s_loadLightBuf = 0;
 }
 
 int worldStreamRadius(const World* w) {
@@ -255,12 +329,15 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
     const unsigned int tStart = sceKernelGetSystemTimeLow();
     int brought = 0;
 
-    const unsigned int EVICT_BUDGET_US = 2000;
+    const unsigned int EVICT_BUDGET_US = 1500;
+    int dirtySaved = 0;
     for (int i = 0; i < w->slotN * w->slotN; i++) {
         LevelChunk* c = &w->slots[i];
         if (!c->resident) continue;
         if (c->x >= pcx - E && c->x <= pcx + E && c->z >= pcz - E && c->z <= pcz + E) continue;
         if (worldSlotBusy(c)) continue;
+        if (c->unsaved && s_workerThid >= 0 && (g_savePending || dirtySaved > 0)) continue;
+        if (c->unsaved) dirtySaved++;
         evict(w, i);
         if ((unsigned int)(sceKernelGetSystemTimeLow() - tStart) > EVICT_BUDGET_US) break;
     }
@@ -270,8 +347,12 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
         LevelChunk* c = worldSlot(w, g_jobX, g_jobZ);
 
         if (c->x == g_jobX && c->z == g_jobZ && c->resident) {
-            // The background worker only ever builds fresh terrain.
-            s_pendFresh = true;
+            s_pendFresh = !g_jobFromDisk;
+            s_pendNeedTe = g_jobFromDisk;
+            s_pendGotLight = g_jobFromDisk && g_jobGotLight;
+            s_pendSkipLight = false;
+            s_pendHasRedstone = g_jobFromDisk && g_jobHasRedstone;
+            if (g_jobFromDisk) c->terrainPopulated = g_jobPopulated;
             finishBegin(w, g_jobX, g_jobZ);
         }
         else c->generating = false;
@@ -300,20 +381,23 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
         if (chunkStorageUnreachable()) return brought;
         claim(w, bestX, bestZ);
 
-        bool gotLight = false, populated = true;
-        profBegin(PROF_SDISK);
-        bool onDisk = chunkStorageLoad(w, bestX, bestZ, &gotLight, &populated);
-        profEnd(PROF_SDISK);
-        if (onDisk) {
-            worldSlot(w, bestX, bestZ)->terrainPopulated = populated;
-            finishBegin(w, bestX, bestZ);
-            return brought;
-        }
         if (s_workerThid < 0) {
             GenScope gen(w);
-            profBegin(PROF_SGEN);
-            activeLevelSource().buildChunk(w, bestX, bestZ);
-            profEnd(PROF_SGEN);
+            bool gotLight = false, populated = true;
+            profBegin(PROF_SDISK);
+            bool onDisk = chunkStorageLoad(w, bestX, bestZ, &gotLight, &populated);
+            profEnd(PROF_SDISK);
+            if (onDisk) {
+                worldSlot(w, bestX, bestZ)->terrainPopulated = populated;
+            } else {
+                profBegin(PROF_SGEN);
+                activeLevelSource().buildChunk(w, bestX, bestZ);
+                profEnd(PROF_SGEN);
+            }
+            s_pendFresh = !onDisk;
+            s_pendNeedTe = false;
+            s_pendGotLight = false;
+            s_pendSkipLight = (onDisk && gotLight);
             finishBegin(w, bestX, bestZ);
             return brought;
         }
@@ -327,6 +411,7 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
 }
 
 void worldSaveResident(World* w) {
+    worldGenWorkerFlushSave();
     for (int i = 0; i < w->slotN * w->slotN; i++) {
         LevelChunk* c = &w->slots[i];
 

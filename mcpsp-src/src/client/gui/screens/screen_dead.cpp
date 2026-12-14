@@ -12,6 +12,7 @@
 #include "platform/time.h"
 #include "gpu/gui_atlas.h"
 #include "client/gui/hud.h"
+#include "client/gui/inventory_ui.h"
 
 bool g_deadScreen = false;
 static int   s_deadSel  = 0;
@@ -60,7 +61,8 @@ static_assert((DEAD_BTN_Y + DEAD_BTN_H) * UI_SCALE <= UI_HINTS_Y,
 void deadScreenOpen() {
 
     extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen;
-    g_invOpen = g_craftOpen = g_armorOpen = g_furnaceOpen = false;
+    inventorySurvivalClose(false);
+    g_craftOpen = g_armorOpen = g_furnaceOpen = false;
     chestClose();
     g_deadScreen = true;
     s_deadSel = 0;

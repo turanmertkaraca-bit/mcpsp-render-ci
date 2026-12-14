@@ -174,7 +174,7 @@ static inline bool worldSlotBusy(const LevelChunk* c) { return c->generating || 
 
 static inline bool worldNeighbourSettled(const World* w, int cx, int cz) {
 
-    return !worldChunkInBounds(cx, cz) || worldChunkReady(w, cx, cz);
+    return !worldChunkInBounds(cx, cz) || worldChunkSettled(w, cx, cz);
 }
 static inline bool worldChunkMeshable(const World* w, int cx, int cz) {
     return worldNeighbourSettled(w, cx + 1, cz) && worldNeighbourSettled(w, cx - 1, cz) &&

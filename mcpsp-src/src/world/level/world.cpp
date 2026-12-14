@@ -275,9 +275,9 @@ void worldFindSpawn(World* w, int* outX, int* outZ, int* outFeetY) {
 
 void worldFree(World* w) {
 
-    chunkStorageShutdown();
-
     worldGenWorkerStop();
+
+    chunkStorageShutdown();
     worldGenFree();
     lodHorizonReset();
     for (int i = 0; i < WORLD_SLOT_N; i++)

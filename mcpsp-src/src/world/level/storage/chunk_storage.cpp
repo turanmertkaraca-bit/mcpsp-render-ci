@@ -87,6 +87,36 @@ static void regionPath(char* out, size_t n, int rx, int rz) {
     else                    snprintf(out, n, "%s/r.%d.%d.dat", s_dir, rx, rz);
 }
 
+struct MissingRegion { int rx, rz; bool valid; };
+static const int MISSING_REG_CAP = 32;
+static MissingRegion s_missingRegions[MISSING_REG_CAP];
+static int s_missingRegNext = 0;
+
+static bool isRegionMissing(int rx, int rz) {
+    for (int i = 0; i < MISSING_REG_CAP; i++)
+        if (s_missingRegions[i].valid && s_missingRegions[i].rx == rx && s_missingRegions[i].rz == rz)
+            return true;
+    return false;
+}
+static void markRegionMissing(int rx, int rz) {
+    for (int i = 0; i < MISSING_REG_CAP; i++)
+        if (s_missingRegions[i].valid && s_missingRegions[i].rx == rx && s_missingRegions[i].rz == rz)
+            return;
+    s_missingRegions[s_missingRegNext].rx = rx;
+    s_missingRegions[s_missingRegNext].rz = rz;
+    s_missingRegions[s_missingRegNext].valid = true;
+    s_missingRegNext = (s_missingRegNext + 1) % MISSING_REG_CAP;
+}
+static void clearRegionMissing(int rx, int rz) {
+    for (int i = 0; i < MISSING_REG_CAP; i++)
+        if (s_missingRegions[i].valid && s_missingRegions[i].rx == rx && s_missingRegions[i].rz == rz)
+            s_missingRegions[i].valid = false;
+}
+static void resetMissingRegions() {
+    for (int i = 0; i < MISSING_REG_CAP; i++) s_missingRegions[i].valid = false;
+    s_missingRegNext = 0;
+}
+
 static bool s_unreachable = false;
 static unsigned int s_probedAt = 0;
 
@@ -116,13 +146,17 @@ static RegionFile* regionFor(int cx, int cz, bool create) {
         if (s_cache[i].valid && s_cache[i].rx == rx && s_cache[i].rz == rz)
             return s_cache[i].rf;
 
+    if (!create && isRegionMissing(rx, rz)) return 0;
+
     char path[320];
     regionPath(path, sizeof(path), rx, rz);
     if (!create) {
         FILE* f = fopen(path, "rb");
 
-        if (!f) { probeStick(); return 0; }
+        if (!f) { markRegionMissing(rx, rz); probeStick(); return 0; }
         fclose(f);
+    } else {
+        clearRegionMissing(rx, rz);
     }
 
     OpenRegion* slot = &s_cache[s_next];
@@ -169,6 +203,7 @@ void chunkStorageShutdown() {
     }
     s_next = 0;
     s_haveDir = false;
+    resetMissingRegions();
     free(s_payload); s_payload = 0;
     TileEntityStorage::shutdown();
 }
@@ -180,6 +215,7 @@ void chunkStorageDropOpenFiles() {
         s_cache[i].rf = 0; s_cache[i].valid = false;
     }
     s_next = 0;
+    resetMissingRegions();
     TileEntityStorage::dropOpenFiles();
 }
 
@@ -268,9 +304,14 @@ LevelTeEnv s_teEnv;
 
 }
 
-bool chunkStorageLoad(World* w, int cx, int cz, bool* outGotLight, bool* outPopulated) {
-    if (outGotLight) *outGotLight = true;
+int chunkStorageRecordBytes() { return CH_RECORD; }
+int chunkStorageLightNibbleBytes() { return CH_NIBBLE * 2; }
+
+bool chunkStorageLoadTerrain(World* w, int cx, int cz, bool* outGotLight, bool* outPopulated,
+                             unsigned char* outLightNibbles, bool* outHasRedstoneTicks) {
+    if (outGotLight) *outGotLight = false;
     if (outPopulated) *outPopulated = true;
+    if (outHasRedstoneTicks) *outHasRedstoneTicks = false;
 
     StorageGuard guard;
     RegionFile* rf = regionFor(cx, cz, false);
@@ -280,9 +321,6 @@ bool chunkStorageLoad(World* w, int cx, int cz, bool* outGotLight, bool* outPopu
     int len = 0;
     if (!rf->readChunk(cx & 31, cz & 31, &buf, &len)) return false;
     if (len < OFF_DATA + CH_NIBBLE) {
-        // Too short to be a chunk record: this chunk is about to be rebuilt
-        // from the generator, so its tile-entity record would describe blocks
-        // that no longer exist.
         delete[] buf;
         TileEntityStorage::discardChunk(cx, cz);
         return false;
@@ -302,43 +340,74 @@ bool chunkStorageLoad(World* w, int cx, int cz, bool* outGotLight, bool* outPopu
         }
     }
 
-    if (len < OFF_UPD && outGotLight) *outGotLight = false;
-
+    bool hasLight = (len >= OFF_UPD);
+    if (outGotLight) *outGotLight = hasLight;
     if (outPopulated && haveTrailer && (buf[CH_TR_FLAGS] & CH_TR_UNPOPULATED))
         *outPopulated = false;
 
+    bool hasRed = false;
     for (int lx = 0; lx < 16; lx++) {
         for (int lz = 0; lz < 16; lz++) {
             int gx = cx * 16 + lx, gz = cz * 16 + lz;
             int dstBase = chunkIdx(lx, lz, 0);
 
             blockColumnPut(w, gx, gz, buf + dstBase);
-
             worldDataColumnPut(w, gx, gz, buf + OFF_DATA + (dstBase >> 1));
-            for (int y = 0; y < 128; y++) {
 
-                if (buf[dstBase + y] == BLOCK_ORE_REDSTONE_LIT)
-                    worldScheduleTick(w, gx, y, gz, BLOCK_ORE_REDSTONE_LIT, 30);
+            if (!hasRed) {
+                for (int y = 0; y < 128; y++) {
+                    if (buf[dstBase + y] == BLOCK_ORE_REDSTONE_LIT) { hasRed = true; break; }
+                }
             }
         }
     }
-    delete[] buf;
+    if (outHasRedstoneTicks) *outHasRedstoneTicks = hasRed;
 
-    // Tile entities last: the block columns above decide which saved entries
-    // are still valid (a chest that was broken before the save is dropped
-    // here, not resurrected).
-    TileEntityStorage::loadChunk(cx, cz, s_teEnv);
+    if (hasLight && outLightNibbles)
+        memcpy(outLightNibbles, buf + OFF_SKY, CH_NIBBLE * 2);
+
+    delete[] buf;
     return true;
 }
 
-bool chunkStorageSave(World* w, int cx, int cz) {
+void chunkStorageFinishLoad(World* w, int cx, int cz, bool hasRedstoneTicks) {
+    if (hasRedstoneTicks) {
+        unsigned char col[128];
+        for (int lx = 0; lx < 16; lx++) {
+            for (int lz = 0; lz < 16; lz++) {
+                int gx = cx * 16 + lx, gz = cz * 16 + lz;
+                blockColumnGet(w, gx, gz, col);
+                for (int y = 0; y < 128; y++) {
+                    if (col[y] == BLOCK_ORE_REDSTONE_LIT)
+                        worldScheduleTick(w, gx, y, gz, BLOCK_ORE_REDSTONE_LIT, 30);
+                }
+            }
+        }
+    }
     StorageGuard guard;
-    s_teEnv.invalidate();          // see LevelTeEnv: the pointer cache is per-save
-    RegionFile* rf = regionFor(cx, cz, true);
-    if (!rf) return false;
-    unsigned char* buf = payload();
-    if (!buf) { LOGI("chunkStorage: no room for the save buffer\n"); return false; }
+    TileEntityStorage::loadChunk(cx, cz, s_teEnv);
+}
 
+bool chunkStorageLoad(World* w, int cx, int cz, bool* outGotLight, bool* outPopulated) {
+    bool hasRed = false;
+    bool gotLight = false;
+    unsigned char* lightTmp = (unsigned char*)malloc(CH_NIBBLE * 2);
+    if (!chunkStorageLoadTerrain(w, cx, cz, &gotLight, outPopulated, lightTmp, &hasRed)) {
+        free(lightTmp);
+        if (outGotLight) *outGotLight = true;
+        return false;
+    }
+    if (outGotLight) *outGotLight = gotLight;
+    chunkStorageFinishLoad(w, cx, cz, hasRed);
+    if (gotLight && lightTmp) {
+        worldRecalcChunkHeightmap(w, cx, cz);
+        lightLoadChunk(w, cx, cz, lightTmp, lightTmp + CH_NIBBLE);
+    }
+    free(lightTmp);
+    return true;
+}
+
+static void captureChunkRecord(World* w, int cx, int cz, unsigned char* buf) {
     memset(buf, 0, CH_RECORD);
     for (int lx = 0; lx < 16; lx++) {
         for (int lz = 0; lz < 16; lz++) {
@@ -346,7 +415,6 @@ bool chunkStorageSave(World* w, int cx, int cz) {
             int dstBase = chunkIdx(lx, lz, 0);
 
             blockColumnGet(w, gx, gz, buf + dstBase);
-
             worldDataColumnGet(w, gx, gz, buf + OFF_DATA + (dstBase >> 1));
         }
     }
@@ -366,15 +434,45 @@ bool chunkStorageSave(World* w, int cx, int cz) {
     }
     memcpy(buf + CH_PAYLOAD, CH_MAGIC, 4);
     if (!worldSlot(w, cx, cz)->terrainPopulated) buf[CH_TR_FLAGS] = CH_TR_UNPOPULATED;
+}
+
+bool chunkStorageCaptureRecord(World* w, int cx, int cz, unsigned char* outRec) {
+    if (!outRec) return false;
+    captureChunkRecord(w, cx, cz, outRec);
+    {
+        StorageGuard guard;
+        s_teEnv.invalidate();
+        if (!TileEntityStorage::saveChunk(cx, cz, s_teEnv))
+            LOGI("chunkStorage: chunk %d,%d tile entities not written (%u so far)\n",
+                 cx, cz, TileEntityStorage::saveFails());
+    }
+    worldSlot(w, cx, cz)->unsaved = false;
+    return true;
+}
+
+bool chunkStorageWriteRecord(int cx, int cz, unsigned char* rec) {
+    if (!rec) return false;
+    unsigned int crc = crc32(rec, CH_PAYLOAD);
+    for (int i = 0; i < 4; i++) rec[CH_TR_CRC + i] = (unsigned char)(crc >> (i * 8));
+    StorageGuard guard;
+    RegionFile* rf = regionFor(cx, cz, true);
+    if (!rf) return false;
+    return rf->writeChunk(cx & 31, cz & 31, rec, CH_RECORD);
+}
+
+bool chunkStorageSave(World* w, int cx, int cz) {
+    StorageGuard guard;
+    s_teEnv.invalidate();          // see LevelTeEnv: the pointer cache is per-save
+    RegionFile* rf = regionFor(cx, cz, true);
+    if (!rf) return false;
+    unsigned char* buf = payload();
+    if (!buf) { LOGI("chunkStorage: no room for the save buffer\n"); return false; }
+
+    captureChunkRecord(w, cx, cz, buf);
     unsigned int crc = crc32(buf, CH_PAYLOAD);
     for (int i = 0; i < 4; i++) buf[CH_TR_CRC + i] = (unsigned char)(crc >> (i * 8));
     if (!rf->writeChunk(cx & 31, cz & 31, buf, CH_RECORD)) return false;
 
-    // Tile entities to their own file, for exactly the chunk we just wrote.
-    // The block record is already on disk, so the loader's "does the block
-    // still exist" test sees what was actually saved. A failure here does not
-    // fail the chunk save: the terrain is safe, and re-running the whole chunk
-    // record for a side-file problem would be the worse trade.
     if (!TileEntityStorage::saveChunk(cx, cz, s_teEnv))
         LOGI("chunkStorage: chunk %d,%d tile entities not written (%u so far)\n",
              cx, cz, TileEntityStorage::saveFails());

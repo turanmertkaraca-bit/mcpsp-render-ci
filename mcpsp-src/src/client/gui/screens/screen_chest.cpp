@@ -272,7 +272,7 @@ struct ChestScreen : ContainerScreen {
 void ChestScreen::renderBackground(MenuState& s) {
     (void)s;
     sceGuDisable(GU_DEPTH_TEST);
-    guiFill(0.0f, 0.0f, 480.0f, 272.0f, 0x66000000u);
+    javaDrawWorldBackdrop();
 }
 
 void ChestScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int held) {

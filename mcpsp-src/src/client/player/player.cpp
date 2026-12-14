@@ -106,7 +106,7 @@ void quitToMenuNoSave(MenuState& s) {
     g_saveRequested = false;
     g_isoMapRequested = false;
     g_quitAfterSave = false;
-    g_invOpen = false;
+    inventorySurvivalClose(false);
     g_craftOpen = false;
     g_armorOpen = false;
     g_uiParentIsInventory = false;
@@ -373,59 +373,8 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
             return;
         }
 
-        int act = -1;
-        if (g_invHeaderSel >= 0) {
-
-            if (mvx)
-                for (int i = g_invHeaderSel + mvx; i >= 0 && i < INV_BTN_COUNT; i += mvx)
-                    if (invHeaderButton(s, i)) { g_invHeaderSel = i; break; }
-            if (mvy > 0) g_invHeaderSel = -1;
-            if (uiPressed & PSP_CTRL_CROSS) act = g_invHeaderSel;
-        } else {
-            /* The screen now draws all 36 slots -- 27 in the grid and 9 in the
-             * hotbar row -- so the cursor runs over the whole container. The
-             * old code clamped it to INV_COLS*INV_GRID_ROWS (27) because that
-             * was all that was drawn, which is exactly why the cursor could
-             * never reach the bar. Navigation itself lives in
-             * inventory_nav.h so it can be tested on the host.
-             *
-             * A vertical move off the top of the grid goes to the header
-             * buttons, which is the only direction that leaves the container. */
-            if (!invnav::inRange(g_invCursor)) g_invCursor = 0;
-            if (mvx) g_invCursor = invnav::move(g_invCursor, mvx, 0);
-            if (mvy) {
-                if (invnav::leavesGridUpwards(g_invCursor, mvy)) {
-                    g_invHeaderSel = INV_BTN_BACK;
-                } else {
-                    g_invCursor = invnav::move(g_invCursor, 0, mvy);
-                }
-            }
-            if (uiPressed & PSP_CTRL_CROSS) {
-
-                int slot = g_classicPick ? inv->classicSurvivalAddItem(g_invCursor)
-                                         : inv->survivalAddItem(g_invCursor);
-                soundPlay("random.pop2", 1.0f, 0.3f, SND_CAT_UI);
-                g_flashSlotStartTime = gameSeconds();
-                g_flashSlotIndex     = slot;
-                g_invFlashCursor = g_invCursor;
-                g_invFlashTicks = 7;
-            }
-        }
-
-        if (uiPressed & PSP_CTRL_SQUARE)   act = INV_BTN_CRAFT;
-        if (uiPressed & PSP_CTRL_TRIANGLE) act = INV_BTN_ARMOR;
-        if (uiPressed & PSP_CTRL_CIRCLE)   act = INV_BTN_BACK;
-        if (act >= 0 && invHeaderButton(s, act)) {
-            g_invOpen = false;
-
-            g_uiParentIsInventory = (act == INV_BTN_CRAFT || act == INV_BTN_ARMOR);
-            if (act == INV_BTN_CRAFT)      craftOpen(Recipe::SIZE_2X2, CRAFT_WORKBENCH);
-            else if (act == INV_BTN_ARMOR) armorOpen();
-            else soundPlay("random.click", 1.0f, 1.0f);
-            runTicks(s, 0, 128, 128);
-            return;
-        }
-
+        if (mvx || mvy) inventorySurvivalMove(mvx, mvy);
+        inventorySurvivalHandleInput(uiPressed);
         runTicks(s, 0, 128, 128);
         return;
     }
@@ -502,21 +451,25 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
     }
     if (((pressed & PSP_CTRL_LTRIGGER) && g_level.player->inventory->selected == HOTBAR_SLOTS)
         || (pressed & ACT_INVENTORY)) {
-        g_invOpen = true;
-        soundPlay("random.click", 1.0f, 1.0f);
-        g_invHeaderSel = -1;
-        int tgt = (g_level.player->inventory->selected < HOTBAR_SLOTS) ? g_level.player->inventory->selected : 0;
-        g_invCursor = 0;
-        ItemInstance* sel = g_level.player->inventory->getLinked(tgt);
-        for (int i = 0; sel && i < g_level.player->inventory->gridSize(); i++) {
-            ItemInstance* it = g_level.player->inventory->gridItem(i);
-            if (it && it->id == sel->id && it->data == sel->data) { g_invCursor = i; break; }
+        if (g_level.player->inventory->isCreative()) {
+            g_invOpen = true;
+            soundPlay("random.click", 1.0f, 1.0f);
+            g_invHeaderSel = -1;
+            int tgt = (g_level.player->inventory->selected < HOTBAR_SLOTS) ? g_level.player->inventory->selected : 0;
+            g_invCursor = 0;
+            ItemInstance* sel = g_level.player->inventory->getLinked(tgt);
+            for (int i = 0; sel && i < g_level.player->inventory->gridSize(); i++) {
+                ItemInstance* it = g_level.player->inventory->gridItem(i);
+                if (it && it->id == sel->id && it->data == sel->data) { g_invCursor = i; break; }
+            }
+        } else {
+            inventorySurvivalOpen(false);
         }
         return;
     }
 
     if ((pressed & ACT_CRAFT) && !g_level.player->inventory->isCreative()) {
-        craftOpen(Recipe::SIZE_2X2, CRAFT_WORKBENCH);
+        inventorySurvivalOpen(true);
         return;
     }
 

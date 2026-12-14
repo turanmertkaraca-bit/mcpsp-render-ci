@@ -51,6 +51,8 @@ static int  s_activeGenMask = GEN_FEATURES_ALL_ON;
 
 extern bool g_saveShowProgress;
 static void saveChunks(World* w, bool onlyDirty) {
+    extern void worldGenWorkerFlushSave();
+    worldGenWorkerFlushSave();
 
     for (int i = 0; i < w->slotN * w->slotN; i++) {
         LevelChunk* c = &w->slots[i];

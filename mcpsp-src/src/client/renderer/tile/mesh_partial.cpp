@@ -92,7 +92,7 @@ int emitPartialBox(const World* w, int gx, int y, int gz, unsigned char id, unsi
             unsigned int color = mulColor(mulColor(shade, tint), g_lightmapColor[facePk]);
 
             unsigned int cc[2][2];
-            const bool smooth = !isPane(id) && lightEmit(id) == 0;
+            const bool smooth = g_smoothLighting && !isPane(id) && lightEmit(id) == 0;
             if (smooth)
                 faceCornerColors(w, 0, 0, 0, sx, sy, sz, f, id, tint, shade, cc);
             const int ca = f >> 1, ca1 = (ca + 1) % 3, ca2 = (ca + 2) % 3;
