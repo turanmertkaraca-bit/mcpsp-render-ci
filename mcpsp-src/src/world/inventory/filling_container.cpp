@@ -38,20 +38,23 @@ ItemInstance FillingContainer::removeItem(int slot, int count) {
 
 void FillingContainer::clearSlot(int slot) {
     if (slot < 0) return;
+    const bool fixedHotbar =
+        (this->containerType == ContainerType::INVENTORY && numLinkedSlots == Inventory::HOTBAR);
 
     if (slot < numLinkedSlots) {
-
         int invSlot = linkedSlots[slot].inventorySlot;
         if (invSlot >= 0 && invSlot < (int)items.size()) {
             delete items[invSlot];
             items[invSlot] = nullptr;
         }
+        if (fixedHotbar) return;
         linkedSlots[slot].inventorySlot = -1;
     } else {
         if (slot >= (int)items.size()) return;
         delete items[slot];
         items[slot] = nullptr;
     }
+    if (fixedHotbar) return;
     compressLinkedSlotList(slot);
 }
 
@@ -73,8 +76,8 @@ bool FillingContainer::linkEmptySlot(int inventorySlot) {
 }
 
 void FillingContainer::compressLinkedSlotList(int slot) {
-
     if (_isCreative) return;
+    if (this->containerType == ContainerType::INVENTORY && numLinkedSlots == Inventory::HOTBAR) return;
     int i = slot - 1, j = 0;
     while (++i < numLinkedSlots) {
         linkedSlots[i - j] = linkedSlots[i];

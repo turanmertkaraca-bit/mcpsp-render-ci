@@ -1927,7 +1927,7 @@ void gameRender(MenuState& s) {
             sceGumMatrixMode(GU_PROJECTION);
             sceGumPushMatrix();
             sceGumLoadIdentity();
-            sceGumPerspective(fov, (float)GU_SCR_WIDTH / (float)GU_SCR_HEIGHT, 12.0f, lodFar + 64.0f);
+            sceGumPerspective(fov, (float)GU_SCR_WIDTH / (float)GU_SCR_HEIGHT, 6.0f, lodFar + 64.0f);
             sceGumMatrixMode(GU_MODEL);
 
             sceGuFog(lodFar * 0.62f, lodFar, g_skyColorNow);

@@ -50,7 +50,8 @@ static inline unsigned int lodAbgr(int r, int g, int b) {
 }
 
 // Dedicated thread-safe terrain sampler mirroring McpeGen's exact seed & noise sequence.
-// Runs solely on the main thread so it NEVER races with the background chunk_gen worker.
+// Uses STEP=4 (matching McpeGen's NCELL_W=4 grid) so every tile border evaluates bit-for-bit
+// identical coordinates to McpeGen and adjacent tiles with zero cliff seams or sky slits.
 struct LodSampler {
     Random random;
     Random rndTemp, rndDownfall, rndNoise;
@@ -59,17 +60,17 @@ struct LodSampler {
     PerlinNoise temperatureMap, downfallMap, noiseMap;
     long seed;
 
-    // Reusable scratch buffers for an (N+2)x(N+2) tile grid (max 10x10 = 100 columns)
-    enum { MAX_G = 10, Y_MIN = 5, Y_COUNT = 10 }; // Y_MIN..Y_MIN+Y_COUNT-1 -> y=40..112
-    float sr[MAX_G * MAX_G];
-    float dr[MAX_G * MAX_G];
-    float hTemp[MAX_G * MAX_G];
-    float hDown[MAX_G * MAX_G];
-    float hNoise[MAX_G * MAX_G];
-    float sandBuf[MAX_G * MAX_G];
-    float pnr[MAX_G * MAX_G * Y_COUNT];
-    float ar[MAX_G * MAX_G * Y_COUNT];
-    float br[MAX_G * MAX_G * Y_COUNT];
+    // 16x16 interior cells of 4x4 blocks (= 64x64 tile) + 1-cell border halo = 18x18 grid
+    enum { TILE_CELLS = 16, CELL_STEP = 4, G = 18, Y_MIN = 4, Y_COUNT = 13 }; // y = 32..128
+    float sr[G * G];
+    float dr[G * G];
+    float hTemp[G * G];
+    float hDown[G * G];
+    float hNoise[G * G];
+    float sandBuf[G * G];
+    float pnr[G * G * Y_COUNT];
+    float ar[G * G * Y_COUNT];
+    float br[G * G * Y_COUNT];
 
     LodSampler(long s)
       : random(s),
@@ -83,29 +84,27 @@ struct LodSampler {
         seed(s)
     {}
 
-    // Evaluates an (8+2)x(8+2) grid covering tile (tx*64, tz*64) with 8-block cells + 1-cell skirt halo.
-    void sampleTile8(int tx, int tz, unsigned char outH[10][10], unsigned int outCol[10][10]) {
-        const int G = 10;
-        const int STEP = 8; // 2 NCELL_W units per cell
-        const int x0 = tx * 64 - STEP;
-        const int z0 = tz * 64 - STEP;
-
-        // In McpeGen::getHeights, noise grid step is NCELL_W=4 blocks.
-        // At STEP=8 blocks, noise grid x starts at x0/4 with 2x horizontal scale.
-        const int nx0 = x0 / 4;
-        const int nz0 = z0 / 4;
-        const float horizMul = 2.0f;
-        const float s  = 684.412f * horizMul;
+    // Evaluates an 18x18 grid covering tile [tx*64 .. tx*64+64) x [tz*64 .. tz*64+64)
+    // with 4-block cells + 1-cell halo so neighbor tiles share identical border heights.
+    void sampleTile(int tx, int tz, unsigned char outH[G][G], unsigned int outCol[G][G], unsigned char outKind[G][G]) {
+        // Exactly matches McpeGen::getHeights grid spacing (NCELL_W = 4 blocks).
+        // Interior cells xx=1..16 map to nx = tx*16 + (xx - 1), wx = nx * 4.
+        const int nx0 = tx * TILE_CELLS - 1;
+        const int nz0 = tz * TILE_CELLS - 1;
+        const float s  = 684.412f;
         const float hs = 684.412f;
 
-        scaleNoise.getRegion(sr, nx0, nz0, G, G, 1.121f * horizMul, 1.121f * horizMul, 0.5f);
-        depthNoise.getRegion(dr, nx0, nz0, G, G, 200.0f * horizMul, 200.0f * horizMul, 0.5f);
+        scaleNoise.getRegion(sr, nx0, nz0, G, G, 1.121f, 1.121f, 0.5f);
+        depthNoise.getRegion(dr, nx0, nz0, G, G, 200.0f, 200.0f, 0.5f);
 
-        temperatureMap.getRegion(hTemp, nx0, nz0, G, G, BIOME_TEMP_SCALE  * STEP, BIOME_TEMP_SCALE  * STEP, 0.25f);
-        downfallMap.getRegion(hDown,    nx0, nz0, G, G, BIOME_DOWN_SCALE  * STEP, BIOME_DOWN_SCALE  * STEP, 0.3333f);
-        noiseMap.getRegion(hNoise,      nx0, nz0, G, G, BIOME_NOISE_SCALE * STEP, BIOME_NOISE_SCALE * STEP, 0.588f);
+        temperatureMap.getRegion(hTemp, nx0, nz0, G, G, BIOME_TEMP_SCALE  * CELL_STEP, BIOME_TEMP_SCALE  * CELL_STEP, 0.25f);
+        downfallMap.getRegion(hDown,    nx0, nz0, G, G, BIOME_DOWN_SCALE  * CELL_STEP, BIOME_DOWN_SCALE  * CELL_STEP, 0.3333f);
+        noiseMap.getRegion(hNoise,      nx0, nz0, G, G, BIOME_NOISE_SCALE * CELL_STEP, BIOME_NOISE_SCALE * CELL_STEP, 0.588f);
 
-        perlinNoise2.getRegion(sandBuf, (float)x0, (float)z0, 0.0f, G, G, 1, (1.0f / 32.0f) * STEP, (1.0f / 32.0f) * STEP, 1.0f);
+        // ImprovedNoise::add evaluates (_x + xx) * xs, so _x = nx0 and xs = (1/32)*4 samples exact wx / 32.
+        perlinNoise2.getRegion(sandBuf, (float)nx0, (float)nz0, 0.0f, G, G, 1,
+                               (1.0f / 32.0f) * (float)CELL_STEP,
+                               (1.0f / 32.0f) * (float)CELL_STEP, 1.0f);
 
         perlinNoise1.getRegion(pnr, (float)nx0, (float)Y_MIN, (float)nz0, G, Y_COUNT, G, s / 80.0f, hs / 160.0f, s / 80.0f);
         lperlinNoise1.getRegion(ar, (float)nx0, (float)Y_MIN, (float)nz0, G, Y_COUNT, G, s, hs, s);
@@ -162,7 +161,7 @@ struct LodSampler {
                 if (yCenter < 6.2f) yCenter = 6.2f;
                 if (yCenter > 11.4f) yCenter = 11.4f;
 
-                // Evaluate 3D density column from top down to find exact surface zero-crossing
+                // Evaluate 3D density column from top down matching McpeGen::getHeights
                 float vals[Y_COUNT];
                 int baseP = pp * Y_COUNT;
                 for (int yi = 0; yi < Y_COUNT; yi++) {
@@ -191,48 +190,47 @@ struct LodSampler {
                             if (frac < 0.0f) frac = 0.0f; else if (frac > 1.0f) frac = 1.0f;
                             yTop += frac * 8.0f;
                         }
-                        surfY = (int)(yTop + 0.5f);
+                        surfY = (int)floorf(yTop) + 1;
                         break;
                     }
                 }
-                if (surfY < 40) surfY = 40;
-                if (surfY > 120) surfY = 120;
+                if (surfY < 32) surfY = 32;
+                if (surfY > 124) surfY = 124;
 
-                // Determine authentic Minecraft Java surface albedo color
-                const int wx = x0 + xx * STEP;
-                const int wz = z0 + zz * STEP;
-                unsigned int hash = ((unsigned int)wx * 73856093u) ^ ((unsigned int)wz * 19349663u);
+                // Surface albedo matching McpeGen::buildSurfacesChunk (no artificial stone/snow caps)
+                // Coarse 16-block patch hash so flat plains/oceans greedy-merge cleanly along X
+                const int px = (nx0 + xx) >> 2;
+                const int pz = (nz0 + zz) >> 2;
+                unsigned int hash = ((unsigned int)px * 73856093u) ^ ((unsigned int)pz * 19349663u);
                 hash ^= hash >> 13;
-                int jitter = (int)(hash & 15u) - 7;
+                int jitter = (int)(hash & 7u) - 3;
 
-                bool isWater = (surfY < 64);
+                unsigned char kind = 0; // 0=grass, 1=sand, 2=snow, 3=water
                 unsigned int col;
-                if (isWater) {
+                if (surfY < 64) {
                     surfY = 64;
+                    kind = 3;
                     if (temperature < 0.5f) {
-                        // Frozen ocean / ice sheet
-                        col = lodAbgr(156 + jitter / 2, 186 + jitter / 2, 232);
+                        col = lodAbgr(156, 186, 232);
                     } else {
-                        // Crisp Java ocean blue
-                        col = lodAbgr(38 + jitter / 3, 66 + jitter / 2, 178 + jitter / 2);
+                        col = lodAbgr(38, 66, 178);
                     }
                 } else if (b == B_DESERT) {
+                    kind = 1;
                     col = lodAbgr(214 + jitter, 204 + jitter, 152 + jitter / 2);
-                } else if (b == B_TUNDRA || (b == B_TAIGA && temperature < 0.35f) || surfY >= 96) {
-                    col = lodAbgr(232 + jitter / 2, 238 + jitter / 2, 242);
-                } else if (surfY <= 65 && sandBuf[pp] > 0.0f) {
-                    // Sand beach
-                    col = lodAbgr(216 + jitter / 2, 206 + jitter / 2, 154 + jitter / 2);
-                } else if (surfY >= 86) {
-                    // High mountain stone ridge
-                    col = lodAbgr(126 + jitter, 126 + jitter, 128 + jitter);
+                } else if (b == B_TUNDRA || (b == B_TAIGA && temperature < 0.35f)) {
+                    kind = 2;
+                    col = lodAbgr(230 + jitter / 2, 236 + jitter / 2, 240);
+                } else if (surfY <= 66 && sandBuf[pp] > 0.0f) {
+                    kind = 1;
+                    col = lodAbgr(214, 204, 152);
                 } else {
-                    // Lush Java biome grass + subtle tree canopy pockets in forested biomes
+                    unsigned int cHash = ((unsigned int)(nx0 + xx) * 83492791u) ^ ((unsigned int)(nz0 + zz) * 2971215073u);
                     bool treePatch = ((b == B_FOREST || b == B_RAIN || b == B_SEASONAL || b == B_TAIGA)
-                                      && ((hash >> 8) & 3u) == 0);
+                                      && ((cHash >> 9) & 3u) == 0);
                     if (treePatch) {
-                        if (b == B_TAIGA) col = lodAbgr(54 + jitter / 2, 86 + jitter / 2, 62 + jitter / 2);
-                        else              col = lodAbgr(64 + jitter, 114 + jitter, 46 + jitter / 2);
+                        if (b == B_TAIGA) col = lodAbgr(54, 86, 62);
+                        else              col = lodAbgr(64, 114, 46);
                     } else if (b == B_SWAMP) {
                         col = lodAbgr(92 + jitter, 110 + jitter, 64 + jitter / 2);
                     } else if (b == B_SAVANNA) {
@@ -240,13 +238,13 @@ struct LodSampler {
                     } else if (b == B_TAIGA) {
                         col = lodAbgr(96 + jitter, 134 + jitter, 98 + jitter / 2);
                     } else {
-                        // Plains / Forest lush Java green
                         col = lodAbgr(112 + jitter, 168 + jitter, 74 + jitter / 2);
                     }
                 }
 
                 outH[xx][zz] = (unsigned char)surfY;
                 outCol[xx][zz] = col;
+                outKind[xx][zz] = kind;
                 pp++;
             }
         }
@@ -266,9 +264,10 @@ struct LodTile {
     float litGamma;
 };
 
-static const int LOD_POOL_N = 128;
+static const int LOD_POOL_N = 160;
 static LodTile s_pool[LOD_POOL_N];
 static unsigned int s_frameTick = 1;
+static bool s_builtInit = false;
 static long s_builtSeed = 0;
 static bool s_builtFlat = false;
 
@@ -283,6 +282,7 @@ void lodHorizonReset() {
     for (int i = 0; i < LOD_POOL_N; i++) freeTile(&s_pool[i]);
     delete s_sampler;
     s_sampler = 0;
+    s_builtInit = false;
     s_builtSeed = 0;
     s_frameTick = 1;
 }
@@ -302,8 +302,8 @@ static void relightTile(LodTile* t) {
     t->litGamma = g_brightGamma;
 }
 
-// Temporary build staging buffer (max 64 cells * (1 top + 4 skirts) * 6 verts = 1920 verts)
-static const int MAX_TILE_VERTS = 2400;
+// Temporary build staging buffer: worst-case 16x16 top (1536) + 544 skirts (3264) = 4800 verts
+static const int MAX_TILE_VERTS = 4800;
 static LodVertex    s_tmpVerts[MAX_TILE_VERTS];
 static unsigned int s_tmpUnlit[MAX_TILE_VERTS];
 
@@ -321,6 +321,13 @@ static inline void emitLodQuad(int& n, unsigned int unlitCol, unsigned int litCo
     s_tmpVerts[n] = { litCol, x0, y0, z0 }; s_tmpUnlit[n] = unlitCol; n++;
 }
 
+static inline unsigned int skirtColor(unsigned int topCol, unsigned char kind, int drop) {
+    if (kind == 1) return (drop >= 6) ? lodAbgr(206, 194, 140) : topCol;
+    if (drop <= 2) return topCol;
+    if (drop < 10) return lodAbgr(134, 96, 67); // Minecraft dirt slope instead of giant gray wall
+    return lodAbgr(124, 124, 126);              // Stone only on steep 10+ block cliffs
+}
+
 static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
     freeTile(t);
     t->tx = tx;
@@ -334,7 +341,6 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
     int n = 0;
 
     if (isFlat) {
-        // Superflat world: single crisp green meadow quad (6 verts)
         const unsigned int col = lodAbgr(112, 168, 74);
         const unsigned int lit = mulColor(col, skyCol);
         emitLodQuad(n, col, lit,
@@ -344,20 +350,23 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
                     0.0f, 4.0f, 0.0f);
     } else {
         if (!s_sampler) return;
-        unsigned char H[10][10];
-        unsigned int  C[10][10];
-        s_sampler->sampleTile8(tx, tz, H, C);
+        const int G = LodSampler::G;
+        const int N = LodSampler::TILE_CELLS;
+        const float STEP = (float)LodSampler::CELL_STEP;
 
-        const float STEP = 8.0f;
+        unsigned char H[G][G];
+        unsigned int  C[G][G];
+        unsigned char K[G][G];
+        s_sampler->sampleTile(tx, tz, H, C, K);
 
-        // 1. Greedy X-merged top faces (huge vertex savings on oceans & plains!)
-        for (int gz = 1; gz <= 8; gz++) {
+        // 1. Greedy X-merged top faces across the 16x16 interior grid
+        for (int gz = 1; gz <= N; gz++) {
             int gx = 1;
-            while (gx <= 8) {
+            while (gx <= N) {
                 unsigned char h = H[gx][gz];
                 unsigned int  c = C[gx][gz];
                 int runEnd = gx + 1;
-                while (runEnd <= 8 && H[runEnd][gz] == h && C[runEnd][gz] == c) {
+                while (runEnd <= N && H[runEnd][gz] == h && C[runEnd][gz] == c) {
                     runEnd++;
                 }
                 float x0 = (float)(gx - 1) * STEP;
@@ -366,7 +375,6 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
                 float z1 = z0 + STEP;
                 float y  = (float)h;
                 unsigned int lit = mulColor(c, skyCol);
-                // F_TOP (+Y) CCW: (x0,y,z1) -> (x1,y,z1) -> (x1,y,z0) -> (x0,y,z0)
                 emitLodQuad(n, c, lit,
                             x0, y, z1,
                             x1, y, z1,
@@ -376,20 +384,20 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
             }
         }
 
-        // 2. Vertical cliff skirts wherever height drops to a lower neighbor
-        // Shade cliffs slightly with stone/dirt tint on big drops for authentic voxel look
-        for (int gx = 1; gx <= 8; gx++) {
-            for (int gz = 1; gz <= 8; gz++) {
+        // 2. Vertical skirts wherever height drops to a lower neighbor (including tile halo)
+        for (int gx = 1; gx <= N; gx++) {
+            for (int gz = 1; gz <= N; gz++) {
                 int h = (int)H[gx][gz];
                 float x0 = (float)(gx - 1) * STEP, x1 = x0 + STEP;
                 float z0 = (float)(gz - 1) * STEP, z1 = z0 + STEP;
                 float y1 = (float)h;
                 unsigned int baseC = C[gx][gz];
+                unsigned char kind = K[gx][gz];
 
                 // -X side (F_LEFT: 0xFF999999)
                 if (h > (int)H[gx - 1][gz]) {
                     int nh = (int)H[gx - 1][gz];
-                    unsigned int sc = lodShade((h - nh >= 5) ? lodAbgr(124, 124, 126) : baseC, 0xFF999999u);
+                    unsigned int sc = lodShade(skirtColor(baseC, kind, h - nh), 0xFF999999u);
                     emitLodQuad(n, sc, mulColor(sc, skyCol),
                                 x0, (float)nh, z1,
                                 x0, y1,        z1,
@@ -399,7 +407,7 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
                 // +X side (F_RIGHT: 0xFF999999)
                 if (h > (int)H[gx + 1][gz]) {
                     int nh = (int)H[gx + 1][gz];
-                    unsigned int sc = lodShade((h - nh >= 5) ? lodAbgr(124, 124, 126) : baseC, 0xFF999999u);
+                    unsigned int sc = lodShade(skirtColor(baseC, kind, h - nh), 0xFF999999u);
                     emitLodQuad(n, sc, mulColor(sc, skyCol),
                                 x1, (float)nh, z0,
                                 x1, y1,        z0,
@@ -409,7 +417,7 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
                 // -Z side (F_BACK: 0xFFCCCCCC)
                 if (h > (int)H[gx][gz - 1]) {
                     int nh = (int)H[gx][gz - 1];
-                    unsigned int sc = lodShade((h - nh >= 5) ? lodAbgr(124, 124, 126) : baseC, 0xFFCCCCCCu);
+                    unsigned int sc = lodShade(skirtColor(baseC, kind, h - nh), 0xFFCCCCCCu);
                     emitLodQuad(n, sc, mulColor(sc, skyCol),
                                 x0, y1,        z0,
                                 x1, y1,        z0,
@@ -419,7 +427,7 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
                 // +Z side (F_FORWARD: 0xFFCCCCCC)
                 if (h > (int)H[gx][gz + 1]) {
                     int nh = (int)H[gx][gz + 1];
-                    unsigned int sc = lodShade((h - nh >= 5) ? lodAbgr(124, 124, 126) : baseC, 0xFFCCCCCCu);
+                    unsigned int sc = lodShade(skirtColor(baseC, kind, h - nh), 0xFFCCCCCCu);
                     emitLodQuad(n, sc, mulColor(sc, skyCol),
                                 x0, (float)nh, z1,
                                 x1, (float)nh, z1,
@@ -473,8 +481,9 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
 
     const bool isFlat = !activeLevelSource().supportsGenFeatures() && !activeLevelSource().floatingIslands();
     const long seed = worldSeed();
-    if (!s_sampler || s_builtSeed != seed || s_builtFlat != isFlat) {
+    if (!s_builtInit || (!isFlat && !s_sampler) || s_builtSeed != seed || s_builtFlat != isFlat) {
         lodHorizonReset();
+        s_builtInit = true;
         s_builtSeed = seed;
         s_builtFlat = isFlat;
         if (!isFlat) {
@@ -489,22 +498,19 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
     const int ptz = (int)floorf(camZ / 64.0f);
     const int radTiles = (int)ceilf(lodFarDist / 64.0f);
     const float maxD2 = (lodFarDist + 48.0f) * (lodFarDist + 48.0f);
-    // Skip tiles completely inside the real-chunk disc (keep a generous overlap behind
-    // outer real chunks so real chunks always overdraw with zero gap/cracks)
-    const float innerSkip = (realViewDist > 48.0f) ? (realViewDist - 40.0f) : 0.0f;
+    // Keep any tile whose furthest corner could reach past realViewDist so the
+    // real-chunk to LOD transition never leaves an exposed void.
+    const float innerSkip = (realViewDist > 56.0f) ? (realViewDist - 48.0f) : 0.0f;
     const float innerSkip2 = innerSkip * innerSkip;
 
-    // Horizontal forward vector for fast frustum cone cull
     float fLen = sqrtf(fwdX * fwdX + fwdZ * fwdZ);
     bool doCone = (fLen > 0.25f);
     float nfx = doCone ? (fwdX / fLen) : 0.0f;
     float nfz = doCone ? (fwdZ / fLen) : 1.0f;
-    // Generous horizontal half-cone cos (covers 16:9 horizontal FOV + pitch tilt)
     float hHalfRad = (fovDeg * 0.5f * 1.95f) * (3.14159265f / 180.0f);
     if (hHalfRad > 1.48f) hHalfRad = 1.48f;
     const float minCos = cosf(hHalfRad);
 
-    // Pick closest missing visible tile to build (amortized: 1 tile per frame, zero stutter!)
     int bestBuildTx = 0, bestBuildTz = 0;
     float bestBuildD2 = 1e30f;
     bool haveBuild = false;
@@ -534,7 +540,6 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
 
             LodTile* t = findTile(tx, tz);
             if (!t) {
-                // Prioritize missing tiles in front of the camera
                 float score = d2;
                 if (doCone) {
                     float dot = rx * nfx + rz * nfz;
@@ -551,7 +556,6 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
 
             t->lastFrame = s_frameTick;
 
-            // Fast horizontal cone cull (radius of a 64x64 tile is 45.3 blocks)
             if (doCone && d2 > 64.0f * 64.0f) {
                 float dist = sqrtf(d2);
                 float dot = (rx * nfx + rz * nfz) + 52.0f;
@@ -570,7 +574,7 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
             m.y.x = 0.0f; m.y.y = 1.0f; m.y.z = 0.0f; m.y.w = 0.0f;
             m.z.x = 0.0f; m.z.y = 0.0f; m.z.z = 1.0f; m.z.w = 0.0f;
             m.w.x = (float)(tx * 64) - g_relBaseX;
-            m.w.y = -0.35f - g_relBaseY;
+            m.w.y = -0.25f - g_relBaseY;
             m.w.z = (float)(tz * 64) - g_relBaseZ;
             m.w.w = 1.0f;
             sceGumMatrixMode(GU_MODEL);
@@ -579,7 +583,6 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
         }
     }
 
-    // Stream-build 1 new LOD tile only when real chunk streaming/meshing did not saturate the frame
     extern unsigned int g_lastRebuildUs;
     extern bool worldStreamBusy();
     if (haveBuild && g_lastRebuildUs < 2000u && !worldStreamBusy()) {

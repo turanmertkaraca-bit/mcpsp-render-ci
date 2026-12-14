@@ -468,7 +468,8 @@ void LocalPlayer::die(Entity* source) {
             if (it && !it->isNull()) dropOnDeath(*it);
             inventory->clearSlot(i);
         }
-        for (int i = 0; i < Inventory::HOTBAR; ++i) inventory->linkSlot(i, -1);
+        for (int i = 0; i < Inventory::HOTBAR; ++i)
+            inventory->linkSlot(i, Inventory::HOTBAR_FIRST + i + inventory->firstGridSlot());
 
         for (int i = 0; i < NUM_ARMOR; ++i) {
             ItemInstance* it = getArmor(i);

@@ -22,17 +22,20 @@ void Inventory::setupDefault() {
     clearInventory();
     selected = 0;
 
+    // Pin the hotbar 1:1 onto the bottom row of the grid (grid slots 27..35 ->
+    // storage slots 36..44) in BOTH Survival and Creative so the HUD hotbar and
+    // the bottom row of the inventory screen always reference the exact same
+    // 9 slots (Java 1.7.10 InventoryPlayer layout).
+    for (int i = 0; i < HOTBAR; i++) {
+        linkSlot(i, firstGridSlot() + Inventory::HOTBAR_FIRST + i);
+    }
+
     if (!_isCreative) return;
 
-    // Pin the hotbar onto the bottom row of the grid (27..35). A pin is a
-    // pointer into the SAME 36 slots the main grid draws, so pinning 0..8 would
-    // make those nine cells render twice -- once in the grid, once in the
-    // hotbar -- and copying through either view would duplicate the stack.
     for (int i = 0; i < kStarterCount; i++) {
-        int slot = i + firstGridSlot();
+        int slot = firstGridSlot() + Inventory::HOTBAR_FIRST + i;
         ItemInstance stack(kStarter[i], CREATIVE_STACK, 0);
         setItem(slot, &stack);
-        linkSlot(i, Inventory::HOTBAR_FIRST + i);
     }
 }
 
@@ -96,16 +99,22 @@ void Inventory::ensureHotbar(short id, short data) {
         if (h && h->id == id && h->data == data) return;
     }
     int invSlot = -1;
-    for (int s = 0; s < numTotalSlots; s++) {
+    for (int s = firstGridSlot(); s < numTotalSlots; s++) {
         ItemInstance* it = getItem(s);
         if (it && it->id == id && it->data == data) { invSlot = s; break; }
     }
     if (invSlot < 0) return;
     for (int i = 0; i < HOTBAR; i++) {
-        int ps = linkedSlots[i].inventorySlot;
-        if (ps < 0 || !getItem(ps)) { linkSlot(i, invSlot); return; }
+        int hotSlot = firstGridSlot() + HOTBAR_FIRST + i;
+        if (linkedSlots[i].inventorySlot != hotSlot)
+            linkSlot(i, hotSlot);
+        if (!getItem(hotSlot) || getItem(hotSlot)->isNull()) {
+            ItemInstance moved(*getItem(invSlot));
+            setItem(hotSlot, &moved);
+            clearSlot(invSlot);
+            return;
+        }
     }
-
 }
 
 int Inventory::getLinkedSlotForItem(int invSlot) const {
@@ -197,7 +206,5 @@ int Inventory::creativeAddItem(short id, short count, short aux) {
     ItemInstance stack(id, count, aux);
     setItem(inv, &stack);
     linkSlot(selected, inv);
-
-    setItem(selected, &stack);
     return selected;
 }
