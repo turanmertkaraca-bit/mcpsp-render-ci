@@ -151,13 +151,14 @@ bool worldInitTerrain(World* w, long seed, int worldType) {
 int worldBuildMeshesStep(World* w, int maxChunks) {
 
     extern float g_viewDist;
-    const float maxD2 = g_viewDist * g_viewDist;
+    const float buildR = g_viewDist + 16.0f;
+    const float maxD2 = buildR * buildR;
     const float px = g_level.player ? g_level.player->x : 0.0f;
     const float pz = g_level.player ? g_level.player->z : 0.0f;
     const int total = w->slotN * w->slotN;
 
     int budget = maxChunks;
-    while (g_meshBuildCursor < total && budget-- > 0) {
+    while (g_meshBuildCursor < total && budget > 0) {
         LevelChunk* lc = &w->slots[g_meshBuildCursor];
         ChunkMesh* c = &w->chunks[g_meshBuildCursor];
         g_meshBuildCursor++;
@@ -165,8 +166,12 @@ int worldBuildMeshesStep(World* w, int maxChunks) {
         int ox = lc->x * CHUNK_SX, oz = lc->z * CHUNK_SZ;
         float dx = (ox + CHUNK_SX * 0.5f) - px, dz = (oz + CHUNK_SZ * 0.5f) - pz;
 
-        if (dx * dx + dz * dz <= maxD2) chunkBuildMesh(c, w, ox, oz);
-        else chunkInitLazy(c, ox, oz);
+        if (dx * dx + dz * dz <= maxD2) {
+            chunkBuildMesh(c, w, ox, oz);
+            budget--;
+        } else {
+            chunkInitLazy(c, ox, oz);
+        }
     }
     return g_meshBuildCursor;
 }

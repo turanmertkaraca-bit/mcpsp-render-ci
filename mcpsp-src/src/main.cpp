@@ -817,12 +817,13 @@ int main(int argc, char* argv[]) {
 
             { extern bool g_photoPending;
               if (gameProgressScreenUp() && !g_photoPending) { guEndFrame(); continue; } }
-            extern bool g_invOpen;
+            extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen, g_chestOpen, g_deadScreen;
             extern int g_showFps, g_showCoords;
             extern int g_hideGui;
             extern bool g_photoPending;
-
-            if (!g_invOpen && !g_photoPending && !g_hideGui) {
+            const bool hideHudText = g_invOpen || g_craftOpen || g_armorOpen ||
+                                     g_furnaceOpen || g_chestOpen || g_deadScreen;
+            if (!hideHudText && !g_photoPending && !g_hideGui) {
 
                 float ty = 10.0f;
                 if (g_showFps) {

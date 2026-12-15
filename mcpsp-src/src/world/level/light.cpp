@@ -316,8 +316,12 @@ static bool lightDrain(World* w, unsigned int budgetUs) {
     return w->lightQueue.empty();
 }
 
+void worldUpdateLightsBudget(World* w, unsigned int budgetUs) {
+    lightDrain(w, budgetUs);
+}
+
 void worldUpdateLights(World* w) {
-    static const unsigned int TIME_BUDGET_US = 1500;
+    static const unsigned int TIME_BUDGET_US = 1200;
     lightDrain(w, TIME_BUDGET_US);
 }
 

@@ -682,14 +682,39 @@ void worldGenerateMCPE(World* w, long seed, int genMask) {
 }
 
 void worldGenerateWindow(World* w) {
-    const int side = worldFitsInWindow(w) ? WORLD_SIZE_CHUNKS : WORLD_CHUNKS_X;
-    int totalChunks = side * side;
+    if (worldFitsInWindow(w)) {
+        const int side = WORLD_SIZE_CHUNKS;
+        const int totalChunks = side * side;
+        int doneChunks = 0;
+        for (int cz = 0; cz < side; cz++)
+        for (int cx = 0; cx < side; cx++) {
+            worldGetChunk(w, cx, cz);
+            doneChunks++;
+            g_terrainProgress = (doneChunks * 50) / totalChunks;
+            sceKernelDelayThread(100);
+        }
+        return;
+    }
+
+    // Center initial chunk generation around world origin (0, 0) where
+    // worldFindSpawn() places the player, so the full visible + streaming ring
+    // in all 4 directions is ready before gameplay begins (zero startup storm).
+    extern int worldStreamRadius(const World* w);
+    int r = worldStreamRadius(w);
+    if (r < 5) r = 5;
+    if (r > 7) r = 7;
+    const int side = 2 * r + 1;
+    const int totalChunks = side * side;
     int doneChunks = 0;
-    for (int cz = 0; cz < side; cz++)
-    for (int cx = 0; cx < side; cx++) {
-        worldGetChunk(w, cx, cz);
-        doneChunks++;
-        g_terrainProgress = (doneChunks * 50) / totalChunks;
+    for (int ring = 0; ring <= r; ring++) {
+        for (int dz = -ring; dz <= ring; dz++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+                if (ring > 0 && dx > -ring && dx < ring && dz > -ring && dz < ring) continue;
+                worldGetChunk(w, dx, dz);
+                doneChunks++;
+                g_terrainProgress = (doneChunks * 50) / totalChunks;
+            }
+        }
         sceKernelDelayThread(100);
     }
 }

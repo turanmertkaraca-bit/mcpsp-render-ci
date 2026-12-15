@@ -154,7 +154,7 @@ static bool finishStep(World* w) {
         int i = c->stage - ST_DECOR0;
         profBegin(PROF_SDECOR);
 
-        const unsigned int DECOR_BUDGET_US = 2000;
+        const unsigned int DECOR_BUDGET_US = 1100;
         unsigned int t0 = sceKernelGetSystemTimeLow();
         bool decorDone;
         do {
@@ -320,8 +320,8 @@ void worldGenWorkerStop() {
 }
 
 int worldStreamRadius(const World* w) {
-    extern float g_viewDistEff;
-    float d = (g_viewDistEff > 0.0f) ? g_viewDistEff : WORLD_VIEW_DIST;
+    extern float g_viewDistEff, g_viewDist;
+    float d = (g_viewDistEff > 0.0f) ? g_viewDistEff : (g_viewDist > 0.0f ? g_viewDist : WORLD_VIEW_DIST);
     int r = (int)(d / 16.0f) + 2;
 
     if (r < 4) r = 4;
@@ -338,7 +338,7 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
     const unsigned int tStart = sceKernelGetSystemTimeLow();
     int brought = 0;
 
-    const unsigned int EVICT_BUDGET_US = 1500;
+    const unsigned int EVICT_BUDGET_US = 800;
     int dirtySaved = 0;
     for (int i = 0; i < w->slotN * w->slotN; i++) {
         LevelChunk* c = &w->slots[i];

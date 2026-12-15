@@ -1608,14 +1608,6 @@ void gameRender(MenuState& s) {
         }
     }
 
-    if (g_craftOpen || g_armorOpen || g_furnaceOpen || g_chestOpen) {
-
-        if (g_worldBuilt && g_level.player)
-            worldRebuildStep(&g_world, g_level.player->x, g_level.player->y,
-                             g_level.player->z, g_viewDist);
-        return;
-    }
-
     float a = g_timerAlpha;
     float ix = g_level.player->xo + (g_level.player->x - g_level.player->xo) * a;
     float iy = g_level.player->yo + (g_level.player->y - g_level.player->yo) * a;
@@ -2034,20 +2026,19 @@ void gameRender(MenuState& s) {
                         g_haveGuiBlocks ? &g_guiBlocks : 0);
     profEnd(PROF_PART);
 
-    sceGuDepthMask(GU_FALSE);
-
-    renderSelectionOutline(px0, py0, pz0);
-
-    loadWorldView(ex, ey, ez, ctrX, ctrY, ctrZ, roll, 0.0f, 0.0f, 0.0f);
-
     extern int g_thirdPerson;
     extern bool g_deadScreen;
     const bool anyScreenOpen = g_invOpen || g_craftOpen || g_armorOpen ||
                                g_furnaceOpen || g_chestOpen || g_deadScreen;
+    sceGuDepthMask(GU_FALSE);
+    if (!anyScreenOpen && !g_paused && !g_optionsOpen)
+        renderSelectionOutline(px0, py0, pz0);
+
+    loadWorldView(ex, ey, ez, ctrX, ctrY, ctrZ, roll, 0.0f, 0.0f, 0.0f);
 
     if (!g_thirdPerson && g_level.player && g_level.player->health > 0 &&
         !g_level.player->isSleeping() && !g_photoPending && !g_hideGui &&
-        !anyScreenOpen) {
+        !anyScreenOpen && !g_paused && !g_optionsOpen) {
         itemHandDraw(a, bs, bc);
     }
 
@@ -2079,6 +2070,6 @@ void gameRender(MenuState& s) {
         if (g_invOpen) inventoryDraw(s);
         // Hide the HUD hotbar whenever the inventory or any container/death overlay
         // is open so it never bleeds behind translucent or full-height panels.
-        if (!anyScreenOpen) hotbarDraw(s);
+        if (!anyScreenOpen && !g_paused && !g_optionsOpen) hotbarDraw(s);
     }
 }

@@ -79,7 +79,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
     {
 
         { "Graphics", "View Distance",   {"Short", "Normal", "Far", "Extreme"}, 4, 1 },
-        { 0,          "Distant Horizons",{"Off", "12 Chunks", "16 Chunks", "24 Chunks"}, 4, 2 },
+        { 0,          "Distant Horizons",{"Off", "12 Chunks", "16 Chunks", "24 Chunks"}, 4, 0 },
 
         { 0,          "Clouds",          {"Off", "Fast", "Fancy"}, 3, 1 },
 
@@ -234,6 +234,10 @@ static void optionsApply() {
     g_viewDist    = g_lowMemPsp ? (rd == 0 ? 32.0f : 48.0f) : kRenderDist[rd];
     int lm = g_optionValueIdx[CAT_GRAPHICS][ROW_DISTHORIZ];
     if (lm < 0) lm = 0; else if (lm > 3) lm = 3;
+    if (g_lodMode != lm && lm == 0) {
+        extern void lodHorizonReset();
+        lodHorizonReset();
+    }
     g_lodMode = lm;
     g_noMipmap    = (g_optionValueIdx[CAT_GRAPHICS][ROW_MIPMAP] == 1) ? 0 : 1;
     g_showFps     = g_optionValueIdx[CAT_GAME][ROW_SHOWFPS];

@@ -677,6 +677,7 @@ void worldRecalcChunkHeightmap(World* w, int cx, int cz);
 void worldScheduleChunkTicks(World* w, int cx, int cz);
 void worldRecalcHeightmap(World* w);
 void worldUpdateLights(World* w);
+void worldUpdateLightsBudget(World* w, unsigned int budgetUs);
 void worldMarkAllDirty(World* w);
 void worldRemoveBlockLight(World* w, int x, int y, int z);
 

@@ -1,47 +1,38 @@
 #include "client/renderer/level/lod_horizon.h"
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
+#include "world/level/levelgen/level_source.h"
 #include "world/level/levelgen/Random.h"
 #include "world/level/levelgen/PerlinNoise.h"
 #include "world/level/levelgen/biome.h"
-#include "world/level/levelgen/level_source.h"
 #include "world/level/levelgen/mcpegen_internal.h"
 #include "platform/dcache.h"
 #include "gpu/gu.h"
 #include "gpu/texture.h"
-
-#include <pspgu.h>
-#include <pspgum.h>
-#include <pspkernel.h>
 #include <malloc.h>
 #include <math.h>
-#include <string.h>
 #include <new>
+#include <stdlib.h>
+#include <string.h>
+#include <pspgu.h>
+#include <pspgum.h>
 
-// Default: 16 chunks (256 blocks) on 64MB PSP; options can raise to 24 chunks (384 blocks)
-int g_lodMode = 2;
+// Default Off so classic 1.7.10 render distance runs with zero horizon glitches or startup overhead.
+// Users can enable 12 / 16 / 24 Chunks in Options -> Graphics -> Distant Horizons.
+int g_lodMode = 0;
 
-extern int g_lowMemPsp;
-extern int g_skyDarken;
+extern int   g_skyDarken;
 extern float g_brightGamma;
-extern float g_relBaseX, g_relBaseY, g_relBaseZ;
+extern int   g_lowMemPsp;
+extern int   g_noMipmap;
+extern bool  g_haveTerrain;
 extern Texture g_terrain;
-extern bool g_haveTerrain;
-extern int g_noMipmap;
+extern float g_relBaseX, g_relBaseY, g_relBaseZ;
 
 static const float kLodDistTable[4] = { 0.0f, 192.0f, 256.0f, 384.0f };
 
-float lodHorizonDistance() {
-    int m = g_lodMode;
-    if (m <= 0) return 0.0f;
-    if (m > 3) m = 3;
-    if (g_lowMemPsp && m > 1) m = 1;
-    if (activeLevelSource().floatingIslands()) return 0.0f;
-    return kLodDistTable[m];
-}
-
 // 16-byte packed hardware vertex matching GU_TEXTURE_16BIT | GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_3D
-// Supports tile-local x,z in [0..64] and y in [0..128] cleanly at 1/128-block resolution.
+// Supports tile-local x,z in [0..32] and y in [0..128] cleanly at 1/128-block resolution.
 #define LOD_POS_ENC 128
 #define LOD_MODEL_SCALE (32768.0f / LOD_POS_ENC)
 
@@ -70,28 +61,29 @@ enum LodSurfKind {
     LS_WATER,
     LS_ICE,
     LS_STONE,
-    LS_MESA,
-    LS_LEAVES
+    LS_MESA
 };
 
 struct LodCell {
-    float h;             // surface top y (63.875f for water, integer [32..124] for solid)
+    float h;             // surface top y (63.875f for water, integer [32..120] for solid)
     unsigned int tint;   // biome / foliage / water tint (ABGR)
     unsigned char col;   // g_terrain tile column (0..15)
     unsigned char row;   // g_terrain tile row (0..15)
     unsigned char kind;  // LodSurfKind
+    unsigned char pad;
 };
 
-// Matches McpeGen's exact seed & noise constructor sequence + Java 1.7.10 parabolic biome terrain.
+// Lightweight sampler matching McpeGen::getHeights + biomeAtWorld on a 4x4-block grid.
+// 32x32 tiles (8x8 cells, 10x10 padded) build >3x faster than 64x64 tiles and hug
+// the circular active-chunk boundary without overlapping close terrain.
 struct LodSampler {
-    Random random;
-    Random rndTemp, rndDownfall, rndNoise;
+    Random random, rndTemp, rndDownfall, rndNoise;
     PerlinNoise lperlinNoise1, lperlinNoise2, perlinNoise1;
     PerlinNoise perlinNoise2, perlinNoise3, scaleNoise, depthNoise, forestNoise;
     PerlinNoise temperatureMap, downfallMap, noiseMap;
     long seed;
 
-    enum { TILE_CELLS = 16, CELL_STEP = 4, G = 18, Y_MIN = 4, Y_COUNT = 13 };
+    enum { TILE_CELLS = 8, CELL_STEP = 4, G = 10, Y_MIN = 4, Y_COUNT = 13 };
     float dr[G * G];
     float sandBuf[G * G];
     float pnr[G * G * Y_COUNT];
@@ -131,7 +123,6 @@ struct LodSampler {
                 const int wx = (nx0 + xx) * CELL_STEP;
                 const int wz = (nz0 + zz) * CELL_STEP;
 
-                // Mirror McpeGen::evalNodeTerrainParams & terrainBiomeParabolic exactly
                 float avgRoot = 0.0f, avgVar = 0.1f;
                 terrainBiomeParabolic(seed, wx, wz, &avgRoot, &avgVar);
 
@@ -146,11 +137,9 @@ struct LodSampler {
                     if (d > 1.0f) d = 1.0f;
                     d *= 0.125f;
                 }
-
                 float yCenter = (float)ySize * (8.5f / 17.0f) + (avgRoot * 0.35f + d * 0.20f) * 4.5f;
                 if (yCenter < 3.5f) yCenter = 3.5f;
                 if (yCenter > 13.0f) yCenter = 13.0f;
-
                 float sc = avgVar * 0.85f + 0.35f;
                 if (sc < 0.15f) sc = 0.15f;
 
@@ -187,15 +176,16 @@ struct LodSampler {
                     }
                 }
                 if (surfY < 32) surfY = 32;
-                if (surfY > 124) surfY = 124;
+                if (surfY > 118) surfY = 118;
 
+                static const float SNOW_CUTOFF = 0.15f;
                 float temperature = 0.5f;
                 BiomeId b = biomeAtWorld(seed, wx, wz, &temperature, 0);
                 const BiomeProps& bp = biomeProps(b);
-
                 LodCell& cell = out[xx][zz];
+
                 if (surfY < 64) {
-                    if (biomeIsSnowy(b) || temperature <= 0.15f) {
+                    if (biomeIsSnowy(b) || temperature <= SNOW_CUTOFF) {
                         cell.h = 64.0f;
                         cell.kind = LS_ICE;
                         cell.col = 3; cell.row = 4;
@@ -234,37 +224,12 @@ struct LodSampler {
                     cell.col = 2; cell.row = 1;
                     cell.tint = 0xFFFFFFFFu;
                 } else {
-                    unsigned int cHash = ((unsigned int)(nx0 + xx) * 83492791u) ^
-                                         ((unsigned int)(nz0 + zz) * 2971215073u) ^
-                                         ((unsigned int)seed * 0x9E3779B9u);
-                    cHash ^= cHash >> 13;
-                    bool denseTree = (b == B_ROOFED_FOREST || b == B_JUNGLE);
-                    bool forest = (b == B_FOREST || b == B_FOREST_HILLS || b == B_BIRCH_FOREST ||
-                                   b == B_TAIGA || denseTree);
-                    bool treePatch = forest && surfY <= 94 &&
-                                     (denseTree ? ((cHash & 7u) < 3u) : ((cHash & 3u) == 0u));
-                    if (treePatch) {
-                        cell.h = (float)(surfY + 3);
-                        cell.kind = LS_LEAVES;
-                        if (b == B_TAIGA) {
-                            cell.col = 5; cell.row = 8;
-                            cell.tint = 0xFF619961u;
-                        } else if (b == B_BIRCH_FOREST && (cHash & 8u)) {
-                            cell.col = 5; cell.row = 3;
-                            cell.tint = 0xFF55A780u;
-                        } else if (b == B_JUNGLE) {
-                            cell.col = 5; cell.row = 12;
-                            cell.tint = bp.foliageColor;
-                        } else {
-                            cell.col = 5; cell.row = 3;
-                            cell.tint = bp.foliageColor;
-                        }
-                    } else {
-                        cell.h = (float)surfY;
-                        cell.kind = LS_GRASS;
-                        cell.col = 0; cell.row = 0;
-                        cell.tint = bp.grassColor;
-                    }
+                    cell.h = (float)surfY;
+                    cell.kind = LS_GRASS;
+                    cell.col = 0; cell.row = 0;
+                    bool forestTint = (b == B_FOREST || b == B_FOREST_HILLS || b == B_BIRCH_FOREST ||
+                                       b == B_TAIGA || b == B_ROOFED_FOREST || b == B_JUNGLE);
+                    cell.tint = forestTint ? mulColor(bp.grassColor, 0xFFE4EAE4u) : bp.grassColor;
                 }
                 pp++;
             }
@@ -285,7 +250,7 @@ struct LodTile {
     float litGamma;
 };
 
-static const int LOD_POOL_N = 144;
+static const int LOD_POOL_N = 192;
 static LodTile s_pool[LOD_POOL_N];
 static unsigned int s_frameTick = 1;
 static bool s_builtInit = false;
@@ -308,6 +273,18 @@ void lodHorizonReset() {
     s_frameTick = 1;
 }
 
+float lodHorizonDistance() {
+    int m = g_lodMode;
+    if (m <= 0) {
+        if (s_builtInit) lodHorizonReset();
+        return 0.0f;
+    }
+    if (m > 3) m = 3;
+    if (g_lowMemPsp && m > 1) m = 1;
+    if (activeLevelSource().floatingIslands()) return 0.0f;
+    return kLodDistTable[m];
+}
+
 static inline unsigned int lodShade(unsigned int abgr, unsigned int shade) {
     return mulColor(abgr, shade);
 }
@@ -323,8 +300,7 @@ static void relightTile(LodTile* t) {
     t->litGamma = g_brightGamma;
 }
 
-// Temporary build staging buffer (reused static buffers for zero heap fragmentation)
-static const int MAX_TILE_VERTS = 6144;
+static const int MAX_TILE_VERTS = 2048;
 static LodVertex    s_tmpVerts[MAX_TILE_VERTS];
 static unsigned int s_tmpUnlit[MAX_TILE_VERTS];
 
@@ -349,8 +325,7 @@ static inline void emitLodQuadExplicit(int& n, unsigned int unlitCol, unsigned i
 
 static inline void tileUvRectQ(unsigned char col, unsigned char row,
                                short* qu0, short* qv0, short* qu1, short* qv1) {
-    // Half-texel inset inside 4x4 mip-level-2 cells prevents any neighbor atlas bleeding
-    const float TE = TILE_UV / 12.0f;
+    const float TE = TILE_UV / 8.0f;
     *qu0 = lodUvQ((float)col * TILE_UV + TE);
     *qv0 = lodUvQ((float)row * TILE_UV + TE);
     *qu1 = lodUvQ((float)(col + 1) * TILE_UV - TE);
@@ -359,23 +334,18 @@ static inline void tileUvRectQ(unsigned char col, unsigned char row,
 
 static inline void pickSkirtTex(const LodCell& c, int drop, unsigned char* sc, unsigned char* sr, unsigned int* st) {
     if (c.kind == LS_SAND) {
-        *sc = (drop >= 6) ? 0 : 2;
-        *sr = (drop >= 6) ? 12 : 1;
+        *sc = (drop >= 4) ? 0 : 2;
+        *sr = (drop >= 4) ? 12 : 1;
         *st = 0xFFFFFFFFu;
     } else if (c.kind == LS_MESA) {
         *sc = 0; *sr = 12; *st = 0xFFFFFFFFu;
-    } else if (c.kind == LS_STONE) {
+    } else if (c.kind == LS_STONE || drop >= 3) {
         *sc = 1; *sr = 0; *st = 0xFFFFFFFFu;
-    } else if (c.kind == LS_LEAVES) {
-        if (drop <= 3) { *sc = c.col; *sr = c.row; *st = c.tint; }
-        else           { *sc = 2; *sr = 0; *st = 0xFFFFFFFFu; }
     } else if (c.kind == LS_SNOW) {
-        if (drop <= 1)      { *sc = 4; *sr = 4; *st = 0xFFFFFFFFu; }
-        else if (drop < 10) { *sc = 2; *sr = 0; *st = 0xFFFFFFFFu; }
-        else                { *sc = 1; *sr = 0; *st = 0xFFFFFFFFu; }
+        if (drop <= 1) { *sc = 4; *sr = 4; *st = 0xFFFFFFFFu; }
+        else           { *sc = 2; *sr = 0; *st = 0xFFFFFFFFu; }
     } else {
-        if (drop >= 10)     { *sc = 1; *sr = 0; *st = 0xFFFFFFFFu; }
-        else                { *sc = 2; *sr = 0; *st = 0xFFFFFFFFu; }
+        *sc = 2; *sr = 0; *st = 0xFFFFFFFFu;
     }
 }
 
@@ -396,23 +366,21 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
     if (isFlat) {
         short qu0, qv0, qu1, qv1;
         tileUvRectQ(0, 0, &qu0, &qv0, &qu1, &qv1);
-        const unsigned int col = biomeGrassColorAt(worldSeed(), tx * 64, tz * 64);
+        const unsigned int col = biomeGrassColorAt(worldSeed(), tx * 32, tz * 32);
         const unsigned int lit = mulColor(col, skyCol);
         emitLodQuadExplicit(n, col, lit,
-                            qu0, qv1, 0.0f,  4.0f, 64.0f,
-                            qu1, qv1, 64.0f, 4.0f, 64.0f,
-                            qu1, qv0, 64.0f, 4.0f, 0.0f,
+                            qu0, qv1, 0.0f,  4.0f, 32.0f,
+                            qu1, qv1, 32.0f, 4.0f, 32.0f,
+                            qu1, qv0, 32.0f, 4.0f, 0.0f,
                             qu0, qv0, 0.0f,  4.0f, 0.0f);
     } else {
         if (!s_sampler) return;
         const int G = LodSampler::G;
         const int N = LodSampler::TILE_CELLS;
         const float STEP = (float)LodSampler::CELL_STEP;
-
         static LodCell C[G][G];
         s_sampler->sampleTile(tx, tz, C);
 
-        // 1. Block-aligned greedy X-merged top surface quads (capped span preserves 1:1 mip texel scale)
         for (int gz = 1; gz <= N; gz++) {
             int gx = 1;
             while (gx <= N) {
@@ -431,6 +399,7 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
                 float z0 = (float)(gz - 1) * STEP;
                 float z1 = z0 + STEP;
                 float y  = cell.h;
+
                 short qu0, qv0, qu1, qv1;
                 tileUvRectQ(cell.col, cell.row, &qu0, &qv0, &qu1, &qv1);
                 unsigned int lit = mulColor(cell.tint, skyCol);
@@ -443,7 +412,6 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
             }
         }
 
-        // 2. Vertical cliff & step skirts wherever height drops to a neighbor
         for (int gx = 1; gx <= N; gx++) {
             for (int gz = 1; gz <= N; gz++) {
                 const LodCell& cell = C[gx][gz];
@@ -467,20 +435,17 @@ static void buildTile(LodTile* t, int tx, int tz, bool isFlat) {
                                         qu1, qv1, bx, nh, bz);
                 };
 
-                // -X (F_LEFT: 0xFF999999)
                 emitSkirt(C[gx - 1][gz].h, 0xFF999999u, x0, z1, x0, z0);
-                // +X (F_RIGHT: 0xFF999999)
                 emitSkirt(C[gx + 1][gz].h, 0xFF999999u, x1, z0, x1, z1);
-                // -Z (F_BACK: 0xFFCCCCCC)
                 emitSkirt(C[gx][gz - 1].h, 0xFFCCCCCCu, x0, z0, x1, z0);
-                // +Z (F_FORWARD: 0xFFCCCCCC)
                 emitSkirt(C[gx][gz + 1].h, 0xFFCCCCCCu, x1, z1, x0, z1);
             }
         }
     }
 
     if (n <= 0) return;
-    const int poolCap = g_lowMemPsp ? 80 : LOD_POOL_N;
+
+    const int poolCap = g_lowMemPsp ? 108 : LOD_POOL_N;
     t->verts = (LodVertex*)memalign(64, (size_t)n * sizeof(LodVertex));
     while (!t->verts && evictOldestTile(poolCap)) {
         t->verts = (LodVertex*)memalign(64, (size_t)n * sizeof(LodVertex));
@@ -532,10 +497,21 @@ static bool evictOldestTile(int poolCap) {
     return true;
 }
 
+static bool tileCoveredByRealChunks(const World* w, int tx, int tz) {
+    const int cx0 = tx * 2, cz0 = tz * 2;
+    for (int dz = 0; dz < 2; dz++) {
+        for (int dx = 0; dx < 2; dx++) {
+            float wx = (float)((cx0 + dx) * 16 + 8);
+            float wz = (float)((cz0 + dz) * 16 + 8);
+            if (!worldColumnDrawn(w, wx, wz)) return false;
+        }
+    }
+    return true;
+}
+
 void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
                     float fwdX, float fwdZ, float fovDeg,
                     float realViewDist, float lodFarDist) {
-    (void)w;
     (void)camY;
     if (lodFarDist <= realViewDist + 16.0f) return;
 
@@ -553,20 +529,19 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
     }
 
     s_frameTick++;
-
-    const int poolCap = g_lowMemPsp ? 80 : LOD_POOL_N;
+    const int poolCap = g_lowMemPsp ? 108 : LOD_POOL_N;
     if (g_lowMemPsp) {
         for (int i = poolCap; i < LOD_POOL_N; i++) {
             if (s_pool[i].used) freeTile(&s_pool[i]);
         }
     }
 
-    const int ptx = (int)floorf(camX / 64.0f);
-    const int ptz = (int)floorf(camZ / 64.0f);
+    const int ptx = (int)floorf(camX / 32.0f);
+    const int ptz = (int)floorf(camZ / 32.0f);
     const float fogClip = lodFarDist * 0.96f;
-    const int radTiles = (int)ceilf(fogClip / 64.0f);
-    const float maxD2 = (fogClip + 46.0f) * (fogClip + 46.0f);
-    const float innerSkip = (realViewDist > 54.0f) ? (realViewDist - 50.0f) : 0.0f;
+    const int radTiles = (int)ceilf(fogClip / 32.0f);
+    const float maxD2 = (fogClip + 24.0f) * (fogClip + 24.0f);
+    const float innerSkip = (realViewDist > 20.0f) ? (realViewDist + 2.0f) : 16.0f;
     const float innerSkip2 = innerSkip * innerSkip;
 
     float fLen = sqrtf(fwdX * fwdX + fwdZ * fwdZ);
@@ -587,6 +562,8 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
         if (useMip) {
             textureBind(&g_terrain);
             sceGuTexFilter(GU_NEAREST_MIPMAP_NEAREST, GU_NEAREST);
+            int wantMip = (g_terrain.mipCount >= 2) ? 2 : g_terrain.mipCount;
+            sceGuTexLevelMode(GU_TEXTURE_CONST, (float)wantMip);
         } else {
             textureBindNoMip(&g_terrain);
         }
@@ -602,28 +579,27 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
     sceGuFrontFace(GU_CCW);
 
     int relightBudget = 2;
-    int lastMipLvl = -1;
-    const float midMipD2 = (lodFarDist * 0.40f) * (lodFarDist * 0.40f);
     const unsigned int fmt = GU_TEXTURE_16BIT | GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_3D;
 
     for (int dz = -radTiles; dz <= radTiles; dz++) {
         for (int dx = -radTiles; dx <= radTiles; dx++) {
             const int tx = ptx + dx;
             const int tz = ptz + dz;
-            const float cx = (float)tx * 64.0f + 32.0f;
-            const float cz = (float)tz * 64.0f + 32.0f;
+            const float cx = (float)tx * 32.0f + 16.0f;
+            const float cz = (float)tz * 32.0f + 16.0f;
             const float rx = cx - camX;
             const float rz = cz - camZ;
             const float d2 = rx * rx + rz * rz;
             if (d2 > maxD2) continue;
-            if (innerSkip2 > 0.0f && d2 < innerSkip2) continue;
+            if (d2 < innerSkip2 && tileCoveredByRealChunks(w, tx, tz)) continue;
+            if (d2 < (realViewDist * 0.65f) * (realViewDist * 0.65f)) continue;
 
             LodTile* t = findTile(tx, tz);
             if (!t) {
                 float score = d2;
                 if (doCone) {
                     float dot = rx * nfx + rz * nfz;
-                    if (dot < -32.0f) score *= 4.0f;
+                    if (dot < -16.0f) score *= 4.0f;
                 }
                 if (score < bestBuildD2) {
                     bestBuildD2 = score;
@@ -635,10 +611,9 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
             }
 
             t->lastFrame = s_frameTick;
-
-            if (doCone && d2 > 64.0f * 64.0f) {
+            if (doCone && d2 > 48.0f * 48.0f) {
                 float dist = sqrtf(d2);
-                float dot = (rx * nfx + rz * nfz) + 46.0f;
+                float dot = (rx * nfx + rz * nfz) + 24.0f;
                 if (dot < dist * minCos) continue;
             }
 
@@ -649,22 +624,13 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
 
             if (t->vertCount <= 0 || !t->verts) continue;
 
-            if (useMip) {
-                int wantMip = (d2 >= midMipD2 && g_terrain.mipCount >= 2) ? 2 : 1;
-                if (wantMip > g_terrain.mipCount) wantMip = g_terrain.mipCount;
-                if (wantMip != lastMipLvl) {
-                    lastMipLvl = wantMip;
-                    sceGuTexLevelMode(GU_TEXTURE_CONST, (float)wantMip);
-                }
-            }
-
             ScePspFMatrix4 m;
             m.x.x = LOD_MODEL_SCALE; m.x.y = 0.0f;            m.x.z = 0.0f;            m.x.w = 0.0f;
             m.y.x = 0.0f;            m.y.y = LOD_MODEL_SCALE; m.y.z = 0.0f;            m.y.w = 0.0f;
             m.z.x = 0.0f;            m.z.y = 0.0f;            m.z.z = LOD_MODEL_SCALE; m.z.w = 0.0f;
-            m.w.x = (float)(tx * 64) - g_relBaseX;
+            m.w.x = (float)(tx * 32) - g_relBaseX;
             m.w.y = -g_relBaseY;
-            m.w.z = (float)(tz * 64) - g_relBaseZ;
+            m.w.z = (float)(tz * 32) - g_relBaseZ;
             m.w.w = 1.0f;
             sceGumMatrixMode(GU_MODEL);
             sceGumLoadMatrix(&m);
@@ -676,7 +642,7 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
 
     extern unsigned int g_lastRebuildUs;
     extern bool worldStreamBusy();
-    if (haveBuild && g_lastRebuildUs < 2200u && !worldStreamBusy()) {
+    if (haveBuild && g_lastRebuildUs < 1600u && !worldStreamBusy()) {
         LodTile* slot = allocTileSlot(poolCap);
         buildTile(slot, bestBuildTx, bestBuildTz, isFlat);
     }

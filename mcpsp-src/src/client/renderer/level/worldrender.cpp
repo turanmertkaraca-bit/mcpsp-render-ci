@@ -246,13 +246,19 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     seaRefresh(w);
 #endif
 
+    static const unsigned int frameCap = 2900;
     profBegin(PROF_STREAM);
     extern volatile int g_powerSuspended;
-    if (!g_powerSuspended) profAdd(PROFC_STREAMIN, worldStream(w, camX, camZ, 3));
+    if (!g_powerSuspended) profAdd(PROFC_STREAMIN, worldStream(w, camX, camZ, 2));
     profEnd(PROF_STREAM);
 
     profBegin(PROF_LIGHT);
-    worldUpdateLights(w);
+    {
+        unsigned int afterStream = sceKernelGetSystemTimeLow() - stepStart;
+        unsigned int lightBudget = (afterStream < 2200u) ? (2200u - afterStream) : 250u;
+        if (lightBudget > 1200u) lightBudget = 1200u;
+        worldUpdateLightsBudget(w, lightBudget);
+    }
     profEnd(PROF_LIGHT);
     profBegin(PROF_REBUILD);
 
@@ -266,13 +272,12 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
 
     lightCompactStep(w);
 
-    if (lightSettling) {
-
-    } else {
+    unsigned int usedBeforeScan = sceKernelGetSystemTimeLow() - stepStart;
+    if (!lightSettling && usedBeforeScan + 450u < frameCap) {
 
     static const int MAX_CAND = 48;
 
-    static const unsigned int TIME_BUDGET_US = 2600;
+    static const unsigned int TIME_BUDGET_US = 2200;
     float buildD2 = viewDist * viewDist;
 
     profBegin(PROF_RSCAN);
@@ -308,7 +313,6 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     profBegin(PROF_RBUILD);
     unsigned int tStart = sceKernelGetSystemTimeLow();
     unsigned int usedSoFar = tStart - stepStart;
-    unsigned int frameCap = 3400;
     unsigned int remBudget = (usedSoFar < frameCap) ? (frameCap - usedSoFar) : 0;
     if (remBudget > TIME_BUDGET_US) remBudget = TIME_BUDGET_US;
     int built = 0;
@@ -355,8 +359,10 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
     for (int i = 0; i < WORLD_SLOT_N; i++) {
         ChunkMesh* c = &w->chunks[i];
         if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) {
-            c->drawn = false;
-            for (int si = 0; si < N_SECTIONS; si++) c->sec[si].visible = false;
+            if (c->drawn) {
+                c->drawn = false;
+                for (int si = 0; si < N_SECTIONS; si++) c->sec[si].visible = false;
+            }
             continue;
         }
         const float dx = c->cx - camX, dz = c->cz - camZ;
