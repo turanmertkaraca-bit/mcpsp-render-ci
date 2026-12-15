@@ -19,7 +19,7 @@ There are **two copies of the source** and they are NOT the same.
 | path | tracked? | state |
 |---|---|---|
 | `mcpsp-src/` | **yes** — this is the repo's source | current, 454 files |
-| `mcpsp/` | no (gitignored) | **STALE**, 49 files behind, 451 files |
+| `mcpsp/` | no (gitignored) | **STALE**, ~73 files behind, 451 files |
 
 `mcpsp-src/` is the truth. It has `java_ui.h`, `lod_horizon.{cpp,h}` and the
 Java-Edition UI rebuild; stale `mcpsp/` has none of those. `mcpsp/` still has
@@ -71,17 +71,33 @@ cd mcpsp-src && bash tools/run_survival_tests.sh
 All 9 suites pass as of this writing (71 + 65 + 135 + 40 + 8 + 15 + 9 + 16 + 14
 checks). Run this before every push — it is the only local gate you have.
 
-> **Gotcha:** the suite *rebuilds* two test binaries that are **tracked in git**
-> (`mcpsp-src/tools/smelt_test/smelt_parity_test`,
-> `mcpsp-src/tools/struct_test/struct_host_test`), so `git status` shows them
-> modified afterwards. That is build noise, not a change of yours. Revert them
-> before committing:
+> **Expect exit code 1 locally from the last suite.** `icon_fallback_test`
+> needs `zlib.h`, which is **not installed on this host**, so it prints
+> `(icon_fallback_test failed to build)` and the script exits 1. The other 8
+> suites still pass. In CI (`ubuntu-latest`) zlib is present and the
+> `host-tests` job succeeds. So a local exit 1 on that one line is **not** a
+> regression — read the per-suite `RESULT:` lines, not the exit code.
+
+> **Gotcha:** the suite *rebuilds* test binaries that are **tracked in git**, so
+> `git status` shows them modified (or even different sizes) afterwards. That is
+> build noise, not a change of yours. As of this writing the affected files are:
+>
+> ```
+> mcpsp-src/tools/food_test/food_test
+> mcpsp-src/tools/smelt_test/smelt_parity_test
+> mcpsp-src/tools/struct_test/struct_host_test
+> ```
+>
+> Revert them before committing:
 >
 > ```sh
-> git checkout -- mcpsp-src/tools/smelt_test/smelt_parity_test \
+> git checkout -- mcpsp-src/tools/food_test/food_test \
+>                 mcpsp-src/tools/smelt_test/smelt_parity_test \
 >                 mcpsp-src/tools/struct_test/struct_host_test
 > ```
 >
+> The list can grow — check `git status --porcelain --untracked-files=no` after
+> a test run and revert anything under `mcpsp-src/tools/*/` that is a binary.
 > If you `git add -A` after a test run you would commit freshly built binaries.
 
 ---
@@ -112,20 +128,18 @@ not care that "you were just waiting". It killed the run mid-wait.
    up to 600000 (10 min). A single `sleep 540` covers most CI waits.
 4. **Check CI at most once per 5–10 min**, and only after doing something else
    in between.
-5. **Don't re-poll the same workflow run id.** `git log origin/main` tells you
-   whether CI committed results without touching the GitHub API at all:
-
-   ```sh
-   git fetch && git log --oneline origin/main -3
-   ```
-
-   That is a *different* call signature each time, and it is what you actually
-   need: CI pushes its result to `origin/main` when it finishes.
+5. **Don't re-poll the same workflow run id.** Fetching and reading
+   `git log origin/main` tells you whether CI committed results, without
+   touching the GitHub API at all. (Remember: `fetch` needs the `git` tool, see
+   the auth box below.)
 
 ### How to actually check CI
 
+```
+git(op="fetch")                                  # tool — authenticates
+```
 ```sh
-git fetch origin && git log --oneline origin/main -3    # cheap, no API
+git log --oneline origin/main -3                 # cheap, offline, no API
 ```
 
 or the `github` tool `list_workflow_runs` (repo `turanmertkaraca-bit/mcpsp-render-ci`).
@@ -137,13 +151,46 @@ cat out/verdict.txt          # PASS or FAIL
 head -20 out/verdict.md      # the metrics table
 ```
 
+### ⚠️ Shell `git` has NO credentials — use the `git` tool
+
+Any network git command run through `bash` dies with:
+
+```
+fatal: could not read Username for 'https://github.com': No such device or address
+```
+
+There is no credential helper, no `gh`, no `~/.git-credentials`. The remote is
+a plain `https://github.com/...` URL with no token embedded.
+
+**So: `git fetch` / `git pull` / `git push` / `git clone` must go through the
+`git` TOOL, which authenticates automatically** (its PAT is never written into
+argv or the URL). Local, offline commands (`git status`, `git log`, `git diff`,
+`git add`, `git commit`, `git show`) work fine in `bash`.
+
+Mixed usage is fine and expected: `bash` to inspect/commit, the `git` tool to
+`fetch`/`pull`/`push`.
+
+```sh
+# bash: commit
+git add HANDOFF.md && git commit -q -F /tmp/msg.txt
+```
+then
+```
+git(op="pull", rebase=true)     # tool — authenticates
+git(op="push")                  # tool — never forced
+```
+
+The remote **moves under you**: CI commits to `origin/main` on its own
+(`build: update pspgame/EBOOT.PBP ...`, `ci: render results ...`). It was 6
+commits ahead (44 source files, 3319 insertions) while this handoff was being
+written. **Always fetch+rebase before pushing**, and re-check that what you
+wrote is still true afterwards.
+
 ### Pushing safely — the user has work here, do not clobber it
 
-- **Always `git fetch` first.** The remote moves under you: CI commits to
-  `origin/main` on its own (they show up as `ci: render results ...` or
-  `build: update pspgame/EBOOT.PBP ...`). A push will be rejected as
-  non-fast-forward if you don't.
-- **Use `git pull --rebase`**, then push. Never force-push.
+- **Fetch first, always** (see above). A push is rejected as non-fast-forward
+  if the remote moved.
+- **Use `pull` with `rebase:true`**, then push. Never force-push.
 - **Check `git status --porcelain --untracked-files=no`** before any operation
   that touches tracked files. If it prints anything, the user has uncommitted
   tracked edits — stop and ask.
@@ -154,7 +201,7 @@ head -20 out/verdict.md      # the metrics table
   rd/   rdel/   rdel3/   revc-extract/
   ```
 
-  They are large (0.6–2.8 GB each) and unrelated to MCPSP. **Never `git add -A`
+  They are large (647 MB – 2.8 GB each) and unrelated to MCPSP. **Never `git add -A`
   from the repo root** — it will try to swallow these. Always add explicit
   paths.
 - **`shared/` is gitignored** except for one tracked file
@@ -164,14 +211,22 @@ head -20 out/verdict.md      # the metrics table
 ### The push recipe
 
 ```sh
-git fetch origin
+# 1. shell git, offline — check state, see what the remote changed
 git status --porcelain --untracked-files=no     # must be empty
 git diff --stat HEAD origin/main                # see what they changed
+
+# 2. shell git, offline — stage + commit explicit paths only
 git add <explicit paths>                        # NEVER -A
-git commit -F /tmp/msg.txt                      # see note on messages below
-git pull --rebase
-git push origin main
+git commit -q -F /tmp/msg.txt                   # see note on messages below
 ```
+
+```
+# 3. git TOOL — the only way to reach the network (see the auth box above)
+git(op="pull", rebase=true)
+git(op="push")
+```
+
+No credentials in the shell, so the last two steps **must** be the tool.
 
 **Commit messages: write them to a file.** A `git commit -m "$(cat <<'EOF' ...)"`
 heredoc blew up last session because the message contained parentheses and
