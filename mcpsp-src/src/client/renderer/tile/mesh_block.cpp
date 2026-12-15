@@ -4,6 +4,7 @@
 #include "client/renderer/tile/mesh_light.h"
 #include "world/level/world.h"
 #include "world/level/tile/fire.h"
+#include "world/level/levelgen/biome.h"
 #include <string.h>
 
 static const unsigned char kFaceUV[6][4][2] = {
@@ -136,9 +137,10 @@ int emitFire(ChunkVertex* out, int n, const World* w, int gx, int y, int gz, uns
 }
 
 int emitCross(ChunkVertex* out, int n, int gx, int y, int gz, unsigned char id,
-                     unsigned char data, unsigned int bright, bool jitter) {
+                     unsigned char data, unsigned int bright, bool jitter, unsigned int tintOverride) {
     int col, row; unsigned int tint;
     tileForBlock(id, data, 0, &col, &row, &tint);
+    if (tintOverride) tint = tintOverride;
 
     const float HT = TILE_UV / 32.0f;
     float u0 = col * TILE_UV + HT, v0 = row * TILE_UV + HT;
@@ -345,6 +347,22 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
     #define LLB(X, Y, Z) lightPackedLazy(w, llc, \
         ((((X) - ox + 1) * 18 + ((Z) - oz + 1)) * 18) + ((Y) - y0 + 1), (X), (Y), (Z))
 
+    unsigned char grassMask[16 * 16] = {};
+    unsigned int  grassCache[16 * 16];
+    unsigned char folMask[16 * 16] = {};
+    unsigned int  folCache[16 * 16];
+    const long bSeed = worldSeed();
+    auto colGrass = [&](int lx_, int lz_, int gx_, int gz_) -> unsigned int {
+        int k = (lx_ << 4) | lz_;
+        if (!grassMask[k]) { grassMask[k] = 1; grassCache[k] = biomeGrassColorAt(bSeed, gx_, gz_); }
+        return grassCache[k];
+    };
+    auto colFol = [&](int lx_, int lz_, int gx_, int gz_) -> unsigned int {
+        int k = (lx_ << 4) | lz_;
+        if (!folMask[k]) { folMask[k] = 1; folCache[k] = biomeFoliageColorAt(bSeed, gx_, gz_); }
+        return folCache[k];
+    };
+
     for (int lx = 0; lx < CHUNK_SX; lx++)
     for (int lz = 0; lz < CHUNK_SZ; lz++)
     for (int y = y0; y < y1; y++) {
@@ -395,7 +413,11 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
 
         if (layer == 3 && isCrossShaped(id)) {
             if (out && n + 24 > cap) return -1;
-            if (out) emitCross(out, n, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[LLB(gx, y, gz)]);
+            if (out) {
+                unsigned char bd = worldData(w, gx, y, gz);
+                unsigned int ct = (id == BLOCK_REEDS || (id == BLOCK_TALLGRASS && bd != TG_DEAD_SHRUB)) ? colGrass(lx, lz, gx, gz) : 0u;
+                emitCross(out, n, gx, y, gz, id, bd, g_lightmapColor[LLB(gx, y, gz)], true, ct);
+            }
             n += 24;
             continue;
         }
@@ -494,7 +516,7 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
         if (layer == 3 && id == BLOCK_GRASS && LCB(gx, y + 1, gz) != BLOCK_TOPSNOW) {
             if (out && n + 24 > cap) return -1;
             static const int gtri[6] = { 0, 1, 2, 2, 3, 0 };
-            const unsigned int GRASS_TINT = 0xFF6BBD7Cu;
+            const unsigned int GRASS_TINT = colGrass(lx, lz, gx, gz);
             const float ou0 = 6 * TILE_UV, ov0 = 2 * TILE_UV;
 
             const float TE = TILE_UV / 128.0f, TILE_INNER = TILE_UV - 2.0f * TE;
@@ -556,6 +578,8 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
                 int col, row; unsigned int tint;
                 if (blockData < 0) blockData = worldData(w, gx, y, gz);
                 tileForBlock(id, (unsigned char)blockData, f, &col, &row, &tint);
+                if (id == BLOCK_GRASS && f == F_TOP) tint = colGrass(lx, lz, gx, gz);
+                else if (id == BLOCK_LEAVES) { int lt = blockData & LEAF_TYPE_MASK; if (lt == LEAF_OAK || lt == LEAF_JUNGLE) tint = colFol(lx, lz, gx, gz); }
                 if (id == BLOCK_GRASS && LCB(gx, y + 1, gz) == BLOCK_TOPSNOW) {
                     if (f != F_TOP && f != F_DOWN) { col = 4; row = 4; tint = 0xFFFFFFFFu; }
                 }
@@ -663,6 +687,22 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
 
     const float TE = TILE_UV / 128.0f, TILE_INNER = TILE_UV - 2.0f * TE;
 
+    unsigned char grassMask[16 * 16] = {};
+    unsigned int  grassCache[16 * 16];
+    unsigned char folMask[16 * 16] = {};
+    unsigned int  folCache[16 * 16];
+    const long bSeed = worldSeed();
+    auto colGrass = [&](int lx_, int lz_, int gx_, int gz_) -> unsigned int {
+        int k = (lx_ << 4) | lz_;
+        if (!grassMask[k]) { grassMask[k] = 1; grassCache[k] = biomeGrassColorAt(bSeed, gx_, gz_); }
+        return grassCache[k];
+    };
+    auto colFol = [&](int lx_, int lz_, int gx_, int gz_) -> unsigned int {
+        int k = (lx_ << 4) | lz_;
+        if (!folMask[k]) { folMask[k] = 1; folCache[k] = biomeFoliageColorAt(bSeed, gx_, gz_); }
+        return folCache[k];
+    };
+
     for (int lx = 0; lx < CHUNK_SX; lx++)
     for (int lz = 0; lz < CHUNK_SZ; lz++)
     for (int y = y0; y < y1; y++) {
@@ -704,11 +744,14 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
             case BLOCK_FLOWER: case BLOCK_ROSE:
             case BLOCK_MUSHROOM_BROWN: case BLOCK_MUSHROOM_RED:
             case BLOCK_REEDS: case BLOCK_SAPLING:
-            case BLOCK_TALLGRASS: case BLOCK_COBWEB:
+            case BLOCK_TALLGRASS: case BLOCK_COBWEB: {
                 if (!sinkReserve(&sk, 3, 24)) return -1;
-                emitCross(sk.buf[3], nn, gx, y, gz, id, worldData(w, gx, y, gz), g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)]);
+                unsigned char bd = worldData(w, gx, y, gz);
+                unsigned int ct = (id == BLOCK_REEDS || (id == BLOCK_TALLGRASS && bd != TG_DEAD_SHRUB)) ? colGrass(lx, lz, gx, gz) : 0u;
+                emitCross(sk.buf[3], nn, gx, y, gz, id, bd, g_lightmapColor[lightPackedLazy(w, llc, base, gx, y, gz)], true, ct);
                 nn += 24;
                 continue;
+            }
 
             case BLOCK_FIRE:
                 if (!sinkReserve(&sk, 3, 60)) return -1;
@@ -821,6 +864,8 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
 
             int col, row; unsigned int tint;
             tileForBlock(id, blockData, f, &col, &row, &tint);
+            if (id == BLOCK_GRASS && f == F_TOP) tint = colGrass(lx, lz, gx, gz);
+            else if (id == BLOCK_LEAVES) { int lt = blockData & LEAF_TYPE_MASK; if (lt == LEAF_OAK || lt == LEAF_JUNGLE) tint = colFol(lx, lz, gx, gz); }
             if (id == BLOCK_GRASS && lc[base + 1] == BLOCK_TOPSNOW) {
                 if (f != F_TOP && f != F_DOWN) { col = 4; row = 4; tint = 0xFFFFFFFFu; }
             }
@@ -872,7 +917,7 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
             }
 
             if (grassSide && f != F_TOP && f != F_DOWN) {
-                const unsigned int GRASS_TINT = 0xFF6BBD7Cu;
+                const unsigned int GRASS_TINT = colGrass(lx, lz, gx, gz);
                 float ou0 = 6 * TILE_UV, ov0 = 2 * TILE_UV;
                 for (int t = 0; t < 6; t++) {
                     int k = tri[t];

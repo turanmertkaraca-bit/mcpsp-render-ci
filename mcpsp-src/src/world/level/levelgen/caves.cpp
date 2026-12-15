@@ -173,3 +173,128 @@ void caveFeature(World* w, long worldSeed, int chunkX, int chunkZ) {
         }
     }
 }
+
+// Java 1.7.10 MapGenRavine port
+static void ravineCarve(World* w, long seed, int xOffs, int zOffs,
+                        float xRav, float yRav, float zRav,
+                        float thickness, float yRot, float xRot,
+                        int step, int dist, float yScale) {
+    HeapRandom hr(seed);
+    Random& random = *hr.r;
+    float xMid = (float)(xOffs * 16 + 8);
+    float zMid = (float)(zOffs * 16 + 8);
+    float yRota = 0.0f, xRota = 0.0f;
+    if (dist <= 0) {
+        int maxDist = 8 * 16 - 16;
+        dist = maxDist - random.nextInt(maxDist / 4);
+    }
+    bool singleStep = false;
+    if (step == -1) { step = dist / 2; singleStep = true; }
+
+    float ledge[128];
+    float f = 1.0f;
+    for (int y = 0; y < 128; y++) {
+        if (y == 0 || random.nextInt(3) == 0) f = 1.0f + random.nextFloat() * random.nextFloat();
+        ledge[y] = f * f;
+    }
+
+    for (; step < dist; step++) {
+        float rad = 1.5f + sinf((float)step * MCPE_PI / (float)dist) * thickness;
+        float yRad = rad * yScale;
+        rad *= random.nextFloat() * 0.25f + 0.75f;
+        yRad *= random.nextFloat() * 0.25f + 0.75f;
+        float xc = cosf(xRot), xs = sinf(xRot);
+        xRav += cosf(yRot) * xc;
+        yRav += xs;
+        zRav += sinf(yRot) * xc;
+        xRot *= 0.7f;
+        xRot += xRota * 0.05f;
+        yRot += yRota * 0.05f;
+        xRota *= 0.8f; yRota *= 0.5f;
+        xRota += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 2.0f;
+        yRota += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 4.0f;
+        if (!singleStep && random.nextInt(4) == 0) continue;
+
+        float xd = xRav - xMid, zd = zRav - zMid;
+        float rem = (float)(dist - step);
+        float rr = (thickness + 2.0f) + 16.0f;
+        if (xd * xd + zd * zd - rem * rem > rr * rr) return;
+
+        if (xRav < xMid - 16.0f - rad * 2.0f || zRav < zMid - 16.0f - rad * 2.0f ||
+            xRav > xMid + 16.0f + rad * 2.0f || zRav > zMid + 16.0f + rad * 2.0f) continue;
+
+        int x0 = (int)floorf(xRav - rad) - xOffs * 16 - 1;
+        int x1 = (int)floorf(xRav + rad) - xOffs * 16 + 1;
+        int y0 = (int)floorf(yRav - yRad) - 1;
+        int y1 = (int)floorf(yRav + yRad) + 1;
+        int z0 = (int)floorf(zRav - rad) - zOffs * 16 - 1;
+        int z1 = (int)floorf(zRav + rad) - zOffs * 16 + 1;
+        if (x0 < 0) x0 = 0; if (x1 > 16) x1 = 16;
+        if (y0 < 1) y0 = 1; if (y1 > 120) y1 = 120;
+        if (z0 < 0) z0 = 0; if (z1 > 16) z1 = 16;
+
+        bool hitWater = false;
+        for (int xx = x0; !hitWater && xx < x1; xx++) {
+            for (int zz = z0; !hitWater && zz < z1; zz++) {
+                for (int yy = y1 + 1; !hitWater && yy >= y0 - 1; yy--) {
+                    if (yy >= 0 && yy < WORLD_H &&
+                        isWaterId(worldBlock(w, xOffs * 16 + xx, yy, zOffs * 16 + zz))) {
+                        hitWater = true;
+                    }
+                    if (yy != y0 - 1 && xx != x0 && xx != x1 - 1 && zz != z0 && zz != z1 - 1) yy = y0;
+                }
+            }
+        }
+        if (hitWater) continue;
+
+        for (int xx = x0; xx < x1; xx++) {
+            float dx = ((float)(xx + xOffs * 16) + 0.5f - xRav) / rad;
+            for (int zz = z0; zz < z1; zz++) {
+                float dz = ((float)(zz + zOffs * 16) + 0.5f - zRav) / rad;
+                if (dx * dx + dz * dz >= 1.0f) continue;
+                bool hasGrass = false;
+                int gx = xOffs * 16 + xx, gz = zOffs * 16 + zz;
+                for (int yy = y1 - 1; yy >= y0; yy--) {
+                    float dy = ((float)yy + 0.5f - yRav) / yRad;
+                    if ((dx * dx + dz * dz) * ledge[yy & 127] + dy * dy / 6.0f < 1.0f) {
+                        unsigned char block = worldBlock(w, gx, yy, gz);
+                        if (block == BLOCK_GRASS) hasGrass = true;
+                        if (block == BLOCK_STONE || block == BLOCK_DIRT || block == BLOCK_GRASS) {
+                            if (yy < 10) {
+                                setBlock(w, gx, yy, gz, BLOCK_LAVA);
+                            } else {
+                                setBlock(w, gx, yy, gz, BLOCK_AIR);
+                                if (hasGrass && worldBlock(w, gx, yy - 1, gz) == BLOCK_DIRT)
+                                    setBlock(w, gx, yy - 1, gz, BLOCK_GRASS);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (singleStep) break;
+    }
+}
+
+void ravineFeature(World* w, long worldSeed, int chunkX, int chunkZ) {
+    HeapRandom hr(worldSeed);
+    Random& random = *hr.r;
+    long xScale = random.nextLong() / 2 * 2 + 1;
+    long zScale = random.nextLong() / 2 * 2 + 1;
+    const int r = 8;
+    for (int x = chunkX - r; x <= chunkX + r; x++) {
+        for (int z = chunkZ - r; z <= chunkZ + r; z++) {
+            random.setSeed((x * xScale + z * zScale) ^ (worldSeed ^ 0x51A7F9D3L));
+            if (random.nextInt(50) == 0) {
+                float xRav = (float)(x * 16 + random.nextInt(16));
+                float yRav = (float)(random.nextInt(random.nextInt(40) + 8) + 20);
+                float zRav = (float)(z * 16 + random.nextInt(16));
+                float yRot = random.nextFloat() * MCPE_PI * 2.0f;
+                float xRot = ((random.nextFloat() - 0.5f) * 2.0f) / 8.0f;
+                float thickness = (random.nextFloat() * 2.0f + random.nextFloat()) * 2.0f;
+                ravineCarve(w, random.nextLong(), chunkX, chunkZ, xRav, yRav, zRav,
+                            thickness, yRot, xRot, 0, 0, 3.0f);
+            }
+        }
+    }
+}

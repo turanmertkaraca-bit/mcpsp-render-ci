@@ -14,11 +14,9 @@ struct World;
 struct McpeGen {
     Random random;
     Random rndTemp, rndDownfall, rndNoise;
-
     PerlinNoise lperlinNoise1, lperlinNoise2, perlinNoise1, perlinNoise2, perlinNoise3,
                 scaleNoise, depthNoise, forestNoise;
     PerlinNoise temperatureMap, downfallMap, noiseMap;
-
     Random rndSky;
     PerlinNoise skyBottom0, skyBottom1;
     bool mSky;
@@ -28,6 +26,7 @@ struct McpeGen {
     float *rawTemp, *rawDownfall, *rawNoise;
     float *hTemp, *hDown, *hNoise;
     float mTemp[16 * 16], mDownfall[16 * 16];
+    unsigned char mBiome[16 * 16];
     float sandBuffer[16 * 16], gravelBuffer[16 * 16], depthBuffer[16 * 16];
     long  worldSeed;
 
@@ -36,12 +35,11 @@ struct McpeGen {
 
     void computeBiome(int chunkX, int chunkZ);
     float* getHeights(int x, int y, int z, int xSize, int ySize, int zSize);
+    int sampleHeightAt(int wx, int wz);
     void prepareChunk(World* w, int chunkX, int chunkZ);
     void prepareSkyChunk(World* w, int chunkX, int chunkZ);
     void buildSurfacesChunk(World* w, int chunkX, int chunkZ);
-
     bool postProcessPhase(World* w, int chunkX, int chunkZ, int phase);
     int mPhaseBiome;
 };
-
 #endif

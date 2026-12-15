@@ -61,6 +61,7 @@ static_assert((DEAD_BTN_Y + DEAD_BTN_H) * UI_SCALE <= UI_HINTS_Y,
 void deadScreenOpen() {
 
     extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen;
+    if (g_chestOpen) chestClose();
     inventorySurvivalClose(false);
     g_craftOpen = g_armorOpen = g_furnaceOpen = false;
     chestClose();

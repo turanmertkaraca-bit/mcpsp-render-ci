@@ -84,8 +84,11 @@ bool PigZombie::hurt(Entity* source, int damage) {
 }
 
 void PigZombie::dropDeathLoot() {
-    int count = sharedRandom.nextInt(2);
-    for (int i = 0; i < count; i++) spawnAtLocation(ITEM_GOLD_INGOT, 1);
+    int rf = sharedRandom.nextInt(2);
+    for (int i = 0; i < rf; i++) spawnAtLocation(ITEM_ROTTEN_FLESH, 1);
+    int gn = sharedRandom.nextInt(2);
+    for (int i = 0; i < gn; i++) spawnAtLocation(ITEM_GOLD_NUGGET, 1);
+    if (sharedRandom.nextInt(40) == 0) spawnAtLocation(ITEM_GOLD_INGOT, 1);
 }
 
 void PigZombie::addAdditonalSaveData(CompoundTag* tag) {

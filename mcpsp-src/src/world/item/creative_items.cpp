@@ -169,6 +169,12 @@ const CreativeEntry kItems[] = {
     { ITEM_BONEMEAL, 1, 0x5 }, { ITEM_BONEMEAL, 1, 0xD }, { ITEM_BONEMEAL, 1, 0x9 }, { ITEM_BONEMEAL, 1, 0x3 },
     { ITEM_BONEMEAL, 1, 0xB }, { ITEM_BONEMEAL, 1, 0xA }, { ITEM_BONEMEAL, 1, 0x2 }, { ITEM_BONEMEAL, 1, 0x6 },
 
+    { ITEM_GOLDEN_APPLE,        1, 0 },
+    { ITEM_COOKIE,              1, 0 },
+    { ITEM_EMERALD,             1, 0 },
+    { ITEM_GOLD_NUGGET,         1, 0 },
+    { ITEM_ROTTEN_FLESH,        1, 0 },
+    { ITEM_SPIDER_EYE,          1, 0 },
     { ITEM_CAMERA,              1, 0 },
 
     { ITEM_SPAWN_EGG,           1, EntityTypes::IdZombie },

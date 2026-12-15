@@ -246,7 +246,7 @@ void chestOpen(ChestTileEntity* ce) {
     s_chest = ce;
     s_cx = ce->x; s_cy = ce->y; s_cz = ce->z;
     ce->startOpen();
-    s_pane = 0;
+    s_pane = 1;
     s_cursor[0] = s_cursor[1] = 0;
     g_chestOpen = true;
     soundPlay("random.click", 1.0f, 1.0f);
@@ -289,37 +289,44 @@ void ChestScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int h
     const int n = paneSize(pane);
     const int before = pane * 1000 + cur;
 
-    // Movement stays inside the current pane; only a push past an outer edge hops
-    // to the other one, and the hop keeps the row so the cursor lands opposite
-    // where it left. LEFT therefore exits the chest (which sits above) into the
-    // player block, and RIGHT exits the player block back into the chest -- the
-    // same pairing the old 3-wide grid had, but on the panel's real 9 columns.
-    const int row = cur / cols;
-    bool hop = false;
-    if (pressed & PSP_CTRL_LEFT) {
-        if (cur % cols > 0) cur--;
-        else if (s_pane == 1) hop = true;
-    }
-    if (pressed & PSP_CTRL_RIGHT) {
-        if (cur % cols < cols - 1 && cur + 1 < n) cur++;
-        else if (s_pane == 0) hop = true;
-    }
-    if ((pressed & PSP_CTRL_UP)   && cur >= cols)    cur -= cols;
-    if ((pressed & PSP_CTRL_DOWN) && cur + cols < n) cur += cols;
+    // Intuitive 1.7.10 spatial navigation: UP from the top player-inventory row
+    // enters the bottom chest row at the matching column, and DOWN from the
+    // bottom chest row returns to the top player-inventory row.
+    const int col = cur % cols;
+    if (pressed & PSP_CTRL_LEFT)  { if (col > 0) cur--; }
+    if (pressed & PSP_CTRL_RIGHT) { if (col < cols - 1 && cur + 1 < n) cur++; }
 
-    if (cur < 0) cur = 0;
-    if (cur >= n) cur = n - 1;
-    s_cursor[s_pane] = cur;
+    bool crossed = false;
+    if (pressed & PSP_CTRL_UP) {
+        if (cur >= cols) {
+            cur -= cols;
+        } else if (s_pane == 0) {
+            s_pane = 1;
+            const int m = paneSize(1);
+            int land = (chestRows() - 1) * cols + col;
+            if (land >= m) land = m - 1;
+            if (land < 0)  land = 0;
+            s_cursor[1] = land;
+            crossed = true;
+        }
+    } else if (pressed & PSP_CTRL_DOWN) {
+        if (cur + cols < n) {
+            cur += cols;
+        } else if (s_pane == 1) {
+            s_pane = 0;
+            const int m = paneSize(0);
+            int land = col;
+            if (land >= m) land = m - 1;
+            if (land < 0)  land = 0;
+            s_cursor[0] = land;
+            crossed = true;
+        }
+    }
 
-    if (hop) {
-        s_pane = 1 - s_pane;
-        const int m = paneSize(s_pane);
-        // Enter the new pane from the side we came in from: a LEFT hop lands on
-        // its last column, a RIGHT hop on its first, both on the same row.
-        int land = row * cols + ((pressed & PSP_CTRL_LEFT) ? cols - 1 : 0);
-        if (land >= m) land = m - 1;
-        if (land < 0)  land = 0;
-        s_cursor[s_pane] = land;
+    if (!crossed) {
+        if (cur < 0) cur = 0;
+        if (cur >= n) cur = n - 1;
+        s_cursor[s_pane] = cur;
     }
 
     const int curKey = s_pane * 1000 + s_cursor[s_pane];
@@ -334,7 +341,7 @@ void ChestScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int h
         s_charge.reset();
     }
 
-    bool charging = (held & PSP_CTRL_CROSS) && !g_level.player->inventory->isCreative();
+    bool charging = (held & PSP_CTRL_CROSS);
     if (int move = holdChargeUpdate(s_charge, curKey, count, charging)) moveAcross(move);
 
     if (before != s_pane * 1000 + s_cursor[s_pane])

@@ -271,6 +271,7 @@ int itemBuildFlatMesh(short id, unsigned char data, ChunkVertex* out, int bowSta
         sx = (icon & 31) * 16.0f;
         sy = (27 + (icon >> 5)) * 16.0f;
         tex_w = 512.0f; tex_h = 512.0f;
+        tileTint = itemFlatTint(id, data);
     } else {
         int i = getGuiBlockIcon(id, data);
         if (i >= 128) {
@@ -389,6 +390,7 @@ const Texture* itemFlatIconUV(short id, unsigned char data,
         if (icon < 0) return 0;
         float sx = (icon & 31) * 16.0f, sy = (27 + (icon >> 5)) * 16.0f;
 
+        if (tint) *tint = itemFlatTint(id, data);
         *u0 = (sx + 0.5f) / 512.0f; *v0 = (sy + 0.5f) / 512.0f;
         *u1 = (sx + 15.5f) / 512.0f; *v1 = (sy + 15.5f) / 512.0f;
         return &g_guiBlocks;

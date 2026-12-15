@@ -116,7 +116,9 @@ void Item::initItems() {
     // saturation modifier to 0.6F. Every pair below is the literal constructor
     // call from 1.7.10 Item.java / ItemFood.java.
     new FoodItem(ITEM_APPLE,           4, 0.3f,  false, ic(10, 0));
+    (new FoodItem(ITEM_GOLDEN_APPLE,   4, 1.2f,  false, ic(11, 0)))->setAlwaysEdible();
     new FoodItem(ITEM_BREAD,           5, 0.6f,  false, ic(9,  2));
+    new FoodItem(ITEM_COOKIE,          2, 0.1f,  false, ic(12, 5));
     new BowlFoodItem(ITEM_MUSHROOM_STEW, 6, 0.6f,        ic(8,  4));
     new FoodItem(ITEM_PORKCHOP_RAW,    3, 0.3f,  true,  ic(7,  5));
     new FoodItem(ITEM_PORKCHOP_COOKED, 8, 0.8f,  true,  ic(8,  5));
@@ -125,6 +127,8 @@ void Item::initItems() {
     new FoodItem(ITEM_BEEF_COOKED,     8, 0.8f,  true,  ic(10, 6));
     new FoodItem(ITEM_CHICKEN_RAW,     2, 0.3f,  true,  ic(9,  7));
     new FoodItem(ITEM_CHICKEN_COOKED,  6, 0.6f,  true,  ic(10, 7));
+    new FoodItem(ITEM_ROTTEN_FLESH,    4, 0.1f,  true,  ic(11, 5));
+    new FoodItem(ITEM_SPIDER_EYE,      2, 0.8f,  false, ic(11, 8));
 
     // SeedFoodItem is this port's carrot/potato-plantable variant; 1.7.10's
     // ItemSeedFood extends ItemFood with the same nutrition/saturation pair.
@@ -141,6 +145,8 @@ void Item::initItems() {
     new SimpleItem(ITEM_DIAMOND,        ic(7, 3));
     new SimpleItem(ITEM_IRON_INGOT,     ic(7, 1));
     new SimpleItem(ITEM_GOLD_INGOT,     ic(7, 2));
+    new SimpleItem(ITEM_GOLD_NUGGET,    ic(12, 7));
+    new SimpleItem(ITEM_EMERALD,        ic(10, 11));
     new SimpleItem(ITEM_STICK,          ic(5, 3), 64, 0, true);
     new SimpleItem(ITEM_BOWL,           ic(7, 4));
     new SimpleItem(ITEM_STRING,         ic(8, 0));
@@ -252,6 +258,7 @@ void Item::initItems() {
             { BLOCK_NETHER_REACTOR, 1 },
 
             { ITEM_DIAMOND, 8 }, { ITEM_IRON_INGOT, 8 }, { ITEM_GOLD_INGOT, 8 },
+            { ITEM_GOLD_NUGGET, 8 }, { ITEM_EMERALD, 8 },
             { ITEM_PAPER, 8 }, { ITEM_BOOK, 8 }, { ITEM_PAINTING, 8 }, { ITEM_SIGN, 8 },
             { ITEM_SNOWBALL, 8 }, { ITEM_BONEMEAL, 8 },
             { ITEM_REDSTONE, 8 },
@@ -307,6 +314,8 @@ void Item::initItems() {
             { ITEM_SHOVEL_IRON, 3 }, { ITEM_PICKAXE_IRON, 3 }, { ITEM_HATCHET_IRON, 3 },
             { ITEM_FLINT_AND_STEEL, 3 }, { ITEM_APPLE, 4 }, { ITEM_BOW, 3 }, { ITEM_ARROW, 4 },
             { ITEM_COAL, 4 }, { ITEM_DIAMOND, 4 }, { ITEM_IRON_INGOT, 4 }, { ITEM_GOLD_INGOT, 4 },
+            { ITEM_GOLD_NUGGET, 4 }, { ITEM_EMERALD, 4 }, { ITEM_GOLDEN_APPLE, 4 },
+            { ITEM_COOKIE, 4 }, { ITEM_ROTTEN_FLESH, 4 }, { ITEM_SPIDER_EYE, 4 },
             { ITEM_SWORD_IRON, 3 }, { ITEM_SWORD_WOOD, 3 }, { ITEM_SHOVEL_WOOD, 3 },
             { ITEM_PICKAXE_WOOD, 3 }, { ITEM_HATCHET_WOOD, 3 }, { ITEM_SWORD_STONE, 3 },
             { ITEM_SHOVEL_STONE, 3 }, { ITEM_PICKAXE_STONE, 3 }, { ITEM_HATCHET_STONE, 3 },

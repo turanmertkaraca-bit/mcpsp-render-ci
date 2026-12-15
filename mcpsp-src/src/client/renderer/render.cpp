@@ -13,6 +13,7 @@
 #include "gpu/font.h"
 #include "gpu/sprite.h"
 #include "world/level/world.h"
+#include "world/level/levelgen/biome.h"
 #include "world/level/chunk/chunk_cache.h"
 #include "util/mth.h"
 #include "world/level/level.h"
@@ -211,7 +212,30 @@ static void updateDayColors(float alpha) {
     float fb = c * 2.0f + 0.5f;
     if (fb < 0.0f) fb = 0.0f;
     if (fb > 1.0f) fb = 1.0f;
-    g_skyDomeColorNow = scaleABGR(SKY_DOME_COLOR, sb, sb, sb);
+    unsigned int baseSky = SKY_DOME_COLOR;
+    if (g_worldBuilt) {
+        static float s_skyR = 121.0f, s_skyG = 167.0f, s_skyB = 255.0f;
+        static long  s_skySeed = -1;
+        static bool  s_skyInit = false;
+        long sd = worldSeed();
+        unsigned int target = biomeSkyTintAt(sd, (int)floorf(g_camX), (int)floorf(g_camZ));
+        float tr = (float)( target        & 0xFF);
+        float tg = (float)((target >>  8) & 0xFF);
+        float tb = (float)((target >> 16) & 0xFF);
+        if (!s_skyInit || s_skySeed != sd) {
+            s_skyR = tr; s_skyG = tg; s_skyB = tb;
+            s_skySeed = sd; s_skyInit = true;
+        } else {
+            s_skyR += (tr - s_skyR) * 0.04f;
+            s_skyG += (tg - s_skyG) * 0.04f;
+            s_skyB += (tb - s_skyB) * 0.04f;
+        }
+        unsigned int ir = (unsigned int)(s_skyR + 0.5f); if (ir > 255) ir = 255;
+        unsigned int ig = (unsigned int)(s_skyG + 0.5f); if (ig > 255) ig = 255;
+        unsigned int ib = (unsigned int)(s_skyB + 0.5f); if (ib > 255) ib = 255;
+        baseSky = 0xFF000000u | (ib << 16) | (ig << 8) | ir;
+    }
+    g_skyDomeColorNow = scaleABGR(baseSky, sb, sb, sb);
     g_skyColorNow     = scaleABGR(SKY_COLOR, fb*0.94f+0.06f, fb*0.94f+0.06f, fb*0.91f+0.09f);
     g_cloudColorNow   = scaleABGR(0xCCFFFFFFu, fb*0.90f+0.10f, fb*0.90f+0.10f, fb*0.85f+0.15f);
 
@@ -916,7 +940,8 @@ static void renderCloudPass(float a, float px, float py, float pz) {
     float cloudFogNear = distToCloud * 0.8f;
     if (cloudFogNear < 32.0f) cloudFogNear = 32.0f;
 
-    sceGuFog(cloudFogNear, fancy ? 280.0f : distToCloud + 64.0f, g_clearColorNow);
+    float fastCloudFar = distToCloud + 140.0f; if (fastCloudFar > 260.0f) fastCloudFar = 260.0f;
+    sceGuFog(cloudFogNear, fancy ? 280.0f : fastCloudFar, g_clearColorNow);
 
     if (fancy) renderCloudsFancy(a, px, py, pz);
     else       renderCloudsFast(a, px, py, pz);
@@ -1155,7 +1180,7 @@ static void renderSelectionOutline(float ex, float ey, float ez) {
 
     {
         const float GROW = 0.002f;
-        const unsigned int COL = 0xFF000000u;
+        const unsigned int COL = 0x66000000u;
 
         static const unsigned char EDGE[12][2] = {
             {0,1},{1,3},{3,2},{2,0},
@@ -1246,7 +1271,8 @@ static void renderSelectionOutline(float ex, float ey, float ez) {
 
         if (n > 0) {
             sceGuDisable(GU_TEXTURE_2D);
-            sceGuDisable(GU_BLEND);
+            sceGuEnable(GU_BLEND);
+            sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
             sceGuDisable(GU_CULL_FACE);
             sceGuDepthMask(GU_TRUE);
             sceGuDepthOffset(80);
@@ -1259,6 +1285,7 @@ static void renderSelectionOutline(float ex, float ey, float ez) {
             sceGuDepthOffset(0);
             sceGuDepthMask(GU_FALSE);
             sceGuEnable(GU_CULL_FACE);
+            sceGuDisable(GU_BLEND);
         }
     }
 
@@ -1930,7 +1957,7 @@ void gameRender(MenuState& s) {
             sceGumPerspective(fov, (float)GU_SCR_WIDTH / (float)GU_SCR_HEIGHT, 6.0f, lodFar + 64.0f);
             sceGumMatrixMode(GU_MODEL);
 
-            sceGuFog(lodFar * 0.62f, lodFar, g_skyColorNow);
+            sceGuFog(lodFar * 0.56f, lodFar * 0.96f, g_skyColorNow);
             lodHorizonDraw(&g_world, px0, py0, pz0, ifx, ifz, fov, vdEff, lodFar);
 
             /* Clear only depth so real full-detail chunks cleanly overwrite LOD overlap */
@@ -1941,7 +1968,7 @@ void gameRender(MenuState& s) {
             sceGumPopMatrix();
             sceGumMatrixMode(GU_MODEL);
 
-            /* Restore terrain texture & state after untextured LOD pass */
+            /* Restore terrain texture & alpha-test state after textured mipmapped LOD pass */
             if (g_haveTerrain) {
                 if (g_noMipmap) textureBindNoMip(&g_terrain);
                 else            textureBind(&g_terrain);
@@ -1949,7 +1976,7 @@ void gameRender(MenuState& s) {
             sceGuEnable(GU_ALPHA_TEST);
             sceGuAlphaFunc(GU_GREATER, 0, 0xff);
             sceGuDisable(GU_BLEND);
-            SET_WORLD_FOG(lodFar * 0.62f, lodFar, g_skyColorNow);
+            SET_WORLD_FOG(lodFar * 0.56f, lodFar * 0.96f, g_skyColorNow);
         } else {
             /* Java EntityRenderer.setupFog(): glFogStart(farPlaneDistance * 0.75F),
              * glFogEnd(farPlaneDistance). */
@@ -1996,7 +2023,7 @@ void gameRender(MenuState& s) {
     if (isWaterId(eyeBlk)) sceGuFrontFace(GU_CW);
 
     profBegin(PROF_WATER);
-    worldDrawWater(&g_world, px0, py0, pz0, g_viewDist);
+    worldDrawWater(&g_world, px0, py0, pz0, vdEff);
     profEnd(PROF_WATER);
     if (isWaterId(eyeBlk)) sceGuFrontFace(GU_CCW);
 
@@ -2014,9 +2041,13 @@ void gameRender(MenuState& s) {
     loadWorldView(ex, ey, ez, ctrX, ctrY, ctrZ, roll, 0.0f, 0.0f, 0.0f);
 
     extern int g_thirdPerson;
+    extern bool g_deadScreen;
+    const bool anyScreenOpen = g_invOpen || g_craftOpen || g_armorOpen ||
+                               g_furnaceOpen || g_chestOpen || g_deadScreen;
 
     if (!g_thirdPerson && g_level.player && g_level.player->health > 0 &&
-        !g_level.player->isSleeping() && !g_photoPending && !g_hideGui) {
+        !g_level.player->isSleeping() && !g_photoPending && !g_hideGui &&
+        !anyScreenOpen) {
         itemHandDraw(a, bs, bc);
     }
 
@@ -2046,9 +2077,8 @@ void gameRender(MenuState& s) {
 
     if (g_worldBuilt && !g_photoPending && !g_hideGui) {
         if (g_invOpen) inventoryDraw(s);
-        // The PC inventory panel already contains its own hotbar row, so the
-        // HUD hotbar must not be drawn on top of it (it was covering the panel's
-        // bottom third, including the armour column and the model box).
-        if (!g_invOpen) hotbarDraw(s);
+        // Hide the HUD hotbar whenever the inventory or any container/death overlay
+        // is open so it never bleeds behind translucent or full-height panels.
+        if (!anyScreenOpen) hotbarDraw(s);
     }
 }

@@ -52,8 +52,9 @@ void Zombie::aiStep() {
 int Zombie::getEntityTypeId() const { return EntityTypes::IdZombie; }
 
 void Zombie::dropDeathLoot() {
-    if (sharedRandom.nextInt(4) == 0) spawnAtLocation(ITEM_FEATHER, 1);
-
+    int n = sharedRandom.nextInt(3);
+    for (int i = 0; i < n; i++) spawnAtLocation(ITEM_ROTTEN_FLESH, 1);
+    if (sharedRandom.nextInt(40) == 0) spawnAtLocation(ITEM_IRON_INGOT, 1);
     if (sharedRandom.nextInt(40) == 0) spawnAtLocation(ITEM_CARROT, 1);
     if (sharedRandom.nextInt(40) == 0) spawnAtLocation(ITEM_POTATO, 1);
 }

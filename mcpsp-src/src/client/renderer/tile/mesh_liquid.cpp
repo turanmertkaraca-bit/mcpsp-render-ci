@@ -1,6 +1,7 @@
 
 #include "world/level/chunk/chunk.h"
 #include "world/level/world.h"
+#include "world/level/levelgen/biome.h"
 
 #include <math.h>
 
@@ -118,6 +119,7 @@ int emitLiquid(const World* w, int gx, int y, int gz, unsigned char id, ChunkVer
         }
 
         tileForBlock(id, 0, f, &col, &row, &tint);
+        if (isWaterId(id)) tint = biomeWaterColorAt(worldSeed(), gx, gz);
         float u0 = col * TILE_UV;
         float v0 = row * TILE_UV;
         float u1 = u0 + TILE_UV;

@@ -659,7 +659,7 @@ void buildBlacksmith(StructureSink* s, int localX, int localZ, int mode,
     {
         const int cx = v.worldX(5, 5), cy = v.worldY(1), cz = v.worldZ(5, 5);
         structurePut(s, cx, cy, cz, BLOCK_CHEST, v.rotDir25(3));
-        structureLootAt(s, cx, cy, cz, STRUCT_LOOT_DUNGEON, worldSeed);
+        structureLootAt(s, cx, cy, cz, STRUCT_LOOT_BLACKSMITH, worldSeed);
     }
 
     v.placeRaw(BLOCK_TORCH, v.torchFacing(1, 3, 0, 3), 1, 3, 3);

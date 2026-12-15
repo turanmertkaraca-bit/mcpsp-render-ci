@@ -51,6 +51,7 @@ extern Texture g_terrain;
 extern bool    g_haveTerrain;
 extern Texture g_guiBlocks;
 extern bool    g_haveGuiBlocks;
+extern bool    g_deadScreen;
 
 // The single GUI scale for the whole HUD.  See hud.h for the rationale.
 //
@@ -465,6 +466,19 @@ int itemFlatIcon(short id, unsigned char data) {
 // those, where a light or mid-grey placeholder would have been near-invisible on
 // one of them. Drawing a plausible-but-wrong shape instead was rejected: no such
 // art exists, and an invisible defect is the thing being removed here.
+unsigned int itemFlatTint(short id, unsigned char data) {
+    (void)data;
+    switch (id) {
+        case ITEM_GOLDEN_APPLE: return 0xFF2AD8FFu;
+        case ITEM_COOKIE:       return 0xFF4499CCu;
+        case ITEM_ROTTEN_FLESH: return 0xFF50AA68u;
+        case ITEM_GOLD_NUGGET:  return 0xFF55EEFFu;
+        case ITEM_SPIDER_EYE:   return 0xFF7722CCu;
+        case ITEM_EMERALD:      return 0xFF38FF38u;
+        default: return 0xFFFFFFFFu;
+    }
+}
+
 void drawFlatIcon(int icon, float x, float y, float sizePx, unsigned int tint) {
     if (!g_haveGuiBlocks) return;
     if (icon < 0 || icon >= II_FLAT_CELLS) {
@@ -498,7 +512,7 @@ void drawBlockIcon(short id, unsigned char data, float x, float y, float sizePx,
         }
         // itemFlatIcon() never returns a blank cell for an in-range item, so
         // there is nothing left to test here.
-        drawFlatIcon(itemFlatIcon(id, data), x, y, sizePx, colorTint);
+        drawFlatIcon(itemFlatIcon(id, data), x, y, sizePx, eggMul(itemFlatTint(id, data), colorTint));
         return;
     }
     int i = getGuiBlockIcon(id, data);
@@ -590,7 +604,9 @@ const char* getBlockName(short id, unsigned char data) {
             case ITEM_BOOTS_GOLD: return "Golden Boots";
 
             case ITEM_APPLE: return "Apple";
+            case ITEM_GOLDEN_APPLE: return "Golden Apple";
             case ITEM_BREAD: return "Bread";
+            case ITEM_COOKIE: return "Cookie";
             case ITEM_MUSHROOM_STEW: return "Mushroom Stew";
             case ITEM_PORKCHOP_RAW: return "Raw Porkchop";
             case ITEM_PORKCHOP_COOKED: return "Cooked Porkchop";
@@ -599,6 +615,8 @@ const char* getBlockName(short id, unsigned char data) {
             case ITEM_BEEF_COOKED: return "Steak";
             case ITEM_CHICKEN_RAW: return "Raw Chicken";
             case ITEM_CHICKEN_COOKED: return "Cooked Chicken";
+            case ITEM_ROTTEN_FLESH: return "Rotten Flesh";
+            case ITEM_SPIDER_EYE: return "Spider Eye";
             case ITEM_CARROT: return "Carrot";
             case ITEM_POTATO: return "Potato";
             case ITEM_POTATO_BAKED: return "Baked Potato";
@@ -612,6 +630,8 @@ const char* getBlockName(short id, unsigned char data) {
             case ITEM_DIAMOND: return "Diamond";
             case ITEM_IRON_INGOT: return "Iron Ingot";
             case ITEM_GOLD_INGOT: return "Gold Ingot";
+            case ITEM_GOLD_NUGGET: return "Gold Nugget";
+            case ITEM_EMERALD: return "Emerald";
             case ITEM_STICK: return "Stick";
             case ITEM_BOWL: return "Bowl";
             case ITEM_STRING: return "String";
@@ -1424,7 +1444,7 @@ void hotbarDraw(MenuState& s) {
         }
     }
 
-    if (!g_invOpen && s.haveGui && !g_thirdPerson) {
+    if (!screenUp && !g_deadScreen && s.haveGui && !g_thirdPerson) {
         sceGuBlendFunc(GU_ADD, GU_ONE_MINUS_OTHER_COLOR, GU_ONE_MINUS_OTHER_COLOR, 0, 0);
         textureBind(&s.guiAtlas);
         float cx = 240.0f - 8.0f * HUD_S;
@@ -1603,8 +1623,7 @@ void gameHintsDraw(MenuState& s) {
     } else if (g_chestOpen) {
 
         bool take = chestCursorOnChest();
-        if (!g_level.player->inventory->isCreative())
-            h[n++] = menuFaceHint(true, take ? "Take" : "Move");
+        h[n++] = menuFaceHint(true, take ? "Take" : "Move");
         h[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Quick Move" };
         h[n++] = (ButtonHint){ BTN_ICON_SQUARE,   PSP_CTRL_SQUARE,
                                take ? "Take Half" : "Move Half" };

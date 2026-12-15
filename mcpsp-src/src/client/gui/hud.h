@@ -41,6 +41,7 @@ const char* getBlockName(short id, unsigned char data);
 const char* getBlockDescription(short id, unsigned char data);
 
 int  itemFlatIcon(short id, unsigned char data);
+unsigned int itemFlatTint(short id, unsigned char data);
 void drawFlatIcon(int icon, float x, float y, float sizePx, unsigned int tint);
 
 void hudChatMessage(const char* msg);

@@ -120,7 +120,6 @@ void structureDesertTemple(StructureSink& s, unsigned int worldSeed, int chunkX,
     const int cellX = (chunkX >= 0 ? chunkX / 6 : -(((-chunkX) + 5) / 6));
     const int cellZ = (chunkZ >= 0 ? chunkZ / 6 : -(((-chunkZ) + 5) / 6));
     Random rng((long)structureMixSeed(worldSeed, STRUCT_KIND_TEMPLE, cellX, cellZ));
-    if (rng.nextInt(3) != 0) { g_structureSkipped++; return; }
 
     const int cx0 = cellX * 6 + 3;
     const int cz0 = cellZ * 6 + 3;
@@ -131,17 +130,25 @@ void structureDesertTemple(StructureSink& s, unsigned int worldSeed, int chunkX,
     if (chunkZ != centreZ / CHUNK_SZ - 1 && chunkZ != centreZ / CHUNK_SZ) return;
 
     const int x0 = centreX - TEMPLE_HALF, z0 = centreZ - TEMPLE_HALF;
-    if (!templeSiteOk(s, s.ox, s.oz, CHUNK_SX, CHUNK_SZ)) { g_structureSkipped++; return; }
-
     int base = -1;
-    for (int z = z0; z < z0 + TEMPLE_D; z++)
-    for (int x = x0; x < x0 + TEMPLE_W; x++) {
-        int y = surfaceAt(s, x, z);
-        if (y < 0) continue;
-        if (base < 0 || y < base) base = y;
+    if (s.exactHeight && s.exactSurfKind) {
+        if (rng.nextInt(2) != 0) { g_structureSkipped++; return; }
+        if (s.exactSurfKind(s.world.ctx, centreX, centreZ) != SURF_SANDY) { g_structureSkipped++; return; }
+        int h = s.exactHeight(s.world.ctx, centreX, centreZ);
+        if (h - 1 <= STRUCT_SEA_LEVEL) { g_structureSkipped++; return; }
+        base = h;
+    } else {
+        if (rng.nextInt(3) != 0) { g_structureSkipped++; return; }
+        if (!templeSiteOk(s, s.ox, s.oz, CHUNK_SX, CHUNK_SZ)) { g_structureSkipped++; return; }
+        for (int z = z0; z < z0 + TEMPLE_D; z++)
+        for (int x = x0; x < x0 + TEMPLE_W; x++) {
+            int y = surfaceAt(s, x, z);
+            if (y < 0) continue;
+            if (base < 0 || y < base) base = y;
+        }
+        if (base < 0) return;
+        base += 1;
     }
-    if (base < 0) return;
-    base += 1;
     if (base - 14 < 2 || base + 11 >= CHUNK_SY) return;
 
     TempleComp t;
@@ -364,4 +371,217 @@ void structureDesertTemple(StructureSink& s, unsigned int worldSeed, int chunkX,
         structurePut(&s, wx, wy, wz, BLOCK_CHEST, t.inwardFacing(cx, cz, 10, 10));
         structureLootAt(&s, wx, wy, wz, STRUCT_LOOT_TEMPLE, worldSeed);
     }
+}
+
+
+// ---------------------------------------------------------------------------
+// 1.7.10 Jungle Temple (ComponentScatteredFeaturePieces.JunglePyramid: 12x10x15).
+// Uses cobblestone + deterministic mossy cobblestone walls, 3-tier pyramid
+// step roof, basement stairs, redstone/TNT trap corridor, chiseled puzzle
+// chamber, and 2 loot chests (STRUCT_LOOT_JUNGLE).
+// ---------------------------------------------------------------------------
+void structureJungleTemple(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ) {
+    if (!s.exactHeight || !s.exactSurfKind) return;
+
+    const int cellX = (chunkX >= 0 ? chunkX / 6 : -(((-chunkX) + 5) / 6));
+    const int cellZ = (chunkZ >= 0 ? chunkZ / 6 : -(((-chunkZ) + 5) / 6));
+    Random rng((long)structureMixSeed(worldSeed, STRUCT_KIND_JUNGLE, cellX, cellZ));
+
+    const int cx0 = cellX * 6 + 3;
+    const int cz0 = cellZ * 6 + 3;
+    const int centreX = cx0 * CHUNK_SX;
+    const int centreZ = cz0 * CHUNK_SZ;
+
+    if (chunkX != centreX / CHUNK_SX - 1 && chunkX != centreX / CHUNK_SX) return;
+    if (chunkZ != centreZ / CHUNK_SZ - 1 && chunkZ != centreZ / CHUNK_SZ) return;
+
+    if (rng.nextInt(2) != 0) { g_structureSkipped++; return; }
+    if (s.exactSurfKind(s.world.ctx, centreX, centreZ) != SURF_JUNGLE) { g_structureSkipped++; return; }
+    int h = s.exactHeight(s.world.ctx, centreX, centreZ);
+    if (h - 1 <= STRUCT_SEA_LEVEL) { g_structureSkipped++; return; }
+    if (h - 5 < 2 || h + 11 >= CHUNK_SY) return;
+
+    const int JUNGLE_W = 12, JUNGLE_D = 15;
+    TempleComp t;
+    t.s             = &s;
+    t.minX          = centreX - JUNGLE_W / 2;
+    t.minY          = h;
+    t.minZ          = centreZ - JUNGLE_D / 2;
+    t.maxX          = t.minX + JUNGLE_W - 1;
+    t.maxZ          = t.minZ + JUNGLE_D - 1;
+    t.coordBaseMode = rng.nextInt(4);
+
+    auto wallMat = [&](int lx, int ly, int lz) -> unsigned char {
+        unsigned int m = (unsigned int)(lx * 73856093 ^ ly * 19349663 ^ lz * 83492791) ^ worldSeed;
+        return ((m % 5) < 2) ? BLOCK_MOSSY_COBBLE : BLOCK_COBBLESTONE;
+    };
+
+    // 1. Hollow base & foundation (-3..4) + 3-tier pyramid step roof (4..9)
+    for (int y = -3; y <= 4; y++) {
+        for (int z = 0; z < JUNGLE_D; z++) {
+            for (int x = 0; x < JUNGLE_W; x++) {
+                bool edge = (x == 0 || x == JUNGLE_W - 1 || z == 0 || z == JUNGLE_D - 1 || y == -3 || y == 0 || y == 4);
+                if (y <= 0 && !edge) {
+                    // basement hollow interior on y = -2..-1
+                    t.place(BLOCK_AIR, 0, x, y, z);
+                } else if (edge) {
+                    t.place(wallMat(x, y, z), 0, x, y, z);
+                } else {
+                    t.place(BLOCK_AIR, 0, x, y, z);
+                }
+            }
+        }
+    }
+    for (int z = 0; z < JUNGLE_D; z++)
+        for (int x = 0; x < JUNGLE_W; x++)
+            t.fillDown(BLOCK_COBBLESTONE, 0, x, -3, z);
+
+    // 2. Stepped 3-tier upper shrine roof (y = 5..9)
+    for (int step = 1; step <= 3; step++) {
+        int x0 = step, x1 = JUNGLE_W - 1 - step;
+        int z0 = step * 2, z1 = JUNGLE_D - 1 - step * 2;
+        int y0 = 3 + step * 2 - 1;
+        for (int yy = y0; yy <= y0 + 1; yy++) {
+            for (int z = z0; z <= z1; z++) {
+                for (int x = x0; x <= x1; x++) {
+                    bool shell = (x == x0 || x == x1 || z == z0 || z == z1 || yy == y0 + 1);
+                    t.place(shell ? wallMat(x, yy, z) : BLOCK_AIR, 0, x, yy, z);
+                }
+            }
+        }
+    }
+    // Chiseled stone brick crest & corner pillars
+    for (int y = 1; y <= 3; y++) {
+        t.place(BLOCK_STONE_BRICKS, 3, 2, y, 0);
+        t.place(BLOCK_STONE_BRICKS, 3, JUNGLE_W - 3, y, 0);
+        t.place(BLOCK_STONE_BRICKS, 3, 2, y, JUNGLE_D - 1);
+        t.place(BLOCK_STONE_BRICKS, 3, JUNGLE_W - 3, y, JUNGLE_D - 1);
+    }
+    // Front & rear doorways (x = 5..6, y = 1..3)
+    for (int y = 1; y <= 3; y++) {
+        t.place(BLOCK_AIR, 0, 5, y, 0);
+        t.place(BLOCK_AIR, 0, 6, y, 0);
+        t.place(BLOCK_AIR, 0, 5, y, JUNGLE_D - 1);
+        t.place(BLOCK_AIR, 0, 6, y, JUNGLE_D - 1);
+    }
+
+    // 3. Stairs connecting ground floor (z = 2..5) down into basement (y = -2..0)
+    const unsigned char stS = t.rotStair(2);
+    const unsigned char stN = t.rotStair(3);
+    for (int d = 0; d < 3; d++) {
+        t.place(BLOCK_AIR, 0, 8, 0, 3 + d);
+        t.place(BLOCK_AIR, 0, 9, 0, 3 + d);
+        t.place(BLOCK_STAIRS_COBBLESTONE, stN, 8, -d, 3 + d);
+        t.place(BLOCK_STAIRS_COBBLESTONE, stN, 9, -d, 3 + d);
+    }
+    // Stairs up to upper altar (y = 1..4)
+    for (int u = 1; u <= 4; u++) {
+        t.place(BLOCK_STAIRS_COBBLESTONE, stS, 2, u, 3 + u);
+        if (u == 4) {
+            t.place(BLOCK_AIR, 0, 2, 4, 3 + u);
+            t.place(BLOCK_AIR, 0, 2, 5, 3 + u);
+        }
+    }
+
+    // 4. Basement puzzle chamber & trap corridor
+    t.fill(4, -2, 8, 4, -1, 12, BLOCK_STONE_BRICKS, 3, BLOCK_STONE_BRICKS, 3);
+    t.place(BLOCK_TORCH, 0, 5, -1, 9);
+    t.place(BLOCK_TORCH, 0, 7, -1, 5);
+    t.place(BLOCK_COBWEB, 0, 5, -1, 11);
+    t.place(BLOCK_TNT, 0, 5, -3, 11);
+    t.place(BLOCK_ORE_REDSTONE, 0, 4, -2, 10);
+
+    // 5. Hidden chest + main hallway chest (STRUCT_LOOT_JUNGLE)
+    {
+        const int c1x = t.worldX(2, 11), c1y = t.worldY(-2), c1z = t.worldZ(2, 11);
+        t.place(BLOCK_AIR, 0, 2, -1, 11);
+        structurePut(&s, c1x, c1y, c1z, BLOCK_CHEST, t.inwardFacing(2, 11, 5, 11));
+        structureLootAt(&s, c1x, c1y, c1z, STRUCT_LOOT_JUNGLE, worldSeed);
+
+        const int c2x = t.worldX(9, 11), c2y = t.worldY(-2), c2z = t.worldZ(9, 11);
+        t.place(BLOCK_AIR, 0, 9, -1, 11);
+        structurePut(&s, c2x, c2y, c2z, BLOCK_CHEST, t.inwardFacing(9, 11, 6, 11));
+        structureLootAt(&s, c2x, c2y, c2z, STRUCT_LOOT_JUNGLE, worldSeed);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 1.7.10 Witch Hut (ComponentScatteredFeaturePieces.SwampHut: 7x5x9).
+// Elevated spruce-plank hut on 4 spruce-log corner stilts over swamp ground/water,
+// fence-framed open windows, porch, crafting table, and red mushroom.
+// ---------------------------------------------------------------------------
+void structureWitchHut(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ) {
+    if (!s.exactHeight || !s.exactSurfKind) return;
+
+    const int cellX = (chunkX >= 0 ? chunkX / 6 : -(((-chunkX) + 5) / 6));
+    const int cellZ = (chunkZ >= 0 ? chunkZ / 6 : -(((-chunkZ) + 5) / 6));
+    Random rng((long)structureMixSeed(worldSeed, STRUCT_KIND_WITCH_HUT, cellX, cellZ));
+
+    const int cx0 = cellX * 6 + 3;
+    const int cz0 = cellZ * 6 + 3;
+    const int centreX = cx0 * CHUNK_SX;
+    const int centreZ = cz0 * CHUNK_SZ;
+
+    if (chunkX != centreX / CHUNK_SX - 1 && chunkX != centreX / CHUNK_SX) return;
+    if (chunkZ != centreZ / CHUNK_SZ - 1 && chunkZ != centreZ / CHUNK_SZ) return;
+
+    if (rng.nextInt(2) != 0) { g_structureSkipped++; return; }
+    if (s.exactSurfKind(s.world.ctx, centreX, centreZ) != SURF_SWAMP) { g_structureSkipped++; return; }
+    int h = s.exactHeight(s.world.ctx, centreX, centreZ);
+    if (h < STRUCT_SEA_LEVEL - 2) { g_structureSkipped++; return; }
+    const int base = (h > STRUCT_SEA_LEVEL + 1) ? h + 1 : STRUCT_SEA_LEVEL + 2;
+    if (base + 6 >= CHUNK_SY) return;
+
+    const int HUT_W = 7, HUT_D = 9;
+    const unsigned char LOG_SPRUCE = 1;
+    const unsigned char PLANK_SPRUCE = 1;
+    TempleComp t;
+    t.s             = &s;
+    t.minX          = centreX - HUT_W / 2;
+    t.minY          = base;
+    t.minZ          = centreZ - HUT_D / 2;
+    t.maxX          = t.minX + HUT_W - 1;
+    t.maxZ          = t.minZ + HUT_D - 1;
+    t.coordBaseMode = rng.nextInt(4);
+
+    // 1. Floor (y = 0) & porch (z = 0..1)
+    t.fill(1, 0, 2, 5, 0, 7, BLOCK_PLANKS, PLANK_SPRUCE, BLOCK_PLANKS, PLANK_SPRUCE);
+    t.fill(1, 0, 0, 5, 0, 1, BLOCK_PLANKS, PLANK_SPRUCE, BLOCK_PLANKS, PLANK_SPRUCE);
+    t.fill(1, 1, 2, 5, 3, 7, BLOCK_AIR, 0, BLOCK_AIR, 0);
+
+    // 2. Walls (y = 1..3, x = 1..5, z = 2..7)
+    for (int y = 1; y <= 3; y++) {
+        for (int z = 2; z <= 7; z++) {
+            t.place(BLOCK_PLANKS, PLANK_SPRUCE, 1, y, z);
+            t.place(BLOCK_PLANKS, PLANK_SPRUCE, 5, y, z);
+        }
+        for (int x = 2; x <= 4; x++) {
+            t.place(BLOCK_PLANKS, PLANK_SPRUCE, x, y, 2);
+            t.place(BLOCK_PLANKS, PLANK_SPRUCE, x, y, 7);
+        }
+    }
+    // Spruce log roof overhang & ceiling (y = 4)
+    t.fill(0, 4, 1, 6, 4, 8, BLOCK_LOG, LOG_SPRUCE, BLOCK_PLANKS, PLANK_SPRUCE);
+
+    // 3. 4 corner spruce-log stilts reaching ground
+    static const int STILT_X[4] = { 1, 5, 1, 5 };
+    static const int STILT_Z[4] = { 2, 2, 7, 7 };
+    for (int i = 0; i < 4; i++) {
+        for (int y = 0; y <= 3; y++) t.place(BLOCK_LOG, LOG_SPRUCE, STILT_X[i], y, STILT_Z[i]);
+        t.fillDown(BLOCK_LOG, LOG_SPRUCE, STILT_X[i], 0, STILT_Z[i]);
+    }
+
+    // 4. Doorway (x = 2, z = 2), porch fence & open windows
+    t.place(BLOCK_AIR, 0, 2, 1, 2);
+    t.place(BLOCK_AIR, 0, 2, 2, 2);
+    t.place(BLOCK_FENCE, 0, 1, 1, 0);
+    t.place(BLOCK_FENCE, 0, 5, 1, 0);
+    t.place(BLOCK_FENCE, 0, 1, 2, 4);
+    t.place(BLOCK_FENCE, 0, 5, 2, 4);
+    t.place(BLOCK_AIR, 0, 3, 2, 7);
+
+    // 5. Interior crafting table & flower pot substitute (spruce plank + red mushroom)
+    t.place(BLOCK_CRAFTING_TABLE, 0, 4, 1, 6);
+    t.place(BLOCK_PLANKS, PLANK_SPRUCE, 2, 1, 6);
+    t.place(BLOCK_MUSHROOM_RED, 0, 2, 2, 6);
 }

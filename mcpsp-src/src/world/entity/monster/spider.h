@@ -23,6 +23,7 @@ public:
 protected:
     virtual Entity* findAttackTarget();
     virtual void    checkHurtTarget(Entity* target, float d);
+    virtual void    dropDeathLoot();
     virtual int     getDeathLoot();
 
 private:

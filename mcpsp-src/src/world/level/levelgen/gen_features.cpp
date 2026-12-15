@@ -2,18 +2,10 @@
 #include "world/level/levelgen/structures.h"
 
 const GenFeatureDef kGenFeatures[GEN_FEATURE_COUNT] = {
-
-    { "Generate Caves", false },
-
-    { "Extra Vegetation", false },
-
-    // Structures exist in 1.7 by default, so these default on. They are only
-    // reachable on world types that support gen features at all (Old and Sky;
-    // Flat opts out via LevelSource::supportsGenFeatures()).
+    { "Generate Caves", true },
+    { "Extra Vegetation", true },
     { "Villages", true },
-
     { "Desert Temples", true },
-
     { "Dungeons", true },
 };
 
@@ -40,18 +32,6 @@ void genFeaturesDecorateStructures(World* w, long worldSeed, int genMask,
     if (genFeatureEnabled(genMask, GEN_FEATURE_DUNGEONS)) types |= STRUCT_TYPE_DUNGEON;
     if (!types) return;
 
-    // Two steps, in this order. The block pass writes the chest blocks; the
-    // loot pass then fills them. They cannot be one step, because the chest
-    // contents must not exist until the block is actually in the chunk: the
-    // chunk store is what turns BLOCK_CHEST into a ChestTileEntity (it is an
-    // entity tile, so worldSetBlockAndData -> Tile::onPlace creates it), and a
-    // chest filled before its block exists would be a container with no block.
-    //
-    // This hook is the chunk's post-decoration point: chunk_cache.cpp calls it
-    // at ST_LIGHT, after all four decoration phases and before the light
-    // initialisation, with the chunk resident. Nothing here needs the light
-    // data, and doing it before the light pass means a stocked chest is never
-    // rendered with stale light.
     StructureSink sink;
     if (!structuresGenerateChunk(w, worldSeed, chunkX, chunkZ, types, &sink)) return;
     if (sink.lootN) g_structureChests += (unsigned int)structuresLootApply(w, sink);

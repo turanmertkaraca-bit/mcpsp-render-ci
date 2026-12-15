@@ -475,7 +475,7 @@ void guiOpenSignEditor(SignTileEntity* te) { if (te) signStartEdit(te); }
 void guiOpenFurnace(FurnaceTileEntity* te) { if (te) furnaceOpen(te); }
 void guiOpenChest(ChestTileEntity* te)     { if (te) chestOpen(te); }
 
-bool chestGuiSuppressed() { return g_gameMode && g_gameMode->isCreative(); }
+bool chestGuiSuppressed() { return false; }
 void guiOpenCrafting(bool stonecutter) {
     craftOpen(Recipe::SIZE_3X3, stonecutter ? CRAFT_STONECUTTER : CRAFT_WORKBENCH);
 }

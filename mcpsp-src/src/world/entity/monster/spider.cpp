@@ -23,6 +23,12 @@ void Spider::makeStuckInWeb() {  }
 int Spider::getEntityTypeId() const { return EntityTypes::IdSpider; }
 int Spider::getDeathLoot()          { return ITEM_STRING; }
 
+void Spider::dropDeathLoot() {
+    int n = sharedRandom.nextInt(3);
+    for (int i = 0; i < n; i++) spawnAtLocation(ITEM_STRING, 1);
+    if (sharedRandom.nextInt(3) == 0) spawnAtLocation(ITEM_SPIDER_EYE, 1);
+}
+
 Entity* Spider::findAttackTarget() {
 
     if (getBrightness(1.0f) < 0.5f) return Monster::findAttackTarget();

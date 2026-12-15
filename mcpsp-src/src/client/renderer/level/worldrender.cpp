@@ -256,9 +256,10 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     profEnd(PROF_LIGHT);
     profBegin(PROF_REBUILD);
 
-    static const int MAX_HELD_FRAMES = 12;
+    // Only briefly defer meshing during heavy light floods (max 2 frames) so chunks never freeze
+    static const int MAX_HELD_FRAMES = 2;
     static int s_heldFrames = 0;
-    bool lightSettling = !w->lightQueue.empty() && s_heldFrames < MAX_HELD_FRAMES;
+    bool lightSettling = (w->lightQueue.size() > 48) && s_heldFrames < MAX_HELD_FRAMES;
     s_heldFrames = lightSettling ? s_heldFrames + 1 : 0;
 
     worldDrainPlayerEdits(w, lightSettling ? 0 : 6);
@@ -346,36 +347,38 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
 
     profBegin(PROF_CULL);
 
-    float keepD2 = (viewDist + 32.0f) * (viewDist + 32.0f);
-    for (int i = 0; i < WORLD_SLOT_N; i++) {
-        if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) continue;
-        ChunkMesh* c = &w->chunks[i];
-        float dx = c->cx - camX, dz = c->cz - camZ;
-        if (dx * dx + dz * dz <= keepD2) continue;
-        for (int si = 0; si < N_SECTIONS; si++) {
-            ChunkSection* s = &c->sec[si];
-            if (s->mesh || s->water || s->leaves || s->noMip) streamFreeSection(s);
-        }
-    }
-
-    float maxD2 = drawCull(viewDist) * drawCull(viewDist);
+    // Single-pass distance eviction + frustum visibility culling (Wave 1/2 cache & CPU optimization)
+    const float keepD2 = (viewDist + 32.0f) * (viewDist + 32.0f);
+    const float maxD2 = drawCull(viewDist) * drawCull(viewDist);
 
     g_nVisChunks = 0;
     for (int i = 0; i < WORLD_SLOT_N; i++) {
         ChunkMesh* c = &w->chunks[i];
-
         if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) {
             c->drawn = false;
             for (int si = 0; si < N_SECTIONS; si++) c->sec[si].visible = false;
             continue;
         }
-        float dx = c->cx - camX, dz = c->cz - camZ;
-        bool off = (dx * dx + dz * dz > maxD2 || !columnVisible(c));
-
-        c->drawn = (dx * dx + dz * dz <= maxD2);
+        const float dx = c->cx - camX, dz = c->cz - camZ;
+        const float d2 = dx * dx + dz * dz;
+        if (d2 > keepD2) {
+            c->drawn = false;
+            for (int si = 0; si < N_SECTIONS; si++) {
+                ChunkSection* s = &c->sec[si];
+                s->visible = false;
+                if (s->mesh || s->water || s->leaves || s->noMip) streamFreeSection(s);
+            }
+            continue;
+        }
+        c->drawn = (d2 <= maxD2);
+        const bool off = (!c->drawn || !columnVisible(c));
         for (int si = 0; si < N_SECTIONS; si++) {
             ChunkSection* s = &c->sec[si];
-            s->visible = off ? false : sectionVisible(c, s);
+            if (off || !(s->vertexCount | s->waterCount | s->leavesCount | s->noMipCount)) {
+                s->visible = false;
+            } else {
+                s->visible = sectionVisible(c, s);
+            }
         }
         if (!off) g_visChunks[g_nVisChunks++] = c;
     }
@@ -470,6 +473,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
             }
             any = true;
         };
+        int lastCutQ = -1;
         for (int i = 0; i < g_nVisChunks; i++) {
             const ChunkMesh* c = g_visChunks[i];
             float dx = c->cx - camX, dz = c->cz - camZ;
@@ -481,7 +485,8 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
                     float dy = (float)(si * SECTION_SY + SECTION_SY / 2) - camY;
                     float lvl = (sqrtf(dx * dx + dy * dy + dz * dz) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
                     if (lvl < 0.0f) lvl = 0.0f; else if (lvl > maxLvl) lvl = maxLvl;
-                    sceGuTexLevelMode(GU_TEXTURE_CONST, lvl);
+                    int q = (int)(lvl * 4.0f + 0.5f);
+                    if (q != lastCutQ) { lastCutQ = q; sceGuTexLevelMode(GU_TEXTURE_CONST, q * 0.25f); }
                 }
                 chunkDrawNoMipSection(s, g_eyeInLava ? NOMIP_NO_LAVA : NOMIP_ALL);
             }
@@ -534,6 +539,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
     if (distMip)
         sceGuTexFilter(GU_NEAREST_MIPMAP_NEAREST, GU_NEAREST);
     sceGuEnable(GU_ALPHA_TEST);
+    int lastLeafQ = -1;
     for (int i = 0; i < g_nVisChunks; i++) {
         const ChunkMesh* c = g_visChunks[i];
         float dx = c->cx - camX, dz = c->cz - camZ;
@@ -544,7 +550,8 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
                 float dy = (float)(si * SECTION_SY + SECTION_SY / 2) - camY;
                 float lvl = (sqrtf(dx * dx + dy * dy + dz * dz) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
                 if (lvl < 0.0f) lvl = 0.0f; else if (lvl > maxLvl) lvl = maxLvl;
-                sceGuTexLevelMode(GU_TEXTURE_CONST, lvl);
+                int q = (int)(lvl * 4.0f + 0.5f);
+                if (q != lastLeafQ) { lastLeafQ = q; sceGuTexLevelMode(GU_TEXTURE_CONST, q * 0.25f); }
             }
             chunkDrawLeavesSection(s);
         }
@@ -602,11 +609,13 @@ void worldDrawWater(const World* w, float camX, float camY, float camZ, float vi
 
     seaDraw(true, distMip, maxLvl);
 #endif
+    int lastWaterQ = -1;
     for (int i = 0; i < cnt; i++) {
         if (distMip) {
             float lvl = (sqrtf(g_waterList[i].d2) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
             if (lvl < 0.0f) lvl = 0.0f; else if (lvl > maxLvl) lvl = maxLvl;
-            sceGuTexLevelMode(GU_TEXTURE_CONST, lvl);
+            int q = (int)(lvl * 4.0f + 0.5f);
+            if (q != lastWaterQ) { lastWaterQ = q; sceGuTexLevelMode(GU_TEXTURE_CONST, q * 0.25f); }
         }
         chunkDrawWaterSection(g_waterList[i].s);
     }

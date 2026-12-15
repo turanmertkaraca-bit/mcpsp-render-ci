@@ -32,15 +32,19 @@
 #define ITEM_CLOCK 347
 #define ITEM_COAL 263
 #define ITEM_COMPASS 345
+#define ITEM_COOKIE 357
 #define ITEM_DIAMOND 264
 #define ITEM_DOOR_IRON_ITEM 330
 #define ITEM_DOOR_WOOD_ITEM 324
 #define ITEM_EGG 344
+#define ITEM_EMERALD 388
 #define ITEM_FEATHER 288
 #define ITEM_FLINT 318
 #define ITEM_FLINT_AND_STEEL 259
 #define ITEM_GLOWSTONE_DUST 348
+#define ITEM_GOLDEN_APPLE 322
 #define ITEM_GOLD_INGOT 266
+#define ITEM_GOLD_NUGGET 371
 #define ITEM_GUNPOWDER 289
 #define ITEM_HATCHET_DIAMOND 279
 #define ITEM_HATCHET_GOLD 286
@@ -83,6 +87,7 @@
 #define ITEM_PUMPKIN_PIE 400
 #define ITEM_REDSTONE 331
 #define ITEM_REEDS 338
+#define ITEM_ROTTEN_FLESH 367
 #define ITEM_SEEDS_BEETROOT 458
 #define ITEM_SEEDS_MELON 362
 #define ITEM_SEEDS_PUMPKIN 361
@@ -97,6 +102,7 @@
 #define ITEM_SLIMEBALL 341
 #define ITEM_SNOWBALL 332
 #define ITEM_SPAWN_EGG 383
+#define ITEM_SPIDER_EYE 375
 #define ITEM_STICK 280
 #define ITEM_STRING 287
 #define ITEM_SUGAR 353
@@ -384,10 +390,12 @@ struct Inventory {
 // their nutrition/saturation back through the public accessors.
 static Item* ITEMS[4096];
 static int FOOD_ROW_COUNT = 0;
-static const int EXPECTED_FOOD_ROWS = 16;
+static const int EXPECTED_FOOD_ROWS = 20;
 static inline void buildFoodTable() {
     { Item* f = new FoodItem(260, 4, 0.3f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
+    { Item* f = new FoodItem(322, 4, 1.2f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(297, 5, 0.6f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
+    { Item* f = new FoodItem(357, 2, 0.1f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new BowlFoodItem(282, 6, 0.6f, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(319, 3, 0.3f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(320, 8, 0.8f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
@@ -396,6 +404,8 @@ static inline void buildFoodTable() {
     { Item* f = new FoodItem(364, 8, 0.8f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(365, 2, 0.3f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(366, 6, 0.6f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
+    { Item* f = new FoodItem(367, 4, 0.1f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
+    { Item* f = new FoodItem(375, 2, 0.8f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(391, 3, 0.6f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(392, 1, 0.3f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }
     { Item* f = new FoodItem(393, 5, 0.6f, false, 0); ITEMS[f->id] = f; ++FOOD_ROW_COUNT; }

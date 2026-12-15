@@ -452,6 +452,22 @@ Recipes::Recipes() {
     addShapedRecipe(ItemInstance(ITEM_BREAD, 1, 0),
                     "###", { ITEM('#', ITEM_WHEAT) });
 
+    addShapedRecipe(ItemInstance(ITEM_GOLDEN_APPLE, 1, 0),
+                    "###",
+                    "#X#",
+                    "###", { ITEM('#', ITEM_GOLD_INGOT), ITEM('X', ITEM_APPLE) });
+
+    addShapedRecipe(ItemInstance(ITEM_COOKIE, 8, 0),
+                    "#X#", { ITEM('#', ITEM_WHEAT), INST('X', ITEM_BONEMEAL, 3) });
+
+    addShapedRecipe(ItemInstance(ITEM_GOLD_INGOT, 1, 0),
+                    "###",
+                    "###",
+                    "###", { ITEM('#', ITEM_GOLD_NUGGET) });
+
+    addShapelessRecipe(ItemInstance(ITEM_GOLD_NUGGET, 9, 0),
+                       { ItemInstance(ITEM_GOLD_INGOT, 1, 0) });
+
     {
         static const short kStairOf[4] = { BLOCK_STAIRS_PLANKS, BLOCK_STAIRS_SPRUCE,
                                            BLOCK_STAIRS_BIRCH,  BLOCK_STAIRS_JUNGLE };

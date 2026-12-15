@@ -2,6 +2,7 @@
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/levelgen/mcpegen.h"
+#include "world/level/levelgen/biome.h"
 #include "world/level/levelgen/level_source.h"
 #include "world/level/levelgen/gen_features.h"
 #include "world/level/storage/chunk_storage.h"
@@ -281,6 +282,10 @@ static int genWorker(SceSize, void*) {
     return 0;
 }
 
+static bool isGenWorkerThread() {
+    return s_workerThid >= 0 && sceKernelGetThreadId() == s_workerThid;
+}
+
 void worldGenWorkerStart(World* w) {
     if (s_workerThid >= 0) return;
 
@@ -293,7 +298,10 @@ void worldGenWorkerStart(World* w) {
     if (!s_loadLightBuf) s_loadLightBuf = (unsigned char*)malloc(chunkStorageLightNibbleBytes());
 
     s_workerThid = sceKernelCreateThread("chunk_gen", genWorker, 0x24, 0x10000, 0, 0);
-    if (s_workerThid >= 0) sceKernelStartThread(s_workerThid, 0, 0);
+    if (s_workerThid >= 0) {
+        biomeRegisterIsWorkerFn(isGenWorkerThread);
+        sceKernelStartThread(s_workerThid, 0, 0);
+    }
 }
 
 void worldGenWorkerStop() {
@@ -301,6 +309,7 @@ void worldGenWorkerStop() {
     g_workerQuit = true;
 
     sceKernelWaitThreadEnd(s_workerThid, 0);
+    biomeRegisterIsWorkerFn(0);
     sceKernelDeleteThread(s_workerThid);
     s_workerThid = -1;
 

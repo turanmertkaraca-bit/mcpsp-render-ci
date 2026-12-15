@@ -40,6 +40,8 @@ void structureSinkInit(StructureSink* s, const StructureWorld* world, int chunkX
     s->dropped  = 0;
     s->clipped  = 0;
     s->lootN    = 0;
+    s->exactHeight   = 0;
+    s->exactSurfKind = 0;
 }
 
 bool structurePut(StructureSink* s, int x, int y, int z, unsigned char id, unsigned char data) {
@@ -218,43 +220,67 @@ void structureFoundation(StructureSink* s, int x, int z, int underY,
 
 namespace {
 
-// 1.7.10 dungeon (ChestGenHooks.DUNGEON): 1-3 rolls over this table. Weights
-// are 1.7's, rescaled only where a 1.7 row has no item here (saddle, horse
-// armour and the record all dropped out; the apple row stands in for the
-// golden apple, which the port does not have).
+// 1.7.10 dungeon (ChestGenHooks.DUNGEON_CHEST): 1-3 rolls.
 const StructureLootEntry kDungeonTable[] = {
-    { ITEM_BREAD,      10, 1, 3 },
-    { ITEM_WHEAT,      10, 1, 4 },
-    { ITEM_IRON_INGOT,  8, 1, 4 },
-    { ITEM_BUCKET,      8, 1, 1 },
-    { ITEM_GUNPOWDER,   6, 1, 4 },
-    { ITEM_STRING,      6, 1, 4 },
-    { ITEM_BONE,        6, 1, 4 },
-    { ITEM_COAL,        5, 1, 4 },
-    { ITEM_APPLE,       2, 1, 1 },   // stand-in for 1.7's golden apple
-    { ITEM_SWORD_IRON,  2, 1, 1 },
-    { ITEM_GOLD_INGOT,  2, 1, 3 }
+    { ITEM_BREAD,        10, 1, 3 },
+    { ITEM_WHEAT,        10, 1, 4 },
+    { ITEM_IRON_INGOT,    8, 1, 4 },
+    { ITEM_BUCKET,        8, 1, 1 },
+    { ITEM_REDSTONE,      6, 1, 4 },
+    { ITEM_GUNPOWDER,     6, 1, 4 },
+    { ITEM_STRING,        6, 1, 4 },
+    { ITEM_BONE,          6, 1, 4 },
+    { ITEM_GOLDEN_APPLE,  2, 1, 1 },
+    { ITEM_SWORD_IRON,    2, 1, 1 },
+    { ITEM_GOLD_INGOT,    2, 1, 3 }
 };
 const int kDungeonN     = (int)(sizeof(kDungeonTable) / sizeof(kDungeonTable[0]));
 const int kDungeonRolls = 3;
 
 // 1.7.10 desert temple (ChestGenHooks.PYRAMID_DESERT_CHEST): 2-4 rolls.
-// 1.7's rotten-flesh and emerald rows are replaced by bone/leather and by a
-// second diamond row, which is the closest this port's item set can get.
 const StructureLootEntry kTempleTable[] = {
-    { ITEM_DIAMOND,     8, 1, 3 },
-    { ITEM_IRON_INGOT,  8, 1, 5 },
-    { ITEM_GOLD_INGOT,  8, 2, 7 },
-    { ITEM_BONE,        6, 4, 6 },
-    { ITEM_LEATHER,     4, 1, 4 },
-    { ITEM_BREAD,       4, 1, 3 },
-    { ITEM_COAL,        4, 2, 6 },
-    { ITEM_STRING,      4, 1, 4 },
-    { ITEM_SWORD_IRON,  2, 1, 1 },
-    { ITEM_APPLE,       2, 1, 1 }
+    { ITEM_DIAMOND,       3, 1, 3 },
+    { ITEM_IRON_INGOT,   10, 1, 5 },
+    { ITEM_GOLD_INGOT,   15, 2, 7 },
+    { ITEM_EMERALD,       2, 1, 3 },
+    { ITEM_BONE,         20, 4, 6 },
+    { ITEM_ROTTEN_FLESH, 16, 3, 7 },
+    { ITEM_GOLDEN_APPLE,  2, 1, 1 },
+    { ITEM_BREAD,         4, 1, 3 }
 };
 const int kTempleN     = (int)(sizeof(kTempleTable) / sizeof(kTempleTable[0]));
 const int kTempleRolls = 4;
+
+// 1.7.10 jungle temple (ChestGenHooks.PYRAMID_JUNGLE_CHEST): 2-5 rolls.
+const StructureLootEntry kJungleTable[] = {
+    { ITEM_DIAMOND,       3, 1, 3 },
+    { ITEM_IRON_INGOT,   10, 1, 5 },
+    { ITEM_GOLD_INGOT,   15, 2, 7 },
+    { ITEM_EMERALD,       2, 1, 3 },
+    { ITEM_BONE,         20, 4, 6 },
+    { ITEM_ROTTEN_FLESH, 16, 3, 7 },
+    { ITEM_REDSTONE,      5, 1, 4 },
+    { ITEM_BOW,           2, 1, 1 }
+};
+const int kJungleN     = (int)(sizeof(kJungleTable) / sizeof(kJungleTable[0]));
+const int kJungleRolls = 5;
+
+// 1.7.10 blacksmith chest (ChestGenHooks.VILLAGE_BLACKSMITH): 3-8 rolls.
+const StructureLootEntry kBlacksmithTable[] = {
+    { ITEM_DIAMOND,          3, 1, 3 },
+    { ITEM_IRON_INGOT,      10, 1, 5 },
+    { ITEM_GOLD_INGOT,       5, 1, 3 },
+    { ITEM_BREAD,           15, 1, 3 },
+    { ITEM_APPLE,           15, 1, 3 },
+    { ITEM_PICKAXE_IRON,     5, 1, 1 },
+    { ITEM_SWORD_IRON,       5, 1, 1 },
+    { ITEM_CHESTPLATE_IRON,  5, 1, 1 },
+    { ITEM_HELMET_IRON,      5, 1, 1 },
+    { ITEM_LEGGINGS_IRON,    5, 1, 1 },
+    { ITEM_BOOTS_IRON,       5, 1, 1 }
+};
+const int kBlacksmithN     = (int)(sizeof(kBlacksmithTable) / sizeof(kBlacksmithTable[0]));
+const int kBlacksmithRolls = 8;
 
 int weightedPick(const StructureLootEntry* table, int n, int total, Random& rng) {
     int r = rng.nextInt(total);
@@ -273,16 +299,18 @@ int structureLootRoll(unsigned int seed, unsigned char table,
 
     const StructureLootEntry* rows;
     int n, maxRolls;
-    if (table == STRUCT_LOOT_TEMPLE) { rows = kTempleTable; n = kTempleN; maxRolls = kTempleRolls; }
-    else                             { rows = kDungeonTable; n = kDungeonN; maxRolls = kDungeonRolls; }
+    int minRolls = 1;
+    if (table == STRUCT_LOOT_TEMPLE)          { rows = kTempleTable;     n = kTempleN;     maxRolls = kTempleRolls;     minRolls = 2; }
+    else if (table == STRUCT_LOOT_JUNGLE)     { rows = kJungleTable;     n = kJungleN;     maxRolls = kJungleRolls;     minRolls = 2; }
+    else if (table == STRUCT_LOOT_BLACKSMITH) { rows = kBlacksmithTable; n = kBlacksmithN; maxRolls = kBlacksmithRolls; minRolls = 3; }
+    else                                      { rows = kDungeonTable;    n = kDungeonN;    maxRolls = kDungeonRolls;    minRolls = 1; }
 
     int total = 0;
     for (int i = 0; i < n; i++) total += rows[i].weight;
 
     // The roll count is part of the table's randomness, drawn from the same
-    // RNG as the rows: 1-3 for a dungeon, 2-4 for a temple, as in 1.7.
+    // RNG as the rows: 1-3 dungeon, 2-4 desert temple, 2-5 jungle, 3-8 blacksmith.
     Random rng((long)seed);
-    const int minRolls = (table == STRUCT_LOOT_TEMPLE) ? 2 : 1;
     int rolls = minRolls + rng.nextInt(maxRolls - minRolls + 1);
 
     int used = 0;
@@ -327,9 +355,12 @@ void structuresForChunk(StructureSink& s, unsigned int worldSeed, int chunkX, in
             structureVillagePart(s, worldSeed, cellX, cellZ);
     }
 
-    // Desert temple: one candidate per 6x6 chunks, centred on the chunk corner
-    // in the middle of the cell so it straddles four chunks.
-    if (types & STRUCT_TYPE_TEMPLE) structureDesertTemple(s, worldSeed, chunkX, chunkZ);
+    // Scattered temples / huts: gated by biome at candidate cell center.
+    if (types & STRUCT_TYPE_TEMPLE) {
+        structureDesertTemple(s, worldSeed, chunkX, chunkZ);
+        structureJungleTemple(s, worldSeed, chunkX, chunkZ);
+        structureWitchHut(s, worldSeed, chunkX, chunkZ);
+    }
 
     // Dungeon: one candidate per 9x9 chunks, wholly inside one chunk.
     if (types & STRUCT_TYPE_DUNGEON) structureDungeon(s, worldSeed, chunkX, chunkZ);

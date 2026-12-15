@@ -31,7 +31,9 @@ enum {
     STRUCT_KIND_VILLAGE_PLAN = 2,   // which cell holds what
     STRUCT_KIND_VILLAGE_CELL = 3,   // per-cell jitter
     STRUCT_KIND_TEMPLE       = 4,
-    STRUCT_KIND_DUNGEON      = 5
+    STRUCT_KIND_DUNGEON      = 5,
+    STRUCT_KIND_JUNGLE       = 6,
+    STRUCT_KIND_WITCH_HUT    = 7
 };
 
 enum {
@@ -65,8 +67,10 @@ enum {
 // same chest and two chests never share a roll.
 // ---------------------------------------------------------------------------
 
-enum { STRUCT_LOOT_DUNGEON = 0,   // 1-3 weighted rolls
-       STRUCT_LOOT_TEMPLE  = 1 };  // 2-4 weighted rolls
+enum { STRUCT_LOOT_DUNGEON    = 0,   // 1-3 weighted rolls
+       STRUCT_LOOT_TEMPLE     = 1,   // 2-4 weighted rolls
+       STRUCT_LOOT_JUNGLE     = 2,   // 2-5 weighted rolls
+       STRUCT_LOOT_BLACKSMITH = 3 }; // 3-8 weighted rolls
 
 enum { STRUCT_MAX_LOOT        = 8,    // chests recordable per chunk
        STRUCT_LOOT_MAX_STACKS = 8 };  // distinct stacks one roll pass can produce
@@ -122,6 +126,9 @@ struct StructureSink {
     unsigned int clipped;       // dropped: budget exhausted
     unsigned char lootN;        // loot positions recorded (<= STRUCT_MAX_LOOT)
     StructureLootPos loot[STRUCT_MAX_LOOT];
+    // Optional deterministic world-wide height & biome samplers (null in host mocks).
+    int (*exactHeight)(void* ctx, int x, int z);
+    int (*exactSurfKind)(void* ctx, int x, int z);
 };
 
 void structureSinkInit(StructureSink* s, const StructureWorld* world, int chunkX, int chunkZ);
@@ -150,7 +157,7 @@ unsigned int structureMixSeed(unsigned int worldSeed, unsigned int kind, int a, 
 
 // Site test shared by every structure: all sampled columns resident, above sea
 // level, dry, surface of the wanted kind, and not too steep.
-enum { SURF_GRASSY = 0, SURF_SANDY = 1 };
+enum { SURF_GRASSY = 0, SURF_SANDY = 1, SURF_JUNGLE = 2, SURF_SWAMP = 3 };
 bool structureSiteOk(const StructureSink& s, int x0, int z0, int w, int d,
                      int surfKind, int maxRelief);
 
@@ -184,6 +191,8 @@ void structuresForChunk(StructureSink& s, unsigned int worldSeed, int chunkX, in
 // Structure bodies. They assume the sink is already clipped to the chunk.
 void structureVillagePart(StructureSink& s, unsigned int worldSeed, int cellX, int cellZ);
 void structureDesertTemple(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ);
+void structureJungleTemple(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ);
+void structureWitchHut(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ);
 void structureDungeon(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ);
 
 // World adapter: generates the structure parts for one chunk, for the given
