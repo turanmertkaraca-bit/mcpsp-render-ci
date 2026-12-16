@@ -245,6 +245,28 @@ int main() {
         ck("its existing stack is untouched", countItems(c) == 1);
     }
 
+    printf("=== [5] chest loot is scattered across all 27 slots (not packed 0..N-1) ===\n");
+    {
+        bool sawHighSlot = false;
+        for (int idx = 0; idx < 6; idx++) {
+            const int sx = 2 + idx, sz = 10, sy = 28;
+            setSectionBlock(w, sx, sy, sz, BLOCK_CHEST);
+            StructureSink s5;
+            memset(&s5, 0, sizeof(s5));
+            s5.chunkX = 0; s5.chunkZ = 0; s5.ox = 0; s5.oz = 0;
+            structureLootAt(&s5, sx, sy, sz, STRUCT_LOOT_BLACKSMITH, 5000u + idx * 131u);
+            structuresLootApply(w, s5);
+            ChestTileEntity* ch = (ChestTileEntity*)g_level.findTileEntity(sx, sy, sz);
+            if (ch) {
+                for (int sl = 9; sl < ChestTileEntity::CONTAINER_SIZE; sl++) {
+                    ItemInstance* it = ch->container.getItem(sl);
+                    if (it && !it->isNull()) { sawHighSlot = true; break; }
+                }
+            }
+        }
+        ck("loot stacks scatter beyond slots 0..8", sawHighSlot);
+    }
+
     printf("\n=== RESULT: %d passed, %d failed, %d total ===\n", total - fails, fails, total);
     return fails ? 1 : 0;
 }

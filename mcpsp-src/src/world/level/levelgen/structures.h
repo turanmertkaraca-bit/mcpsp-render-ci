@@ -37,9 +37,10 @@ enum {
 };
 
 enum {
-    // One village candidate every N chunks; the village covers the 3x3 chunks
-    // around the candidate's centre chunk, so cells never overlap.
-    VILLAGE_CELL_CHUNKS   = 5,
+    // Java 1.7.10 MapGenVillage spacing: 1 candidate per 32x32 chunks, minDistance=8
+    // (random origin inside 0..23 of each 32x32 region), 3x3 chunk village footprint.
+    VILLAGE_CELL_CHUNKS   = 32,
+    VILLAGE_MIN_DIST      = 8,
     VILLAGE_RADIUS_CHUNKS = 1,
 
     STRUCT_SEA_LEVEL      = 63,     // nothing is sited at or below this
@@ -189,6 +190,8 @@ void structuresForChunk(StructureSink& s, unsigned int worldSeed, int chunkX, in
                         unsigned int types = STRUCT_TYPE_ALL);
 
 // Structure bodies. They assume the sink is already clipped to the chunk.
+void structureVillageCellOrigin(unsigned int worldSeed, int cellX, int cellZ,
+                                int* outChunkX, int* outChunkZ);
 void structureVillagePart(StructureSink& s, unsigned int worldSeed, int cellX, int cellZ);
 void structureDesertTemple(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ);
 void structureJungleTemple(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ);

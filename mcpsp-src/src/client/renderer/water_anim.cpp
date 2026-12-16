@@ -1,13 +1,13 @@
 #include "client/renderer/water_anim.h"
-#include "platform/dcache.h"
-#include "gpu/texture.h"
 #include "platform/time.h"
-#include <pspkernel.h>
-#include <cmath>
-#include <cstdlib>
+#include "gpu/texture.h"
+#include "platform/dcache.h"
+#include <pspgu.h>
+#include <stdlib.h>
+#include <math.h>
 
 extern Texture g_terrain;
-extern bool    g_haveTerrain;
+extern bool g_haveTerrain;
 
 static float waterCurrent[256];
 static float waterNext[256];
@@ -34,20 +34,7 @@ static float mthRandom() {
     return (float)rand() / (float)RAND_MAX;
 }
 
-void animateWaterTexture() {
-    static float timer = 0.0f;
-
-    float now = gameSeconds();
-    /* Java's water_still.mcmeta frametime is 2 ticks (100 ms); 50 ms ran
-     * the animation at double speed. */
-    if (now - timer < 0.10f) return;
-    timer = now;
-
-    if (!g_haveTerrain) return;
-
-    unsigned int* texPixels = (unsigned int*)g_terrain.data;
-    int texW = g_terrain.texW;
-
+static void stepFluidAndFire() {
     for (int x = 0; x < 16; x++) {
         for (int y = 0; y < 16; y++) {
             float pow = 0;
@@ -71,7 +58,7 @@ void animateWaterTexture() {
         }
     }
 
-    for (int i=0; i<256; i++) {
+    for (int i = 0; i < 256; i++) {
         float tmp = waterNext[i];
         waterNext[i] = waterCurrent[i];
         waterCurrent[i] = tmp;
@@ -125,7 +112,7 @@ void animateWaterTexture() {
         }
     }
 
-    for (int i=0; i<256; i++) {
+    for (int i = 0; i < 256; i++) {
         float tmp = lavaNext[i];
         lavaNext[i] = lavaCurrent[i];
         lavaCurrent[i] = tmp;
@@ -152,6 +139,49 @@ void animateWaterTexture() {
         }
         float* tmp = fireNext[f]; fireNext[f] = fireCurrent[f]; fireCurrent[f] = tmp;
     }
+}
+
+static void downsampleTileRect(const unsigned int* src, int srcW,
+                               unsigned int* dst, int dstW,
+                               int dstX0, int dstY0, int rectW, int rectH) {
+    for (int y = 0; y < rectH; y++) {
+        int dy = dstY0 + y;
+        int sy = dy * 2;
+        const unsigned int* s0 = &src[sy * srcW];
+        const unsigned int* s1 = &src[(sy + 1) * srcW];
+        unsigned int* d = &dst[dy * dstW];
+        for (int x = 0; x < rectW; x++) {
+            int dx = dstX0 + x;
+            int sx = dx * 2;
+            unsigned int p00 = s0[sx], p01 = s0[sx + 1];
+            unsigned int p10 = s1[sx], p11 = s1[sx + 1];
+            unsigned int r = (((p00 & 0xFFu) + (p01 & 0xFFu) + (p10 & 0xFFu) + (p11 & 0xFFu)) >> 2) & 0xFFu;
+            unsigned int g = ((((p00 >> 8) & 0xFFu) + ((p01 >> 8) & 0xFFu) + ((p10 >> 8) & 0xFFu) + ((p11 >> 8) & 0xFFu)) >> 2) & 0xFFu;
+            unsigned int b = ((((p00 >> 16) & 0xFFu) + ((p01 >> 16) & 0xFFu) + ((p10 >> 16) & 0xFFu) + ((p11 >> 16) & 0xFFu)) >> 2) & 0xFFu;
+            unsigned int a = ((((p00 >> 24) & 0xFFu) + ((p01 >> 24) & 0xFFu) + ((p10 >> 24) & 0xFFu) + ((p11 >> 24) & 0xFFu)) >> 2) & 0xFFu;
+            d[dx] = (a << 24) | (b << 16) | (g << 8) | r;
+        }
+    }
+}
+
+void animateWaterTexture() {
+    static float timer = 0.0f;
+    static bool  s_warmed = false;
+
+    if (!g_haveTerrain || !g_terrain.data) return;
+
+    float now = gameSeconds();
+    if (s_warmed && (now - timer < 0.10f)) return;
+    timer = now;
+
+    if (!s_warmed) {
+        for (int k = 0; k < 31; k++) stepFluidAndFire();
+        s_warmed = true;
+    }
+    stepFluidAndFire();
+
+    unsigned int* texPixels = (unsigned int*)g_terrain.data;
+    int texW = g_terrain.texW;
 
     for (int i = 0; i < 256; i++) {
         int x = i % 16;
@@ -211,7 +241,31 @@ void animateWaterTexture() {
     }
 
     dcacheFlush(&texPixels[16 * texW], 32 * texW * sizeof(unsigned int));
+    dcacheFlush(&texPixels[192 * texW], (256 - 192) * texW * sizeof(unsigned int));
 
-    dcacheFlush(&texPixels[192 * texW],
-                                            (256 - 192) * texW * sizeof(unsigned int));
+    if (!g_terrain.swizzled && g_terrain.mipCount > 0) {
+        const unsigned int* srcPixels = texPixels;
+        int srcW = texW;
+        for (int m = 0; m < g_terrain.mipCount; m++) {
+            unsigned int* dstPixels = (unsigned int*)g_terrain.mip[m];
+            int dstW = texW >> (m + 1);
+            int tileSz = 16 >> (m + 1);
+            if (!dstPixels || dstW <= 0 || tileSz < 1) break;
+
+            /* Fire tiles: col 15, rows 1..2 */
+            downsampleTileRect(srcPixels, srcW, dstPixels, dstW,
+                               15 * tileSz, 1 * tileSz, tileSz, 2 * tileSz);
+            /* Water + Lava tiles: cols 13..15, rows 12..15 */
+            downsampleTileRect(srcPixels, srcW, dstPixels, dstW,
+                               13 * tileSz, 12 * tileSz, 3 * tileSz, 4 * tileSz);
+
+            dcacheFlush(&dstPixels[(1 * tileSz) * dstW], (size_t)(2 * tileSz) * dstW * sizeof(unsigned int));
+            dcacheFlush(&dstPixels[(12 * tileSz) * dstW], (size_t)(4 * tileSz) * dstW * sizeof(unsigned int));
+
+            srcPixels = dstPixels;
+            srcW = dstW;
+        }
+    }
+
+    sceGuTexFlush();
 }

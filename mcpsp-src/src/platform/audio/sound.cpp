@@ -266,6 +266,150 @@ static int mixerThread(SceSize , void* ) {
 static bool loadCaveIndex(const char* path);
 static bool loadMusicIndex(const char* path);
 static void musicReleaseResource(void);
+
+static int cmpEntryName(const void* a, const void* b) {
+    return strcmp(((const Entry*)a)->name, ((const Entry*)b)->name);
+}
+
+static void buildFallbackPack(void) {
+    struct SynthSpec {
+        const char* name;
+        int kind;   // 0=click, 1=pop, 2=step, 3=thud, 4=explode, 5=fizz, 6=bow, 7=chime, 8=tone, 9=creak
+        float f0, f1;
+        int ms;
+        float amp;
+    };
+    static const SynthSpec kSpecs[] = {
+        { "damage.fallbig",          3, 130.0f,  42.0f, 190, 0.90f },
+        { "damage.fallsmall",        3, 180.0f,  70.0f, 110, 0.70f },
+        { "fire.fire",               5, 900.0f, 500.0f, 220, 0.40f },
+        { "fire.ignite",             5, 2800.0f, 900.0f, 95, 0.75f },
+        { "liquid.water",            1, 320.0f, 780.0f, 160, 0.50f },
+        { "mob.chicken",             8, 860.0f, 620.0f, 160, 0.60f },
+        { "mob.chickenhurt",         8, 1180.0f, 700.0f, 140, 0.75f },
+        { "mob.cow",                 8, 155.0f, 125.0f, 340, 0.65f },
+        { "mob.cowhurt",             8, 210.0f, 140.0f, 220, 0.75f },
+        { "mob.creeper",             5, 1600.0f, 600.0f, 260, 0.55f },
+        { "mob.creeperdeath",        5, 900.0f, 220.0f, 320, 0.75f },
+        { "mob.pig",                 8, 290.0f, 220.0f, 210, 0.65f },
+        { "mob.pigdeath",            8, 420.0f, 170.0f, 280, 0.75f },
+        { "mob.sheep",               8, 360.0f, 320.0f, 280, 0.60f },
+        { "mob.skeleton",            7, 1400.0f, 950.0f, 130, 0.60f },
+        { "mob.skeletonhurt",        7, 1750.0f, 750.0f, 140, 0.75f },
+        { "mob.spider",              5, 2200.0f, 1100.0f, 150, 0.60f },
+        { "mob.spiderdeath",         5, 1600.0f, 450.0f, 240, 0.70f },
+        { "mob.zombie",              8, 135.0f,  95.0f, 320, 0.65f },
+        { "mob.zombie.wood",         3, 210.0f,  90.0f, 110, 0.75f },
+        { "mob.zombie.woodbreak",    4, 300.0f,  55.0f, 240, 0.85f },
+        { "mob.zombiedeath",         8, 150.0f,  68.0f, 360, 0.75f },
+        { "mob.zombiehurt",          8, 195.0f, 110.0f, 190, 0.75f },
+        { "mob.zombiepig.zpig",      8, 165.0f, 120.0f, 280, 0.60f },
+        { "mob.zombiepig.zpigangry", 8, 280.0f, 210.0f, 260, 0.75f },
+        { "mob.zombiepig.zpigdeath", 8, 220.0f,  85.0f, 320, 0.75f },
+        { "mob.zombiepig.zpighurt",  8, 250.0f, 130.0f, 180, 0.75f },
+        { "random.bow",              6, 480.0f, 140.0f, 160, 0.75f },
+        { "random.bowhit",           7, 720.0f, 260.0f,  95, 0.75f },
+        { "random.break",            4, 520.0f, 120.0f, 180, 0.85f },
+        { "random.burp",             8, 140.0f,  82.0f, 220, 0.65f },
+        { "random.chestclosed",      9, 240.0f, 110.0f, 140, 0.70f },
+        { "random.chestopen",        9, 140.0f, 290.0f, 170, 0.70f },
+        { "random.click",            0, 1100.0f, 700.0f,  24, 0.65f },
+        { "random.door_close",       9, 210.0f,  85.0f, 130, 0.75f },
+        { "random.door_open",        9, 130.0f, 250.0f, 150, 0.75f },
+        { "random.drink",            1, 280.0f, 520.0f, 120, 0.55f },
+        { "random.eat",              2, 520.0f, 260.0f,  90, 0.65f },
+        { "random.explode",          4, 180.0f,  32.0f, 460, 0.95f },
+        { "random.fizz",             5, 2400.0f, 1200.0f, 190, 0.55f },
+        { "random.fuse",             5, 900.0f, 2100.0f, 340, 0.60f },
+        { "random.glass",            7, 2600.0f, 1450.0f, 160, 0.75f },
+        { "random.hurt",             3, 300.0f,  95.0f, 110, 0.85f },
+        { "random.pop",              1, 360.0f, 920.0f,  65, 0.65f },
+        { "random.pop2",             1, 420.0f, 1080.0f, 65, 0.65f },
+        { "random.splash",           5, 780.0f, 260.0f, 240, 0.65f },
+        { "step.cloth",              2, 340.0f, 180.0f,  65, 0.45f },
+        { "step.grass",              2, 480.0f, 220.0f,  70, 0.55f },
+        { "step.gravel",             2, 740.0f, 320.0f,  85, 0.65f },
+        { "step.sand",               2, 920.0f, 480.0f,  75, 0.50f },
+        { "step.stone",              2, 300.0f, 130.0f,  75, 0.65f },
+        { "step.wood",               2, 390.0f, 175.0f,  75, 0.65f },
+    };
+    const int n = (int)(sizeof(kSpecs) / sizeof(kSpecs[0]));
+    const unsigned int rate = 22050u;
+    unsigned int totalFrames = 0;
+    for (int i = 0; i < n; i++) totalFrames += (unsigned int)((kSpecs[i].ms * (int)rate) / 1000);
+
+    Entry* index = (Entry*)calloc((size_t)n, sizeof(Entry));
+    signed char* pcm = (signed char*)malloc(totalFrames);
+    if (!index || !pcm) {
+        free(index);
+        free(pcm);
+        return;
+    }
+
+    unsigned int off = 0;
+    unsigned int rng = 0x12345678u;
+    auto nextNoise = [&]() -> float {
+        rng = rng * 1664525u + 1013904223u;
+        return ((float)((int)(rng >> 16) & 0xFFFF) / 32768.0f) - 1.0f;
+    };
+
+    for (int i = 0; i < n; i++) {
+        const SynthSpec& sp = kSpecs[i];
+        unsigned int frames = (unsigned int)((sp.ms * (int)rate) / 1000);
+        memset(index[i].name, 0, NAME_LEN);
+        strncpy(index[i].name, sp.name, NAME_LEN - 1);
+        index[i].offset = off;
+        index[i].frames = frames;
+
+        float phase = 0.0f;
+        float lp = 0.0f;
+        for (unsigned int f = 0; f < frames; f++) {
+            float t = (float)f / (float)frames;
+            float env = 1.0f - t;
+            if (sp.kind == 0 || sp.kind == 2 || sp.kind == 3) env = env * env;
+            else if (sp.kind == 1) env = sinf(t * 3.1415926f);
+            else env = env * (0.4f + 0.6f * (1.0f - t));
+            if (f < 32) env *= (float)f / 32.0f;
+
+            float freq = sp.f0 + (sp.f1 - sp.f0) * t;
+            phase += (2.0f * 3.1415926f * freq) / (float)rate;
+            float n0 = nextNoise();
+            lp = lp * 0.72f + n0 * 0.28f;
+
+            float s = 0.0f;
+            switch (sp.kind) {
+                case 0: s = sinf(phase) * 0.7f + lp * 0.4f; break;
+                case 1: s = sinf(phase) * 0.85f + n0 * 0.10f; break;
+                case 2: s = lp * 0.75f + sinf(phase) * 0.35f; break;
+                case 3: s = sinf(phase) * 0.75f + lp * 0.5f; break;
+                case 4: s = lp * 0.8f + n0 * 0.35f + sinf(phase) * 0.3f; break;
+                case 5: s = n0 * 0.65f + lp * 0.35f; break;
+                case 6: s = sinf(phase) * 0.55f + n0 * 0.45f; break;
+                case 7: s = (sinf(phase) + 0.5f * sinf(phase * 1.41f)) * 0.55f + n0 * 0.25f; break;
+                case 8: {
+                    float tri = sinf(phase) + 0.35f * sinf(phase * 2.0f);
+                    s = tri * 0.65f + lp * 0.15f;
+                    break;
+                }
+                case 9: default:
+                    s = (sinf(phase) + 0.4f * sinf(phase * 2.7f)) * 0.55f + lp * 0.35f;
+                    break;
+            }
+            int v = (int)(s * env * sp.amp * 115.0f);
+            if (v > 127) v = 127;
+            if (v < -128) v = -128;
+            pcm[off + f] = (signed char)v;
+        }
+        off += frames;
+    }
+
+    qsort(index, (size_t)n, sizeof(Entry), cmpEntryName);
+    g_index   = index;
+    g_count   = n;
+    g_pcm     = pcm;
+    g_srcRate = rate;
+}
+
 static int  musicThread(SceSize, void*);
 
 void soundInit(void) {
@@ -277,7 +421,8 @@ void soundInit(void) {
     const char* other = g_lowMemPsp ? "data/sound/sounds.bin"    : "data/sound/sounds_lo.bin";
     if (!loadPack(assetPath(want))  && !loadPack(want) &&
         !loadPack(assetPath(other)) && !loadPack(other)) {
-        return;
+        buildFallbackPack();
+        if (!g_count) return;
     }
 
     if (!loadCaveIndex(assetPath("data/sound/caves.bin")))
@@ -287,6 +432,8 @@ void soundInit(void) {
         loadMusicIndex("data/sound/music.bin");
 
     g_channel = sceAudioChReserve(0, SAMPLE_COUNT, PSP_AUDIO_FORMAT_STEREO);
+    if (g_channel < 0)
+        g_channel = sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL, SAMPLE_COUNT, PSP_AUDIO_FORMAT_STEREO);
     if (g_channel < 0) return;
 
     g_mixerQuit = 0;
@@ -786,6 +933,8 @@ static const struct { const char* prefix; unsigned char cat; } kCatPrefix[] = {
 
     { "ambient.cave",  SND_CAT_AMBIENT  },
 
+    { "random.break",  SND_CAT_PLAYER   },
+    { "random.drink",  SND_CAT_PLAYER   },
     { "random.click",  SND_CAT_UI       },
 };
 
@@ -808,6 +957,7 @@ void soundPlay(const char* name, float volume, float pitch, int catOverride) {
     if (strcmp(name, "ambient.cave") == 0) { playCave(volume, pitch); return; }
 
     int first = findFirst(name);
+    if (first < 0 && strcmp(name, "random.pop2") == 0) first = findFirst("random.pop");
     if (first < 0) return;
 
     int variants = 1;

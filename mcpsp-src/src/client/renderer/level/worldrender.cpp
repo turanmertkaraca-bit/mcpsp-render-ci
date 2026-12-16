@@ -45,16 +45,29 @@ volatile int g_meshOOM = 0;
 float g_viewDistEff = 0.0f;
 static float s_lastSlider = 0.0f;
 static int   s_oomFrames = 0;
+static int   s_oomRecoverFrames = 0;
 
 #define OOM_FRAMES_BEFORE_BACKOFF 60
+#define OOM_FRAMES_BEFORE_RECOVER 240
 
 float worldViewDistEffective(float slider) {
     if (slider != s_lastSlider) {
         s_lastSlider = slider;
         g_viewDistEff = slider;
         s_oomFrames = 0;
+        s_oomRecoverFrames = 0;
     }
     return g_viewDistEff;
+}
+
+static inline float chunkHorizDist2(const ChunkMesh* c, float camX, float camZ) {
+    float dx = 0.0f;
+    if (camX < (float)c->ox) dx = (float)c->ox - camX;
+    else if (camX > (float)(c->ox + CHUNK_SX)) dx = camX - (float)(c->ox + CHUNK_SX);
+    float dz = 0.0f;
+    if (camZ < (float)c->oz) dz = (float)c->oz - camZ;
+    else if (camZ > (float)(c->oz + CHUNK_SZ)) dz = camZ - (float)(c->oz + CHUNK_SZ);
+    return dx * dx + dz * dz;
 }
 
 static const float MIP_CRISP_RADIUS     = 16.0f;
@@ -278,7 +291,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     static const int MAX_CAND = 48;
 
     static const unsigned int TIME_BUDGET_US = 2200;
-    float buildD2 = viewDist * viewDist;
+    float buildD2 = (viewDist + 16.0f) * (viewDist + 16.0f);
 
     profBegin(PROF_RSCAN);
     struct Cand { ChunkMesh* c; int si; float d; } cand[MAX_CAND];
@@ -286,8 +299,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     for (int i = 0; i < WORLD_SLOT_N; i++) {
         if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) continue;
         ChunkMesh* c = &w->chunks[i];
-        float dx = c->cx - camX, dz = c->cz - camZ;
-        float hd = dx * dx + dz * dz;
+        float hd = chunkHorizDist2(c, camX, camZ);
         if (hd > buildD2) continue;
 
         if (!worldChunkMeshable(w, w->slots[i].x, w->slots[i].z)) continue;
@@ -335,14 +347,25 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
 
     if (g_meshOOM) {
         g_meshOOM = 0;
+        s_oomRecoverFrames = 0;
         if (++s_oomFrames >= OOM_FRAMES_BEFORE_BACKOFF) {
             s_oomFrames = 0;
-
-            float next = (g_viewDistEff > 32.0f) ? 32.0f : 16.0f;
+            float next = g_viewDistEff - 16.0f;
+            if (next < 32.0f) next = 32.0f;
             if (next < g_viewDistEff) g_viewDistEff = next;
         }
-    } else if (s_oomFrames > 0) {
-        s_oomFrames--;
+    } else {
+        if (s_oomFrames > 0) s_oomFrames--;
+        if (g_viewDistEff < s_lastSlider) {
+            if (++s_oomRecoverFrames >= OOM_FRAMES_BEFORE_RECOVER) {
+                s_oomRecoverFrames = 0;
+                float up = g_viewDistEff + 16.0f;
+                if (up > s_lastSlider) up = s_lastSlider;
+                g_viewDistEff = up;
+            }
+        } else {
+            s_oomRecoverFrames = 0;
+        }
     }
 
     if (!gameFrozen()) worldRebuildStep(w, camX, camY, camZ, viewDist);
@@ -352,7 +375,8 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
     profBegin(PROF_CULL);
 
     // Single-pass distance eviction + frustum visibility culling (Wave 1/2 cache & CPU optimization)
-    const float keepD2 = (viewDist + 32.0f) * (viewDist + 32.0f);
+    const float keepBase = (viewDist > 48.0f) ? viewDist : 48.0f;
+    const float keepD2 = (keepBase + 32.0f) * (keepBase + 32.0f);
     const float maxD2 = drawCull(viewDist) * drawCull(viewDist);
 
     g_nVisChunks = 0;
@@ -365,8 +389,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
             }
             continue;
         }
-        const float dx = c->cx - camX, dz = c->cz - camZ;
-        const float d2 = dx * dx + dz * dz;
+        const float d2 = chunkHorizDist2(c, camX, camZ);
         if (d2 > keepD2) {
             c->drawn = false;
             for (int si = 0; si < N_SECTIONS; si++) {

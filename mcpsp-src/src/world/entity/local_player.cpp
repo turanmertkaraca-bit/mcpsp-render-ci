@@ -184,6 +184,7 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     const bool inLiquid = inWater || isInLava();
 
     flySlowdown = 1.0f;
+    makeStepSound = !flying;
     if (flying) {
 
         float ax = xs < 0.0f ? -xs : xs, af = yf < 0.0f ? -yf : yf;

@@ -209,7 +209,7 @@ static void creativeInventoryDraw(MenuState& s) {
 
     // 8. Hovered creative item Java tooltip
     if (n > 0 && s.haveFont) {
-        if (const CreativeEntry* e = creativeEntry(g_invCursor)) {
+        if (const CreativeEntry* e = creativeEntry(g_invCursor)) if (e->id > 0) {
             const char* name = getBlockName(e->id, (unsigned char)e->aux);
             javaDrawTooltip(s.font, curX + 18.0f, curY, name, 1.0f);
         }
@@ -546,14 +546,21 @@ bool inventorySurvivalHasCarried() {
     return !s_survCarried.isNull();
 }
 
+static int s_survLastCol = 0;
+
 void inventorySurvivalMove(int mvx, int mvy) {
     int prevSig = s_survZone * 1000 + s_survArmor * 100 + s_survCraftR * 20 + s_survCraftC * 10 + g_invCursor;
     if (s_survZone == SURV_ZONE_GRID) {
         if (!invnav::inRange(g_invCursor)) g_invCursor = 0;
-        if (mvx) g_invCursor = invnav::move(g_invCursor, mvx, 0);
-        if (mvy) {
+        const int col = invnav::colOf(g_invCursor);
+        const int row = invnav::rowOf(g_invCursor);
+        if (mvx < 0 && col > 0) {
+            g_invCursor--;
+        } else if (mvx > 0 && col < invnav::COLS - 1) {
+            g_invCursor++;
+        } else if (mvy) {
             if (invnav::leavesGridUpwards(g_invCursor, mvy)) {
-                int col = invnav::colOf(g_invCursor);
+                s_survLastCol = col;
                 if (col <= 2) {
                     s_survZone  = SURV_ZONE_ARMOR;
                     s_survArmor = 3;
@@ -564,8 +571,10 @@ void inventorySurvivalMove(int mvx, int mvy) {
                 } else {
                     s_survZone = SURV_ZONE_RESULT;
                 }
-            } else {
-                g_invCursor = invnav::move(g_invCursor, 0, mvy);
+            } else if (mvy < 0 && row > 0) {
+                g_invCursor = invnav::move(g_invCursor, 0, -1);
+            } else if (mvy > 0 && row < invnav::MAIN_ROWS) {
+                g_invCursor = invnav::move(g_invCursor, 0, 1);
             }
         }
     } else if (s_survZone == SURV_ZONE_ARMOR) {
@@ -574,16 +583,14 @@ void inventorySurvivalMove(int mvx, int mvy) {
             if (s_survArmor < 3) s_survArmor++;
             else {
                 s_survZone  = SURV_ZONE_GRID;
-                g_invCursor = 0;
+                g_invCursor = (s_survLastCol <= 2) ? s_survLastCol : 0;
             }
-        }
-        if (mvx > 0) {
+        } else if (mvx > 0) {
             s_survZone   = SURV_ZONE_CRAFT;
             s_survCraftR = (s_survArmor <= 1) ? 0 : 1;
             s_survCraftC = 0;
-        } else if (mvx < 0) {
-            s_survZone = SURV_ZONE_RESULT;
         }
+        // Left at Armor stays clamped on Armor (never teleports to Result on far right)
     } else if (s_survZone == SURV_ZONE_CRAFT) {
         if (mvx < 0) {
             if (s_survCraftC > 0) s_survCraftC--;
@@ -594,9 +601,9 @@ void inventorySurvivalMove(int mvx, int mvy) {
         } else if (mvx > 0) {
             if (s_survCraftC == 0) s_survCraftC++;
             else s_survZone = SURV_ZONE_RESULT;
-        }
-        if (mvy < 0 && s_survCraftR > 0) s_survCraftR--;
-        else if (mvy > 0) {
+        } else if (mvy < 0 && s_survCraftR > 0) {
+            s_survCraftR--;
+        } else if (mvy > 0) {
             if (s_survCraftR == 0) s_survCraftR++;
             else {
                 s_survZone  = SURV_ZONE_GRID;
@@ -608,14 +615,11 @@ void inventorySurvivalMove(int mvx, int mvy) {
             s_survZone   = SURV_ZONE_CRAFT;
             s_survCraftR = 0;
             s_survCraftC = 1;
-        } else if (mvx > 0) {
-            s_survZone  = SURV_ZONE_ARMOR;
-            s_survArmor = 1;
-        }
-        if (mvy > 0) {
+        } else if (mvy > 0) {
             s_survZone  = SURV_ZONE_GRID;
-            g_invCursor = 7;
+            g_invCursor = (s_survLastCol >= 7 && s_survLastCol <= 8) ? s_survLastCol : 7;
         }
+        // Right at Result stays clamped on Result (never teleports to Armor on far left)
     }
     int nextSig = s_survZone * 1000 + s_survArmor * 100 + s_survCraftR * 20 + s_survCraftC * 10 + g_invCursor;
     if (nextSig != prevSig) soundPlay("random.click", 1.0f, 1.0f);

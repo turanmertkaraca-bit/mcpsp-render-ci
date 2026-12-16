@@ -30,7 +30,7 @@ void chunkInitBrightRamp(void) {
         if (b > 1.0f) b = 1.0f;
         base[i] = b;
 
-        float bg = brightGammaApply(b * 0.96f + 0.03f, g_brightGamma) * 0.96f + 0.03f;
+        float bg = brightGammaApply(b, g_brightGamma) * 0.96f + 0.025f;
         if (bg > 1.0f) bg = 1.0f;
         unsigned int c = (unsigned int)(bg * 255.0f + 0.5f);
         g_brightColor[i] = 0xFF000000u | (c << 16) | (c << 8) | c;
@@ -64,13 +64,9 @@ void chunkInitBrightRamp(void) {
             if (g > 1.0f) g = 1.0f;
             if (b > 1.0f) b = 1.0f;
 
-            r = r * 0.96f + 0.03f;
-            g = g * 0.96f + 0.03f;
-            b = b * 0.96f + 0.03f;
-
-            r = brightGammaApply(r, g_brightGamma) * 0.96f + 0.03f;
-            g = brightGammaApply(g, g_brightGamma) * 0.96f + 0.03f;
-            b = brightGammaApply(b, g_brightGamma) * 0.96f + 0.03f;
+            r = brightGammaApply(r, g_brightGamma) * 0.96f + 0.025f;
+            g = brightGammaApply(g, g_brightGamma) * 0.96f + 0.025f;
+            b = brightGammaApply(b, g_brightGamma) * 0.96f + 0.025f;
             if (r > 1.0f) r = 1.0f;
             if (g > 1.0f) g = 1.0f;
             if (b > 1.0f) b = 1.0f;

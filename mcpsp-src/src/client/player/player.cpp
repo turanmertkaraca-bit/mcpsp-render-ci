@@ -296,29 +296,13 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
             }
         }
 
+        // Single-axis edge/repeat filtering is already handled in main.cpp into uiPressed;
+        // reading pad.Lx/Ly a second time here caused double-step diagonal jumps.
         int mvx = 0, mvy = 0;
         if (uiPressed & PSP_CTRL_LEFT)  mvx = -1;
-        if (uiPressed & PSP_CTRL_RIGHT) mvx =  1;
-        if (uiPressed & PSP_CTRL_UP)    mvy = -1;
-        if (uiPressed & PSP_CTRL_DOWN)  mvy =  1;
-        {
-
-            int adx = (int)pad.Lx - 128, ady = (int)pad.Ly - 128;
-            int aadx = adx < 0 ? -adx : adx, aady = ady < 0 ? -ady : ady;
-            int dx = 0, dy = 0;
-            if (aady >= aadx) { if (ady < -50) dy = -1; else if (ady > 50) dy = 1; }
-            else              { if (adx < -50) dx = -1; else if (adx > 50) dx = 1; }
-            static float lastMove = 0.0f;
-            if (dx || dy) {
-
-                float nowA = nowSeconds();
-                if (nowA - lastMove > 0.14f) {
-                    lastMove = nowA;
-                    if (!mvx) mvx = dx;
-                    if (!mvy) mvy = dy;
-                }
-            } else lastMove = 0.0f;
-        }
+        else if (uiPressed & PSP_CTRL_RIGHT) mvx = 1;
+        else if (uiPressed & PSP_CTRL_UP)    mvy = -1;
+        else if (uiPressed & PSP_CTRL_DOWN)  mvy = 1;
 
         if (inv->isCreative()) {
             creativeRebuild();

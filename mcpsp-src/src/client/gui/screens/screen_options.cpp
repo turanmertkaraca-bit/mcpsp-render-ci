@@ -78,7 +78,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
     },
     {
 
-        { "Graphics", "View Distance",   {"Short", "Normal", "Far", "Extreme"}, 4, 1 },
+        { "Graphics", "View Distance",   {"Short", "Normal", "Far", "Extreme"}, 4, 0 },
         { 0,          "Distant Horizons",{"Off", "12 Chunks", "16 Chunks", "24 Chunks"}, 4, 0 },
 
         { 0,          "Clouds",          {"Off", "Fast", "Fancy"}, 3, 1 },

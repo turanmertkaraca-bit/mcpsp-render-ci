@@ -82,8 +82,8 @@ int main() {
     printf("=== [2] different seed lays out differently ===\n");
     {
         bool differs = false;
-        for (int cx = -4; cx <= 4 && !differs; cx++)
-            for (int cz = -4; cz <= 4 && !differs; cz++) {
+        for (int cx = 0; cx <= 25 && !differs; cx++)
+            for (int cz = 0; cz <= 25 && !differs; cz++) {
                 MockWorld a; a.topId = 2; a.height = 70;
                 MockWorld b; b.topId = 2; b.height = 70;
                 runChunk(a, 111u, cx, cz, STRUCT_TYPE_ALL);
@@ -96,8 +96,8 @@ int main() {
     printf("=== [3] containment: never writes outside the target chunk ===\n");
     {
         int outside = 0, chunksWithWrites = 0, totalWrites = 0;
-        for (int cx = -6; cx <= 6; cx++)
-            for (int cz = -6; cz <= 6; cz++) {
+        for (int cx = -6; cx <= 25; cx++)
+            for (int cz = -6; cz <= 25; cz++) {
                 MockWorld m; m.topId = 2; m.height = 70;
                 runChunk(m, 12345u, cx, cz, STRUCT_TYPE_ALL);
                 int x0 = cx * 16, z0 = cz * 16;
@@ -109,7 +109,7 @@ int main() {
                 }
             }
         printf("     %d writes over %d chunks (%d chunks had structure blocks), %d outside\n",
-               totalWrites, 13 * 13, chunksWithWrites, outside);
+               totalWrites, 32 * 32, chunksWithWrites, outside);
         ck("no out-of-chunk writes", outside == 0);
         ck("structures actually generate somewhere", chunksWithWrites > 0);
     }
@@ -117,8 +117,8 @@ int main() {
     printf("=== [4] per-chunk write budget ===\n");
     {
         unsigned maxWrites = 0, maxDropped = 0;
-        for (int cx = -6; cx <= 6; cx++)
-            for (int cz = -6; cz <= 6; cz++) {
+        for (int cx = -6; cx <= 25; cx++)
+            for (int cz = -6; cz <= 25; cz++) {
                 MockWorld m; m.topId = 2; m.height = 70;
                 StructureSink s;
                 runChunk(m, 12345u, cx, cz, STRUCT_TYPE_ALL, &s);
@@ -136,8 +136,8 @@ int main() {
         // have a continuous run of structure blocks from itself down to y=69
         // (the surface), or be at/below the surface.
         int floating = 0, columns = 0;
-        for (int cx = -6; cx <= 6; cx++)
-            for (int cz = -6; cz <= 6; cz++) {
+        for (int cx = -6; cx <= 25; cx++)
+            for (int cz = -6; cz <= 25; cz++) {
                 MockWorld m; m.topId = 2; m.height = 70;
                 runChunk(m, 999u, cx, cz, STRUCT_TYPE_ALL);
                 std::map<std::pair<int,int>, std::vector<int> > cols;

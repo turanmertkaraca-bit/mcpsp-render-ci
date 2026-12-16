@@ -75,7 +75,7 @@ static bool tileFlush(MeshSink* sk, int layer) {
 static bool g_heapOk = true;
 
 static bool meshHeapReserveProbe() {
-    unsigned MESH_HEAP_RESERVE = g_lowMemHeap ? (1u * 1024 * 1024) : (3u * 1024 * 1024);
+    unsigned MESH_HEAP_RESERVE = g_lowMemHeap ? (384u * 1024) : (768u * 1024);
     void* p = malloc(MESH_HEAP_RESERVE);
     if (!p) return false;
     free(p);

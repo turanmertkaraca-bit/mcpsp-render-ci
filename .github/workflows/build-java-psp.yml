@@ -74,6 +74,12 @@ jobs:
         with:
           name: mcpsp-eboot
           path: mcpsp-src
+      - name: Install ffmpeg and build 1.7.10 sound pack
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p mcpsp-src/data/sound
+          python3 mcpsp-src/tools/build_1710_sounds.py mcpsp-src/data/sound
+          ls -lh mcpsp-src/data/sound/
       - name: Assemble PSP/GAME/MCPSP bundle
         run: |
           rm -rf dist_pkg && mkdir -p dist_pkg/MCPSP/data

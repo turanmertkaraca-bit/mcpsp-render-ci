@@ -235,7 +235,9 @@ void Entity::move(float xa, float ya, float za) {
         }
         if (walkDist > nextStep && t > 0) {
             nextStep = ((int)walkDist) + 1;
-            playStepSound(xt, yt, zt, t);
+            if (onGround && !isInWater()) {
+                playStepSound(xt, yt, zt, t);
+            }
         }
     }
 
@@ -369,6 +371,11 @@ void Entity::outOfWorld() { remove(); }
 
 void Entity::checkFallDamage(float ya, bool onGround) {
     if (onGround) {
+        if (fallDistance > 1.2f && !isInWater() && isMob()) {
+            int xt = Mth::floor(x), yt = Mth::floor(y - 0.2f - heightOffset), zt = Mth::floor(z);
+            int t = level->getTile(xt, yt, zt);
+            if (t > 0) level->playLandSound(this, xt, yt, zt, t);
+        }
         if (fallDistance > 0) {
             if (isMob()) {
                 int xt = Mth::floor(x);

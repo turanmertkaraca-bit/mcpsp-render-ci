@@ -131,7 +131,8 @@ static void genVillage(MockWorld& m, unsigned seed, int cellX, int cellZ) {
     StructureWorld w;
     w.ctx = &m; w.put = cbPut; w.height = cbHeight; w.top = cbTop;
     w.block = cbBlock; w.ready = cbReady;
-    const int bx = cellX * VILLAGE_CELL_CHUNKS, bz = cellZ * VILLAGE_CELL_CHUNKS;
+    int bx = 0, bz = 0;
+    structureVillageCellOrigin(seed, cellX, cellZ, &bx, &bz);
     for (int dz = 0; dz < 3; dz++)
     for (int dx = 0; dx < 3; dx++) {
         StructureSink s;
@@ -544,8 +545,10 @@ static Tally collect(const char* label, const unsigned* seeds, int seedN,
         genVillage(m, seeds[si], cellX, cellZ);
         if (m.writes.empty()) continue;
         t.villages++;
-        const int x0 = cellX * VILLAGE_CELL_CHUNKS * CHUNK_SX - 4;
-        const int z0 = cellZ * VILLAGE_CELL_CHUNKS * CHUNK_SZ - 4;
+        int vbx = 0, vbz = 0;
+        structureVillageCellOrigin(seeds[si], cellX, cellZ, &vbx, &vbz);
+        const int x0 = vbx * CHUNK_SX - 4;
+        const int z0 = vbz * CHUNK_SZ - 4;
         const int x1 = x0 + 3 * CHUNK_SX + 8;
         const int z1 = z0 + 3 * CHUNK_SZ + 8;
         std::vector<long long> keys;      // door lower halves, in a stable order

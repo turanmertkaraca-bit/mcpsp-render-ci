@@ -37,6 +37,7 @@ public:
 
     ItemInstance* getItem(int i) const;
     void          clearSlot(int i);
+    void          setItem(int i, ItemInstance* it);
     bool          add(ItemInstance& it);
 
     float openness, oOpenness;

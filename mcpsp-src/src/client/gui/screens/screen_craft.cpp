@@ -242,41 +242,58 @@ struct CraftScreen : ContainerScreen {
     void handleInput(MenuState& s, unsigned int pressed, unsigned int held);
 };
 
+static int s_craftLastCol = 0;
+
 void CraftScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int) {
     (void)s;
     if (!g_level.player) { g_craftOpen = false; g_uiParentIsInventory = false; return; }
 
     int before = s_zone * 1000 + s_gridRow * 100 + s_gridCol * 10 + s_invIdx;
+    const int colOff = (s_gridW == 3) ? 1 : 2;
 
     if (s_zone == 0) {
         if (pressed & PSP_CTRL_LEFT)  { if (s_gridCol > 0) s_gridCol--; }
-        if (pressed & PSP_CTRL_RIGHT) {
+        else if (pressed & PSP_CTRL_RIGHT) {
             if (s_gridCol + 1 < s_gridW) s_gridCol++;
             else s_zone = 1;
-        }
-        if (pressed & PSP_CTRL_UP) { if (s_gridRow > 0) s_gridRow--; }
-        if (pressed & PSP_CTRL_DOWN) {
+        } else if (pressed & PSP_CTRL_UP) {
+            if (s_gridRow > 0) s_gridRow--;
+        } else if (pressed & PSP_CTRL_DOWN) {
             if (s_gridRow + 1 < s_gridW) s_gridRow++;
-            else { s_zone = 2; s_invIdx = (s_gridCol + 1 < 9) ? (s_gridCol + 1) : 0; }
+            else {
+                s_zone = 2;
+                int land = s_gridCol + colOff;
+                if (land > 8) land = 8;
+                s_invIdx = land;
+            }
         }
     } else if (s_zone == 1) {
-        if (pressed & PSP_CTRL_LEFT) { s_zone = 0; s_gridCol = s_gridW - 1; }
-        if (pressed & PSP_CTRL_DOWN) { s_zone = 2; s_invIdx = 6; }
+        if (pressed & PSP_CTRL_LEFT) {
+            s_zone = 0;
+            s_gridCol = s_gridW - 1;
+        } else if (pressed & PSP_CTRL_DOWN) {
+            s_zone = 2;
+            s_invIdx = (s_craftLastCol >= 5 && s_craftLastCol <= 8) ? s_craftLastCol : 6;
+        }
     } else {
         int r = s_invIdx / 9;
         int c = s_invIdx % 9;
-        if (pressed & PSP_CTRL_LEFT)  { if (c > 0) c--; }
-        if (pressed & PSP_CTRL_RIGHT) { if (c < 8) c++; }
-        if (pressed & PSP_CTRL_DOWN)  { if (r < 3) r++; }
-        if (pressed & PSP_CTRL_UP) {
+        if (pressed & PSP_CTRL_LEFT)       { if (c > 0) c--; }
+        else if (pressed & PSP_CTRL_RIGHT) { if (c < 8) c++; }
+        else if (pressed & PSP_CTRL_DOWN)  { if (r < 3) r++; }
+        else if (pressed & PSP_CTRL_UP) {
             if (r > 0) r--;
             else {
-                if (c >= 5) { s_zone = 1; }
-                else {
+                s_craftLastCol = c;
+                if (c >= 5) {
+                    s_zone = 1;
+                } else {
                     s_zone = 0;
                     s_gridRow = s_gridW - 1;
-                    s_gridCol = (c > 0 && c - 1 < s_gridW) ? (c - 1) : 0;
-                    if (s_gridCol >= s_gridW) s_gridCol = s_gridW - 1;
+                    int gc = c - colOff;
+                    if (gc < 0) gc = 0;
+                    if (gc >= s_gridW) gc = s_gridW - 1;
+                    s_gridCol = gc;
                 }
             }
         }

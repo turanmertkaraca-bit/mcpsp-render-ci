@@ -6,6 +6,9 @@
 #include "gpu/gu.h"
 #include "client/renderer/tileentity/tile_entity_renderer.h"
 #include "client/renderer/entity/mob_model.h"
+#include "client/renderer/item_anim_icon.h"
+#include "world/level/level.h"
+#include "world/entity/local_player.h"
 #include <pspgu.h>
 #include <pspgum.h>
 #include <pspkernel.h>
@@ -93,6 +96,7 @@ namespace {
 struct SharedItem {
     short          id;
     unsigned char  data;
+    int            stage;
     unsigned int   col;
     int            count;
     void*          verts;
@@ -108,10 +112,11 @@ unsigned int s_sharedFrame = 0;
 bool ItemModelRenderer::buildShared(short id, unsigned char data, unsigned int brCol) {
     if (s_sharedFrame != guFrameId()) { s_sharedFrame = guFrameId(); s_sharedN = 0; }
 
+    const int stage = itemAnimStage(id, g_level.player);
     m_sharedSlot = -1;
     int loose = -1;
     for (int i = 0; i < s_sharedN; i++) {
-        if (s_shared[i].id != id || s_shared[i].data != data) continue;
+        if (s_shared[i].id != id || s_shared[i].data != data || s_shared[i].stage != stage) continue;
         if (s_shared[i].col == brCol) {
             m_sharedSlot = i;
             return s_shared[i].count > 0;
@@ -127,12 +132,13 @@ bool ItemModelRenderer::buildShared(short id, unsigned char data, unsigned int b
     if (s_sharedN >= SHARED_SLOTS) {
         m_sharedSlot = -2;
         m_fallbackCol = brCol;
-        return build(id, data, -1);
+        return build(id, data, stage);
     }
 
-    if (!build(id, data, -1)) {
+    if (!build(id, data, stage)) {
 
         s_shared[s_sharedN].id = id; s_shared[s_sharedN].data = data;
+        s_shared[s_sharedN].stage = stage;
         s_shared[s_sharedN].col = brCol;
         s_shared[s_sharedN].count = 0; s_shared[s_sharedN].verts = 0;
         s_shared[s_sharedN].tex = 0;  s_shared[s_sharedN].flat = false;
@@ -145,6 +151,7 @@ bool ItemModelRenderer::buildShared(short id, unsigned char data, unsigned int b
 
     itemShadeCopy(v, m_base, m_count, brCol, 0);
     s_shared[s_sharedN].id = id; s_shared[s_sharedN].data = data;
+    s_shared[s_sharedN].stage = stage;
     s_shared[s_sharedN].col = brCol;
     s_shared[s_sharedN].count = m_count; s_shared[s_sharedN].verts = v;
     s_shared[s_sharedN].tex = m_tex;     s_shared[s_sharedN].flat = m_flat;

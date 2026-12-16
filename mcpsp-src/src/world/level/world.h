@@ -42,7 +42,7 @@ struct TickNextTickData {
 #define WORLD_COL_N  (WORLD_SLOT_N * CHUNK_SX * CHUNK_SZ)
 
 
-#define WORLD_VIEW_DIST 64.0f
+#define WORLD_VIEW_DIST 48.0f
 
 #ifndef WORLD_SIZE_CHUNKS
 #define WORLD_SIZE_CHUNKS 0

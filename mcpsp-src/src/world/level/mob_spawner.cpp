@@ -137,20 +137,35 @@ static void spawnCreatures(Level* level) {
 }
 
 static const int SURFACE_PROBE_ODDS = 4;
-static const int PROBE_SNAP = 8;
+static const int PROBE_SNAP = 10;
 
-static int probeStandableY(Level* L, int x, int z) {
-
+static int probeStandableY(Level* L, int x, int z, float playerY) {
+    const int top = L->getTopSolidBlock(x, z);
     if (SURFACE_PROBE_ODDS > 0 && s_rng.nextInt(SURFACE_PROBE_ODDS) == 0) {
-        int y = L->getTopSolidBlock(x, z);
-        return spawnOk(L, x, y, z) ? y : -1;
+        return spawnOk(L, x, top, z) ? top : -1;
     }
-    int y0 = s_rng.nextInt(WORLD_H);
-    for (int d = 0; d <= PROBE_SNAP; d++) {
-        if (spawnOk(L, x, y0 - d, z)) return y0 - d;
-        if (d && spawnOk(L, x, y0 + d, z)) return y0 + d;
+    const int minCaveY = 8;
+    const int maxCaveY = (top > minCaveY + 2) ? (top - 2) : (WORLD_H - 4);
+    if (maxCaveY > minCaveY) {
+        int y0;
+        const int py = (int)floorf(playerY);
+        if (py < top - 4 && s_rng.nextInt(2) == 0) {
+            y0 = py + s_rng.nextInt(33) - 16;
+            if (y0 < minCaveY) y0 = minCaveY;
+            if (y0 > maxCaveY) y0 = maxCaveY;
+        } else {
+            y0 = minCaveY + s_rng.nextInt(maxCaveY - minCaveY + 1);
+        }
+        for (int d = 0; d <= PROBE_SNAP; d++) {
+            int yLo = y0 - d;
+            if (yLo >= minCaveY && spawnOk(L, x, yLo, z)) return yLo;
+            if (d) {
+                int yHi = y0 + d;
+                if (yHi <= maxCaveY && spawnOk(L, x, yHi, z)) return yHi;
+            }
+        }
     }
-    return -1;
+    return spawnOk(L, x, top, z) ? top : -1;
 }
 
 static void spawnMonsters(Level* level) {
@@ -161,7 +176,7 @@ static void spawnMonsters(Level* level) {
     int pcx = (int)floorf(p->x / 16.0f);
     int pcz = (int)floorf(p->z / 16.0f);
 
-    const int R = 96 / 16;
+    const int R = 5;
 
     int mobCount = level->countInstanceOfBaseType(MobCategory::monster.baseType);
     if (mobCount > MobCategory::monster.maxPerLevel) return;
@@ -176,7 +191,7 @@ static void spawnMonsters(Level* level) {
 
         int xStart = cx * 16 + s_rng.nextInt(16);
         int zStart = cz * 16 + s_rng.nextInt(16);
-        int yStart = probeStandableY(level, xStart, zStart);
+        int yStart = probeStandableY(level, xStart, zStart, p->y - p->heightOffset);
         if (yStart < 0) continue;
 
         if (level->isSolidBlockingTile(xStart, yStart, zStart)) continue;

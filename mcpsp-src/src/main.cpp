@@ -724,12 +724,20 @@ int main(int argc, char* argv[]) {
                           g_armorOpen || g_paused || g_optionsOpen;
 
         if (menuScreen(s.screen) || inGameMenu) {
-
-            const int DZ = 48;
-            if (pad.Lx < 128 - DZ) currentBtn |= PSP_CTRL_LEFT;
-            if (pad.Lx > 128 + DZ) currentBtn |= PSP_CTRL_RIGHT;
-            if (pad.Ly < 128 - DZ) currentBtn |= PSP_CTRL_UP;
-            if (pad.Ly > 128 + DZ) currentBtn |= PSP_CTRL_DOWN;
+            // Single-dominant-axis analog filtering prevents slight diagonal nub
+            // drift from triggering simultaneous perpendicular cursor jumps in menus.
+            const int DZ = 56;
+            const int adx = (int)pad.Lx - 128;
+            const int ady = (int)pad.Ly - 128;
+            const int ax = adx < 0 ? -adx : adx;
+            const int ay = ady < 0 ? -ady : ady;
+            if (ax >= ay) {
+                if (adx < -DZ) currentBtn |= PSP_CTRL_LEFT;
+                else if (adx > DZ) currentBtn |= PSP_CTRL_RIGHT;
+            } else {
+                if (ady < -DZ) currentBtn |= PSP_CTRL_UP;
+                else if (ady > DZ) currentBtn |= PSP_CTRL_DOWN;
+            }
         }
 
         unsigned int pressed = currentBtn & ~lastBtn;

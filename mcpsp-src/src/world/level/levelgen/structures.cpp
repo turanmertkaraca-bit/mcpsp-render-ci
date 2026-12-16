@@ -345,12 +345,13 @@ void structuresForChunk(StructureSink& s, unsigned int worldSeed, int chunkX, in
                         unsigned int types) {
     g_structureChunks++;
 
-    // Village: a 3x3 group of chunks inside every VILLAGE_CELL_CHUNKS cell, so
-    // two villages are always separated by at least two chunks of open ground.
+    // Village: Java 1.7.10 32x32 chunk region (minDistance=8), 3x3 village footprint
+    // placed at the cell's deterministic candidate chunk origin.
     if (types & STRUCT_TYPE_VILLAGE) {
         const int cellX = floorDivChunk(chunkX, VILLAGE_CELL_CHUNKS);
         const int cellZ = floorDivChunk(chunkZ, VILLAGE_CELL_CHUNKS);
-        const int bx = cellX * VILLAGE_CELL_CHUNKS, bz = cellZ * VILLAGE_CELL_CHUNKS;
+        int bx = 0, bz = 0;
+        structureVillageCellOrigin(worldSeed, cellX, cellZ, &bx, &bz);
         if (chunkX >= bx && chunkX < bx + 3 && chunkZ >= bz && chunkZ < bz + 3)
             structureVillagePart(s, worldSeed, cellX, cellZ);
     }

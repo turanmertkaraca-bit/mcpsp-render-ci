@@ -259,7 +259,8 @@ int itemBuildFlatMesh(short id, unsigned char data, ChunkVertex* out, int bowSta
     unsigned int tileTint = 0xFFFFFFFFu;
 
     int animX, animY;
-    const Texture* animTex = itemAnimIcon(id, bowStage >= 0 ? bowStage : 0, &animX, &animY);
+    const int animFrame = (bowStage >= 0) ? bowStage : itemAnimFrame(id, g_level.player);
+    const Texture* animTex = itemAnimIcon(id, animFrame, &animX, &animY);
     if (animTex) {
         sx = (float)animX; sy = (float)animY;
         tex_w = (float)animTex->texW; tex_h = (float)animTex->texH;
@@ -375,7 +376,7 @@ const Texture* itemFlatIconUV(short id, unsigned char data,
 
     {
         int ax, ay;
-        const Texture* anim = itemAnimIcon(id, 0, &ax, &ay);
+        const Texture* anim = itemAnimIcon(id, itemAnimFrame(id, g_level.player), &ax, &ay);
         if (anim) {
             *u0 = (ax + 0.5f)  / (float)anim->texW;
             *v0 = (ay + 0.5f)  / (float)anim->texH;

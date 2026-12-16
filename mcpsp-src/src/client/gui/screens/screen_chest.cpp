@@ -24,10 +24,9 @@ extern Level g_level;
 bool g_chestOpen = false;
 static ChestTileEntity* s_chest = nullptr;
 
-static int s_pane = 0;
+static int s_pane = 1;
 static int s_cursor[2] = { 0, 0 };
-
-static HoldCharge  s_charge;
+static ItemInstance s_carried;
 
 // ---------------------------------------------------------------------------
 // Chest container geometry: 1.7.10 GuiChest / ContainerChest, MEASURED.
@@ -213,30 +212,88 @@ static void paneClear(int pane, int i) {
     else
         s_chest->clearSlot(i);
 }
+static void paneSet(int pane, int i, const ItemInstance& val) {
+    if (val.isNull() || val.count <= 0) {
+        paneClear(pane, i);
+        return;
+    }
+    if (pane == 0)
+        g_level.player->inventory->setItem(i + g_level.player->inventory->firstGridSlot(),
+                                           new ItemInstance(val));
+    else
+        s_chest->setItem(i, new ItemInstance(val));
+}
 static bool paneAdd(int pane, ItemInstance& it) {
     return pane == 0 ? g_level.player->inventory->add(it) : s_chest->add(it);
+}
+static void giveOrDrop(const ItemInstance& it) {
+    if (it.isNull() || !g_level.player) return;
+    ItemInstance copy(it);
+    if (!g_level.player->inventory->add(copy))
+        g_level.player->drop(new ItemInstance(copy));
+}
+static bool canStack(const ItemInstance& a, const ItemInstance& b) {
+    if (a.isNull() || b.isNull()) return false;
+    return a.id == b.id && a.data == b.data && a.getMaxStackSize() > 1;
 }
 
 bool chestCursorOnChest() { return s_pane == 1; }
 
-static void moveAcross(int n) {
+// Unified Java 1.7.10 cursor click: Cross picks/places/merges/swaps, Square splits half / places 1
+static void clickChestSlot(int pane, int slot, bool rightClick) {
+    ItemInstance cur;
+    if (ItemInstance* p = paneItem(pane, slot)) if (!p->isNull()) cur = *p;
 
-    if (g_level.player->inventory->isCreative()) return;
-    int slot = s_cursor[s_pane];
-    ItemInstance* src = paneItem(s_pane, slot);
-    if (!src || src->isNull()) return;
-    if (n > src->count) n = src->count;
-
-    ItemInstance taken(src->id, (short)n, src->data);
-    short before = taken.count;
-    if (!paneAdd(1 - s_pane, taken)) {
-
-        n = before - taken.count;
+    if (s_carried.isNull()) {
+        if (cur.isNull()) return;
+        if (!rightClick) {
+            s_carried = cur;
+            cur.setNull();
+        } else {
+            int half = (cur.count + 1) / 2;
+            s_carried = ItemInstance(cur.id, (short)half, cur.data);
+            cur.count -= (short)half;
+            if (cur.count <= 0) cur.setNull();
+        }
+    } else {
+        if (cur.isNull()) {
+            if (!rightClick) {
+                cur = s_carried;
+                s_carried.setNull();
+            } else {
+                cur = ItemInstance(s_carried.id, 1, s_carried.data);
+                s_carried.count--;
+                if (s_carried.count <= 0) s_carried.setNull();
+            }
+        } else if (canStack(cur, s_carried)) {
+            int space = cur.getMaxStackSize() - cur.count;
+            if (space > 0) {
+                int move = rightClick ? 1 : (s_carried.count < space ? s_carried.count : space);
+                cur.count += (short)move;
+                s_carried.count -= (short)move;
+                if (s_carried.count <= 0) s_carried.setNull();
+            }
+        } else {
+            ItemInstance tmp = cur;
+            cur = s_carried;
+            s_carried = tmp;
+        }
     }
-    if (n <= 0) return;
-    src->count -= n;
-    if (src->count <= 0) paneClear(s_pane, slot);
-    soundPlay("random.pop", 0.3f, 1.4f, SND_CAT_UI);
+    paneSet(pane, slot, cur);
+    soundPlay("random.click", 1.0f, 1.0f);
+}
+
+static void quickMoveAcross(int pane, int slot) {
+    ItemInstance* src = paneItem(pane, slot);
+    if (!src || src->isNull()) return;
+    ItemInstance moving(*src);
+    short before = moving.count;
+    paneAdd(1 - pane, moving);
+    int moved = before - moving.count;
+    if (moved <= 0) return;
+    src->count -= (short)moved;
+    if (src->count <= 0) paneClear(pane, slot);
+    soundPlay("random.click", 1.0f, 1.0f);
 }
 
 static int s_cx, s_cy, s_cz;
@@ -246,13 +303,19 @@ void chestOpen(ChestTileEntity* ce) {
     s_chest = ce;
     s_cx = ce->x; s_cy = ce->y; s_cz = ce->z;
     ce->startOpen();
+    s_carried.setNull();
     s_pane = 1;
-    s_cursor[0] = s_cursor[1] = 0;
+    s_cursor[0] = Inventory::HOTBAR_FIRST;
+    s_cursor[1] = 0;
     g_chestOpen = true;
     soundPlay("random.click", 1.0f, 1.0f);
 }
 
 void chestClose() {
+    if (!s_carried.isNull()) {
+        giveOrDrop(s_carried);
+        s_carried.setNull();
+    }
     if (s_chest) {
         s_chest->stopOpen();
         s_chest = nullptr;
@@ -276,28 +339,26 @@ void ChestScreen::renderBackground(MenuState& s) {
 }
 
 void ChestScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int held) {
-    (void)s;
+    (void)s; (void)held;
 
-    if (!s_chest || !g_level.player) { g_chestOpen = false; return; }
-
+    if (!s_chest || !g_level.player) { chestClose(); return; }
     if (chestGone()) { s_chest = nullptr; chestClose(); return; }
-
     if (!s_chest->stillValid(g_level.player)) { chestClose(); return; }
+
     const int cols = 9;
     int pane = s_pane;
     int cur  = s_cursor[pane];
     const int n = paneSize(pane);
     const int before = pane * 1000 + cur;
 
-    // Intuitive 1.7.10 spatial navigation: UP from the top player-inventory row
-    // enters the bottom chest row at the matching column, and DOWN from the
-    // bottom chest row returns to the top player-inventory row.
+    // Strict single-axis D-pad navigation with clean column preservation
     const int col = cur % cols;
-    if (pressed & PSP_CTRL_LEFT)  { if (col > 0) cur--; }
-    if (pressed & PSP_CTRL_RIGHT) { if (col < cols - 1 && cur + 1 < n) cur++; }
-
     bool crossed = false;
-    if (pressed & PSP_CTRL_UP) {
+    if (pressed & PSP_CTRL_LEFT) {
+        if (col > 0) cur--;
+    } else if (pressed & PSP_CTRL_RIGHT) {
+        if (col < cols - 1 && cur + 1 < n) cur++;
+    } else if (pressed & PSP_CTRL_UP) {
         if (cur >= cols) {
             cur -= cols;
         } else if (s_pane == 0) {
@@ -329,23 +390,16 @@ void ChestScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int h
         s_cursor[s_pane] = cur;
     }
 
-    const int curKey = s_pane * 1000 + s_cursor[s_pane];
-    ItemInstance* src = paneItem(s_pane, s_cursor[s_pane]);
-    int count = (src && !src->isNull()) ? src->count : 0;
-
-    if ((pressed & PSP_CTRL_TRIANGLE) && count > 0) {
-        moveAcross(count);
-        s_charge.reset();
-    } else if ((pressed & PSP_CTRL_SQUARE) && count > 0) {
-        moveAcross((count + 1) / 2);
-        s_charge.reset();
-    }
-
-    bool charging = (held & PSP_CTRL_CROSS);
-    if (int move = holdChargeUpdate(s_charge, curKey, count, charging)) moveAcross(move);
-
     if (before != s_pane * 1000 + s_cursor[s_pane])
         soundPlay("random.click", 1.0f, 1.0f);
+
+    if (pressed & PSP_CTRL_CROSS) {
+        clickChestSlot(s_pane, s_cursor[s_pane], false);
+    } else if (pressed & PSP_CTRL_SQUARE) {
+        clickChestSlot(s_pane, s_cursor[s_pane], true);
+    } else if (pressed & PSP_CTRL_TRIANGLE) {
+        quickMoveAcross(s_pane, s_cursor[s_pane]);
+    }
 
     if (pressed & PSP_CTRL_CIRCLE) {
         chestClose();
@@ -446,15 +500,6 @@ void ChestScreen::renderContent(MenuState& s) {
         guiFill(fx + fw - 1.0f, fy,             1.0f, fh, col);
     }
 
-    // Hold-to-split charge, on the recess's bottom interior row so it does not sit
-    // on the durability bar (drawn at +13 by drawDurabilityBar).
-    if (s_charge.share > 0.0f) {
-        float sx, sy;
-        slotPos(s_pane, s_cursor[s_pane], px, py, rows, &sx, &sy);
-        guiFill(sx + 2.0f, sy + 15.0f, 12.0f, 1.0f, 0xFF404040u);
-        guiFill(sx + 2.0f, sy + 15.0f, 12.0f * s_charge.share, 1.0f, 0xFF00FF00u);
-    }
-
     // ---- captions ---------------------------------------------------------
     // Java's caption grey is 4210752 = 0x404040, with the font's own /4 shadow.
     // Scale 1.0 == the 8px PC glyph cell: an INTEGER scale, so the strokes stay
@@ -465,6 +510,21 @@ void ChestScreen::renderContent(MenuState& s) {
                            0xFF404040u, 1.0f);
         fontDrawTextShadow(&s.font, px + CH_TITLE_X, py + ph + CH_INV_DY,
                            "Inventory", 0xFF404040u, 1.0f);
+    }
+
+    // ---- carried item or hovered tooltip ----------------------------------
+    {
+        float curX, curY;
+        slotPos(s_pane, s_cursor[s_pane], px, py, rows, &curX, &curY);
+        if (!s_carried.isNull()) {
+            drawGuiItem(s.font, s_carried, curX + 4.0f, curY - 4.0f, CH_SLOT, WHITE, s.haveFont);
+        } else if (s.haveFont) {
+            ItemInstance* hovered = paneItem(s_pane, s_cursor[s_pane]);
+            if (hovered && !hovered->isNull()) {
+                javaDrawTooltip(s.font, curX + 18.0f, curY,
+                                getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
+            }
+        }
     }
 
     sceGuEnable(GU_DEPTH_TEST);

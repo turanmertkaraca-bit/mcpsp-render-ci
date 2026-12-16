@@ -6,6 +6,7 @@
 #include "world/level/tile/entity/tile_entity.h"
 #include "world/level/tile/entity/chest_tile_entity.h"
 #include "world/inventory/filling_container.h"
+#include "world/level/levelgen/Random.h"
 
 // ---------------------------------------------------------------------------
 // Chest loot: the one place in the loot path that talks to Level.
@@ -62,16 +63,24 @@ int structuresLootApply(World* w, const StructureSink& s) {
         int n = structureLootRoll(p.seed, p.table, ids, counts, STRUCT_LOOT_MAX_STACKS);
         if (n <= 0) continue;
 
-        // Add through the chest's own FillingContainer, which is the same
-        // object the chest GUI and the save path use -- there is no second
-        // inventory to keep in sync.
+        // Scatter rolled stacks into random distinct slots across all 27
+        // chest slots (Java 1.7.10 WeightedRandomChestContent behavior).
+        int slots[ChestTileEntity::CONTAINER_SIZE];
+        for (int sIdx = 0; sIdx < ChestTileEntity::CONTAINER_SIZE; sIdx++) slots[sIdx] = sIdx;
+        Random rng((long)(p.seed ^ 0x51A7F00Du));
+        for (int sIdx = ChestTileEntity::CONTAINER_SIZE - 1; sIdx > 0; sIdx--) {
+            int j = rng.nextInt(sIdx + 1);
+            int tmp = slots[sIdx];
+            slots[sIdx] = slots[j];
+            slots[j] = tmp;
+        }
         FillingContainer& c = chest->container;
-        for (int k = 0; k < n; k++) {
+        for (int k = 0; k < n && k < ChestTileEntity::CONTAINER_SIZE; k++) {
             ItemInstance stack;
             stack.id    = ids[k];
             stack.count = (short)counts[k];
             stack.data  = 0;
-            c.add(stack);
+            c.setItem(slots[k], &stack);
         }
         filled++;
     }

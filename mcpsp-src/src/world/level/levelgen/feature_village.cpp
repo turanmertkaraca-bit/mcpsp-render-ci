@@ -1182,17 +1182,21 @@ void buildPlan(VillagePlan* p, unsigned int worldSeed, int cellX, int cellZ) {
     }
 }
 
-bool villageExists(unsigned int worldSeed, int cellX, int cellZ) {
-    Random rng((long)structureMixSeed(worldSeed, STRUCT_KIND_VILLAGE, cellX, cellZ));
-    return rng.nextInt(100) < 55;
-}
-
 } // namespace
 
+void structureVillageCellOrigin(unsigned int worldSeed, int cellX, int cellZ,
+                                int* outChunkX, int* outChunkZ) {
+    Random rng((long)structureMixSeed(worldSeed, STRUCT_KIND_VILLAGE, cellX, cellZ));
+    const int span = VILLAGE_CELL_CHUNKS - VILLAGE_MIN_DIST; // 32 - 8 = 24
+    const int ox = rng.nextInt(span > 0 ? span : 1);
+    const int oz = rng.nextInt(span > 0 ? span : 1);
+    if (outChunkX) *outChunkX = cellX * VILLAGE_CELL_CHUNKS + ox;
+    if (outChunkZ) *outChunkZ = cellZ * VILLAGE_CELL_CHUNKS + oz;
+}
+
 void structureVillagePart(StructureSink& s, unsigned int worldSeed, int cellX, int chunkZCell) {
-    if (!villageExists(worldSeed, cellX, chunkZCell)) { g_structureSkipped++; return; }
-    const int baseX = cellX * VILLAGE_CELL_CHUNKS;
-    const int baseZ = chunkZCell * VILLAGE_CELL_CHUNKS;
+    int baseX = 0, baseZ = 0;
+    structureVillageCellOrigin(worldSeed, cellX, chunkZCell, &baseX, &baseZ);
     const int dcx = s.chunkX - baseX, dcz = s.chunkZ - baseZ;
     if (dcx < 0 || dcx > 2 || dcz < 0 || dcz > 2) return;
 

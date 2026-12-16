@@ -1459,7 +1459,7 @@ void hotbarDraw(MenuState& s) {
         sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
     }
 
-    if (s_nameDisplayStartTime >= 0.0f && !hideBar) {
+    if (s_nameDisplayStartTime >= 0.0f && !hideBar && !screenUp) {
         float now = gameSeconds();
         float since = now - s_nameDisplayStartTime;
         if (since > 2.0f) {
@@ -1604,29 +1604,17 @@ void gameHintsDraw(MenuState& s) {
         return;
 
     if (g_furnaceOpen) {
-        if (furnaceFocusIsSlots()) {
-            h[n++] = menuFaceHint(true, "Take");
-            h[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Quick Move" };
-            h[n++] = (ButtonHint){ BTN_ICON_SQUARE,   PSP_CTRL_SQUARE,   "Take Half" };
-        } else {
-
-            int slot = furnaceTargetSlotForCursor();
-            bool fuel = (slot == FurnaceTileEntity::SLOT_FUEL);
-            if (slot >= 0) {
-                h[n++] = menuFaceHint(true, fuel ? "Add Fuel" : "Add Ingredient");
-                h[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE,
-                                       fuel ? "Move Fuel" : "Move Ingredient" };
-                h[n++] = (ButtonHint){ BTN_ICON_SQUARE, PSP_CTRL_SQUARE, "Move Half" };
-            }
-        }
+        (void)furnaceFocusIsSlots();
+        (void)furnaceTargetSlotForCursor();
+        h[n++] = menuFaceHint(true, "Pick / Place");
+        h[n++] = (ButtonHint){ BTN_ICON_SQUARE,   PSP_CTRL_SQUARE,   "Half / 1" };
+        h[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Quick Move" };
         h[n++] = menuFaceHint(false, "Exit");
     } else if (g_chestOpen) {
-
-        bool take = chestCursorOnChest();
-        h[n++] = menuFaceHint(true, take ? "Take" : "Move");
+        (void)chestCursorOnChest();
+        h[n++] = menuFaceHint(true, "Pick / Place");
+        h[n++] = (ButtonHint){ BTN_ICON_SQUARE,   PSP_CTRL_SQUARE,   "Half / 1" };
         h[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Quick Move" };
-        h[n++] = (ButtonHint){ BTN_ICON_SQUARE,   PSP_CTRL_SQUARE,
-                               take ? "Take Half" : "Move Half" };
         h[n++] = menuFaceHint(false, "Exit");
     } else if (g_armorOpen) {
         h[n++] = menuFaceHint(true, armorFocusIsWornSlot() ? "Take Off" : "Put On");

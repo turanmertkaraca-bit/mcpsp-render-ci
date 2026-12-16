@@ -219,30 +219,36 @@ void FurnaceScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int
         return;
     }
 
+    static int s_lastInvCol = 3;
     int before = s_zone * 1000 + s_fSlot * 100 + s_invIdx;
 
     if (s_zone == 0) {
         if (pressed & PSP_CTRL_UP) {
             if (s_fSlot == FurnaceTileEntity::SLOT_FUEL) s_fSlot = FurnaceTileEntity::SLOT_INGREDIENT;
-        }
-        if (pressed & PSP_CTRL_DOWN) {
-            if (s_fSlot == FurnaceTileEntity::SLOT_INGREDIENT) s_fSlot = FurnaceTileEntity::SLOT_FUEL;
-            else { s_zone = 1; s_invIdx = (s_fSlot == FurnaceTileEntity::SLOT_RESULT) ? 6 : 3; }
-        }
-        if (pressed & PSP_CTRL_RIGHT) {
+        } else if (pressed & PSP_CTRL_DOWN) {
+            if (s_fSlot == FurnaceTileEntity::SLOT_INGREDIENT) {
+                s_fSlot = FurnaceTileEntity::SLOT_FUEL;
+            } else if (s_fSlot == FurnaceTileEntity::SLOT_RESULT) {
+                s_zone = 1;
+                s_invIdx = (s_lastInvCol >= 5 && s_lastInvCol <= 8) ? s_lastInvCol : 6;
+            } else {
+                s_zone = 1;
+                s_invIdx = (s_lastInvCol >= 0 && s_lastInvCol <= 4) ? s_lastInvCol : 3;
+            }
+        } else if (pressed & PSP_CTRL_RIGHT) {
             s_fSlot = FurnaceTileEntity::SLOT_RESULT;
-        }
-        if (pressed & PSP_CTRL_LEFT) {
+        } else if (pressed & PSP_CTRL_LEFT) {
             if (s_fSlot == FurnaceTileEntity::SLOT_RESULT) s_fSlot = FurnaceTileEntity::SLOT_INGREDIENT;
         }
     } else {
         int r = s_invIdx / 9, c = s_invIdx % 9;
-        if (pressed & PSP_CTRL_LEFT)  { if (c > 0) c--; }
-        if (pressed & PSP_CTRL_RIGHT) { if (c < 8) c++; }
-        if (pressed & PSP_CTRL_DOWN)  { if (r < 3) r++; }
-        if (pressed & PSP_CTRL_UP) {
+        if (pressed & PSP_CTRL_LEFT)       { if (c > 0) c--; }
+        else if (pressed & PSP_CTRL_RIGHT) { if (c < 8) c++; }
+        else if (pressed & PSP_CTRL_DOWN)  { if (r < 3) r++; }
+        else if (pressed & PSP_CTRL_UP) {
             if (r > 0) r--;
             else {
+                s_lastInvCol = c;
                 s_zone = 0;
                 s_fSlot = (c >= 5) ? FurnaceTileEntity::SLOT_RESULT : FurnaceTileEntity::SLOT_FUEL;
             }
