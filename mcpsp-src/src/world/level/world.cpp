@@ -118,6 +118,8 @@ bool worldAllocArrays(World* w) {
     return true;
 }
 
+bool g_initialWorldGen = false;
+
 bool worldInitTerrain(World* w, long seed, int worldType) {
     g_terrainProgress = 0;
     g_terrainThreadDone = false;
@@ -128,7 +130,9 @@ bool worldInitTerrain(World* w, long seed, int worldType) {
     clock_t t0 = clock();
 #endif
 
+    g_initialWorldGen = true;
     levelSourceFor(worldType).buildTerrain(w, seed);
+    g_initialWorldGen = false;
 
     g_terrainProgress = 60;
     worldInitLight(w);
