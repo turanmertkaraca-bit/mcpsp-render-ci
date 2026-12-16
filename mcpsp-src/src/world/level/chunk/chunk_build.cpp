@@ -76,8 +76,10 @@ static bool tileFlush(MeshSink* sk, int layer) {
 static bool g_heapOk = true;
 
 static bool meshHeapReserveProbe() {
-    unsigned MESH_HEAP_RESERVE = g_lowMemHeap ? (512u * 1024) : (1024u * 1024);
-    if (sceKernelTotalFreeMemSize() < MESH_HEAP_RESERVE) return false;
+    // Note: PSP_HEAP_SIZE_KB(-1024) gives almost all user RAM to newlib's
+    // malloc() heap, so sceKernelTotalFreeMemSize() only sees ~900 KB of
+    // unallocated kernel space. Always probe malloc() directly.
+    unsigned MESH_HEAP_RESERVE = g_lowMemHeap ? (384u * 1024) : (768u * 1024);
     void* p = malloc(MESH_HEAP_RESERVE);
     if (!p) return false;
     free(p);

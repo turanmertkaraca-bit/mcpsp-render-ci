@@ -19,13 +19,13 @@ namespace MobSpawner {
 
 struct SpawnEntry { int mobId, weight, minCount, maxCount; };
 static const SpawnEntry CREATURE_TABLE[] = {
-    { EntityTypes::IdSheep,   12, 2, 3 },
-    { EntityTypes::IdPig,     10, 1, 3 },
+    { EntityTypes::IdSheep,   12, 2, 4 },
+    { EntityTypes::IdPig,     10, 2, 4 },
     { EntityTypes::IdChicken, 10, 2, 4 },
-    { EntityTypes::IdCow,      8, 2, 3 },
+    { EntityTypes::IdCow,     10, 2, 4 },
 };
 static const int CREATURE_COUNT = (int)(sizeof(CREATURE_TABLE) / sizeof(CREATURE_TABLE[0]));
-static const int CREATURE_TOTAL_WEIGHT = 40;
+static const int CREATURE_TOTAL_WEIGHT = 42;
 
 static const SpawnEntry MONSTER_TABLE[] = {
     { EntityTypes::IdZombie,   12, 2, 4 },
@@ -100,8 +100,8 @@ static void spawnCreatures(Level* level) {
     const int R = 6;
 
     int mobCount = level->countInstanceOfBaseType(MobCategory::creature.baseType);
-    for (int attempt = 0; attempt < SPAWN_ATTEMPTS; attempt++) {
-        if (mobCount > MobCategory::creature.maxPerLevel) return;
+    for (int attempt = 0; attempt < 14; attempt++) {
+        if (mobCount >= MobCategory::creature.maxPerLevel) return;
 
         int cx = pcx + s_rng.nextInt(2 * R + 1) - R;
         int cz = pcz + s_rng.nextInt(2 * R + 1) - R;
@@ -117,7 +117,7 @@ static void spawnCreatures(Level* level) {
         if (!spawnOk(level, bx, by, bz)) continue;
 
         float dx = bx + 0.5f - p->x, dy = by - pfy, dz = bz + 0.5f - p->z;
-        if (dx * dx + dy * dy + dz * dz < (float)(MIN_SPAWN_DISTANCE * MIN_SPAWN_DISTANCE)) continue;
+        if (dx * dx + dy * dy + dz * dz < (float)(18 * 18)) continue;
 
         const SpawnEntry& e = pickWeighted(CREATURE_TABLE, CREATURE_COUNT,
                                            CREATURE_TOTAL_WEIGHT, s_rng);
@@ -133,7 +133,7 @@ static void spawnCreatures(Level* level) {
 
             if (!m->canSpawn()) { delete m; continue; }
 
-            if (s_rng.nextInt(2) == 0) ((Animal*)m)->setAge(-24000);
+            if (s_rng.nextInt(5) == 0) ((Animal*)m)->setAge(-24000);
             level->addEntity(m);
             mobCount++;
         }
@@ -240,7 +240,7 @@ static void spawnMonsters(Level* level) {
     }
 }
 
-static const int GEN_CREATURE_CAP = 40;
+static const int GEN_CREATURE_CAP = 56;
 
 void populateInitial(Level* level) {
 
@@ -249,7 +249,7 @@ void populateInitial(Level* level) {
     if (!activeLevelSource().spawnsMobs()) return;
 
     s_rng.setSeed(worldSeed());
-    const float CREATURE_PROBABILITY = 0.08f;
+    const float CREATURE_PROBABILITY = 0.14f;
     const int NCHUNKS = (WORLD_W / 16) * (WORLD_D / 16);
 
     unsigned char order[256];

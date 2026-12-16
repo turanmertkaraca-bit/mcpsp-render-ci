@@ -356,7 +356,7 @@ void Level::tickEntities() {
     static int s_spawnTimer = 0;
     if (++s_spawnTimer >= SPAWN_INTERVAL) { s_spawnTimer = 0; MobSpawner::tick(this, true, false); }
 
-    if ((w->time % 400) < 2 || ((w->time % 40) == 0 && countInstanceOfBaseType(EntityTypes::BaseCreature) < 8)) MobSpawner::tick(this, false, true);
+    if ((w->time % 200) < 2 || ((w->time % 30) == 0 && countInstanceOfBaseType(EntityTypes::BaseCreature) < 20)) MobSpawner::tick(this, false, true);
 
     for (size_t i = 0; i < entities.size(); i++) {
         Entity* e = entities[i];

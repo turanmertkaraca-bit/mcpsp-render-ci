@@ -39,8 +39,7 @@ void structureSinkInit(StructureSink* s, const StructureWorld* world, int chunkX
     s->writes   = 0;
     s->dropped  = 0;
     s->clipped  = 0;
-    s->lootN     = 0;
-    s->villagerN = 0;
+    s->lootN    = 0;
     s->exactHeight   = 0;
     s->exactSurfKind = 0;
 }
@@ -103,19 +102,6 @@ bool structureLootAt(StructureSink* s, int x, int y, int z, unsigned char table,
     return true;
 }
 
-bool structureVillagerAt(StructureSink* s, int x, int y, int z, unsigned char profession) {
-    if (x < s->ox || x >= s->ox + CHUNK_SX ||
-        z < s->oz || z >= s->oz + CHUNK_SZ ||
-        y < 1 || y >= kWorldH - 2) {
-        s->dropped++;
-        return false;
-    }
-    if (s->villagerN >= STRUCT_MAX_VILLAGERS) { s->clipped++; return false; }
-    StructureVillagerPos* p = &s->villagers[s->villagerN++];
-    p->x = x; p->y = y; p->z = z;
-    p->profession = profession;
-    return true;
-}
 
 int structureHeight(const StructureSink& s, int x, int z) {
     if (!s.world.ready || !s.world.ready(s.world.ctx, x, z)) return -1;
@@ -257,7 +243,7 @@ const StructureLootEntry kTempleTable[] = {
     { ITEM_DIAMOND,       3, 1, 3 },
     { ITEM_IRON_INGOT,   10, 1, 5 },
     { ITEM_GOLD_INGOT,   15, 2, 7 },
-    { ITEM_EMERALD,       2, 1, 3 },
+    { ITEM_GOLD_INGOT,    3, 2, 5 },
     { ITEM_BONE,         20, 4, 6 },
     { ITEM_ROTTEN_FLESH, 16, 3, 7 },
     { ITEM_GOLDEN_APPLE,  2, 1, 1 },
@@ -271,7 +257,7 @@ const StructureLootEntry kJungleTable[] = {
     { ITEM_DIAMOND,       3, 1, 3 },
     { ITEM_IRON_INGOT,   10, 1, 5 },
     { ITEM_GOLD_INGOT,   15, 2, 7 },
-    { ITEM_EMERALD,       2, 1, 3 },
+    { ITEM_GOLD_INGOT,    3, 2, 5 },
     { ITEM_BONE,         20, 4, 6 },
     { ITEM_ROTTEN_FLESH, 16, 3, 7 },
     { ITEM_REDSTONE,      5, 1, 4 },

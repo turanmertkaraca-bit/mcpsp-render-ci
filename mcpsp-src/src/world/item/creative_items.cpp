@@ -171,7 +171,6 @@ const CreativeEntry kItems[] = {
 
     { ITEM_GOLDEN_APPLE,        1, 0 },
     { ITEM_COOKIE,              1, 0 },
-    { ITEM_EMERALD,             1, 0 },
     { ITEM_GOLD_NUGGET,         1, 0 },
     { ITEM_ROTTEN_FLESH,        1, 0 },
     { ITEM_SPIDER_EYE,          1, 0 },
@@ -182,7 +181,6 @@ const CreativeEntry kItems[] = {
     { ITEM_SPAWN_EGG,           1, EntityTypes::IdSkeleton },
     { ITEM_SPAWN_EGG,           1, EntityTypes::IdSpider },
     { ITEM_SPAWN_EGG,           1, EntityTypes::IdPigZombie },
-    { ITEM_SPAWN_EGG,           1, EntityTypes::IdVillager },
 };
 enum { N_ITEMS = (int)(sizeof(kItems) / sizeof(kItems[0])) };
 

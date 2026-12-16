@@ -425,9 +425,11 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
     s_lastCamCz = camCz;
     s_lastKeepD2 = keepD2;
 
-    static unsigned char doneOut[WORLD_SLOT_N * N_SECTIONS];
-    static unsigned char pendOut[WORLD_SLOT_N * N_SECTIONS];
-    static unsigned short q[WORLD_SLOT_N * N_SECTIONS];
+    static const int Q_CAP = WORLD_SLOT_N * N_SECTIONS;
+    static const int Q_MASK = Q_CAP - 1;
+    static unsigned char doneOut[Q_CAP];
+    static unsigned char pendOut[Q_CAP];
+    static unsigned short q[Q_CAP];
     memset(doneOut, 0, sizeof(doneOut));
     memset(pendOut, 0, sizeof(pendOut));
 
@@ -437,7 +439,7 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
         for (int si = 0; si < N_SECTIONS; si++) c->sec[si].caveVis = false;
     }
 
-    int qh = 0, qt = 0;
+    unsigned int qh = 0, qt = 0;
     if (camSi >= N_SECTIONS) {
         for (int i = 0; i < WORLD_SLOT_N; i++) {
             if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) continue;
@@ -446,7 +448,7 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
             int idx = i * N_SECTIONS + (N_SECTIONS - 1);
             c->sec[N_SECTIONS - 1].caveVis = true;
             pendOut[idx] = 0x3F;
-            q[qt++] = (unsigned short)idx;
+            q[qt++ & Q_MASK] = (unsigned short)idx;
         }
     } else if (worldChunkReady(w, camCx, camCz)) {
         int slot = worldSlotIndex(w, camCx, camCz);
@@ -457,10 +459,24 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
             ? 0x3F
             : chunkSectionFacesFromPoint(w, camCx * CHUNK_SX, camCz * CHUNK_SZ,
                                          camSi * SECTION_SY, camBx & 15, camBy & 15, camBz & 15);
-        if (startFaces) {
-            int idx = slot * N_SECTIONS + camSi;
-            pendOut[idx] = startFaces;
-            q[qt++] = (unsigned short)idx;
+        if (!startFaces) startFaces = 0x3F;
+        int idx = slot * N_SECTIONS + camSi;
+        pendOut[idx] = startFaces;
+        q[qt++ & Q_MASK] = (unsigned short)idx;
+        // Keep immediate surrounding sections at/above feet level visible so
+        // standing in doorways, stairs, or chunk borders never clips terrain.
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int ncx = camCx + dx, ncz = camCz + dz;
+                if (!worldChunkReady(w, ncx, ncz)) continue;
+                int nslot = worldSlotIndex(w, ncx, ncz);
+                if (worldSlotBusy(&w->slots[nslot])) continue;
+                int minSi = (camSi > 0) ? (camSi - 1) : 0;
+                int maxSi = (camSi + 1 < N_SECTIONS) ? (camSi + 1) : (N_SECTIONS - 1);
+                for (int si = minSi; si <= maxSi; si++) {
+                    w->chunks[nslot].sec[si].caveVis = true;
+                }
+            }
         }
     } else {
         for (int i = 0; i < WORLD_SLOT_N; i++) {
@@ -474,8 +490,8 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
     static const int kDy[6] = {  0,  0, -1,  1,  0,  0 };
     static const int kDz[6] = {  0,  0,  0,  0, -1,  1 };
 
-    while (qh < qt) {
-        int idx = q[qh++];
+    while (qh != qt) {
+        int idx = q[qh++ & Q_MASK];
         unsigned char out = pendOut[idx] & ~doneOut[idx];
         pendOut[idx] = 0;
         if (!out) continue;
@@ -516,7 +532,7 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
             int nidx = nslot * N_SECTIONS + nsi;
             unsigned char add = reach & ~doneOut[nidx] & ~pendOut[nidx];
             if (add) {
-                if (!pendOut[nidx]) q[qt++] = (unsigned short)nidx;
+                if (!pendOut[nidx]) q[qt++ & Q_MASK] = (unsigned short)nidx;
                 pendOut[nidx] |= add;
             }
         }

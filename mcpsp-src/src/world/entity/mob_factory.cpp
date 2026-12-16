@@ -6,7 +6,6 @@
 #include "world/entity/animal/cow.h"
 #include "world/entity/animal/chicken.h"
 #include "world/entity/animal/sheep.h"
-#include "world/entity/animal/villager.h"
 #include "world/entity/monster/zombie.h"
 #include "world/entity/monster/skeleton.h"
 #include "world/entity/monster/creeper.h"
@@ -32,7 +31,6 @@ Mob* createMob(int mobType, Level* level, int slotReserve) {
         case EntityTypes::IdCreeper:  r = new Creeper(level); break;
         case EntityTypes::IdSpider:   r = new Spider(level); break;
         case EntityTypes::IdPigZombie:r = new PigZombie(level); break;
-        case EntityTypes::IdVillager: r = new Villager(level); break;
     }
     return r;
 }

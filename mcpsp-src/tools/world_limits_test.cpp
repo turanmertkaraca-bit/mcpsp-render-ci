@@ -25,8 +25,7 @@
 #include "world/item/item.h"
 #include "world/item/item_instance.h"
 #include "world/entity/entity.h"
-#include "world/entity/animal/cow.h"
-#include "world/entity/animal/villager.h"
+#include "world/entity/mob_category.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -302,7 +301,7 @@ static void testMultiChunkTileEntities() {
 
         ChestTileEntity* chest = (ChestTileEntity*)env.makeTeAt(wx, 65, wz);
         chest->teDirty = false;
-        ItemInstance em(ITEM_EMERALD, (i % 16) + 1, 0);
+        ItemInstance em(ITEM_DIAMOND, (i % 16) + 1, 0);
         chest->setItem(0, &em);
         if (!chest->teDirty) dirtyTracked = false;
 
@@ -332,7 +331,7 @@ static void testMultiChunkTileEntities() {
         ChestTileEntity* chest = (env.tes[0]->type == TE_CHEST) ? (ChestTileEntity*)env.tes[0] : (ChestTileEntity*)env.tes[1];
         FurnaceTileEntity* furn = (env.tes[0]->type == TE_FURNACE) ? (FurnaceTileEntity*)env.tes[0] : (FurnaceTileEntity*)env.tes[1];
         ItemInstance* em = chest->getItem(0);
-        if (!em || em->id != ITEM_EMERALD || em->count != (i % 16) + 1) allLoaded = false;
+        if (!em || em->id != ITEM_DIAMOND || em->count != (i % 16) + 1) allLoaded = false;
         if (chest->x != wx || chest->z != wz) allLoaded = false;
         if (furn->litTime != 200 + i || furn->tickCount != 40) allLoaded = false;
         if (chest->teDirty || furn->teDirty) loadedClean = false;
@@ -354,44 +353,43 @@ static unsigned char mockTop(void*, int, int) { return BLOCK_GRASS; }
 static unsigned char mockBlock(void*, int, int y, int) { return y < 65 ? BLOCK_GRASS : BLOCK_AIR; }
 static bool mockReady(void*, int, int) { return true; }
 
-static void testVillagesAndVillagers() {
-    printf("\n=== [4] Village density, Villager spawn records & Entity limits ===\n");
+static void testVillagesAnimalsAndLoot() {
+    printf("\n=== [4] Village density, animal cap boost & no emeralds in loot ===\n");
     check(VILLAGE_CELL_CHUNKS == 14, "VILLAGE_CELL_CHUNKS tuned to 14 (~5x more frequent)");
     check(Entity::ENTITY_POOL >= 160, "Entity::ENTITY_POOL expanded to >= 160");
-    check(sizeof(Villager) <= sizeof(Cow), "sizeof(Villager) <= sizeof(Cow) (fits PSP ENTITY_SLOT)");
+    check(MobCategory::creature.maxPerLevel >= 28, "passive animal cap boosted to >= 28");
 
+    // Verify 1,000 temple/dungeon/blacksmith loot rolls never emit ITEM_EMERALD
+    bool sawEmerald = false;
+    for (int tbl = 0; tbl < 4; tbl++) {
+        for (unsigned int seed = 1; seed <= 250; seed++) {
+            short ids[STRUCT_LOOT_MAX_STACKS];
+            unsigned char counts[STRUCT_LOOT_MAX_STACKS];
+            int n = structureLootRoll(seed * 2654435761u, (unsigned char)tbl, ids, counts, STRUCT_LOOT_MAX_STACKS);
+            for (int k = 0; k < n; k++) {
+                if (ids[k] == ITEM_EMERALD) sawEmerald = true;
+            }
+        }
+    }
+    check(!sawEmerald, "no Emeralds appear in any chest loot table");
+
+    // Verify village cells still generate cleanly without villagers
     StructureWorld sw = { 0, mockPut, mockHeight, mockTop, mockBlock, mockReady };
     int villageOrigins = 0;
-    int totalVillagerRecords = 0;
-    bool allProfsValid = true;
-    bool allInChunk = true;
-
+    unsigned int totalWrites = 0;
     for (int cellZ = -2; cellZ < 2; cellZ++) {
         for (int cellX = -2; cellX < 2; cellX++) {
             int ox = 0, oz = 0;
             structureVillageCellOrigin(12345u, cellX, cellZ, &ox, &oz);
             villageOrigins++;
-            for (int dz = 0; dz < 3; dz++) {
-                for (int dx = 0; dx < 3; dx++) {
-                    StructureSink s;
-                    structureSinkInit(&s, &sw, ox + dx, oz + dz);
-                    structureVillagePart(s, 12345u, cellX, cellZ);
-                    for (int vi = 0; vi < (int)s.villagerN; vi++) {
-                        totalVillagerRecords++;
-                        const StructureVillagerPos& p = s.villagers[vi];
-                        if (p.profession >= 5) allProfsValid = false;
-                        if (p.x < s.ox || p.x >= s.ox + 16 || p.z < s.oz || p.z >= s.oz + 16)
-                            allInChunk = false;
-                    }
-                }
-            }
+            StructureSink s;
+            structureSinkInit(&s, &sw, ox + 1, oz + 1);
+            structureVillagePart(s, 12345u, cellX, cellZ);
+            totalWrites += s.writes;
         }
     }
-    printf("     16 village cells scanned: %d villager spawn positions recorded\n", totalVillagerRecords);
     check(villageOrigins == 16, "16 village cells generated across 56x56 chunk region");
-    check(totalVillagerRecords >= 48, "villages populate >= 3 villagers per village on average");
-    check(allProfsValid, "every village villager has valid profession 0..4");
-    check(allInChunk, "every villager spawn position is strictly inside its chunk");
+    check(totalWrites > 500, "village structures still build full wells & buildings");
 }
 
 int main() {
@@ -399,7 +397,7 @@ int main() {
     testFarWorldStreamingLimits();
     testCaveOcclusionGraph();
     testMultiChunkTileEntities();
-    testVillagesAndVillagers();
+    testVillagesAnimalsAndLoot();
     printf("\n=== RESULT: %d passed, %d failed, %d total ===\n",
            g_pass, g_fail, g_pass + g_fail);
     return g_fail ? 1 : 0;

@@ -1,4 +1,5 @@
 #include "client/renderer/level/lod_horizon.h"
+#include "world/level/chunk/chunk.h"
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/levelgen/level_source.h"
@@ -539,8 +540,13 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
     }
 
     s_frameTick++;
-    const unsigned int freeBytes = sceKernelTotalFreeMemSize();
-    const bool tightHeap = freeBytes < (g_lowMemPsp ? (2u * 1024u * 1024u) : (4u * 1024u * 1024u));
+    bool tightHeap = !chunkMeshHeapOk();
+    if (!tightHeap) {
+        const size_t probeBytes = g_lowMemPsp ? (1536u * 1024u) : (3u * 1024u * 1024u);
+        void* probe = malloc(probeBytes);
+        if (probe) free(probe);
+        else tightHeap = true;
+    }
     int poolCap = g_lowMemPsp ? 96 : LOD_POOL_N;
     if (tightHeap) poolCap = g_lowMemPsp ? 48 : 80;
     lodHorizonTrim(poolCap);

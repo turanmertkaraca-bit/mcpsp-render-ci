@@ -74,8 +74,7 @@ enum { STRUCT_LOOT_DUNGEON    = 0,   // 1-3 weighted rolls
        STRUCT_LOOT_BLACKSMITH = 3 }; // 3-8 weighted rolls
 
 enum { STRUCT_MAX_LOOT        = 8,    // chests recordable per chunk
-       STRUCT_LOOT_MAX_STACKS = 8,    // distinct stacks one roll pass can produce
-       STRUCT_MAX_VILLAGERS   = 4 };  // villagers recordable per chunk
+       STRUCT_LOOT_MAX_STACKS = 8 };  // distinct stacks one roll pass can produce
 
 // One weighted row of a loot table. Ids are ITEM_* from world/item/item.h;
 // nothing here may name an item this port does not define.
@@ -89,11 +88,6 @@ struct StructureLootPos {
     int x, y, z;
     unsigned int seed;              // derived from (worldSeed, table, x, y, z)
     unsigned char table;            // STRUCT_LOOT_*
-};
-
-struct StructureVillagerPos {
-    int x, y, z;
-    unsigned char profession;
 };
 
 // Rolls one chest's contents from (seed, table): at most `maxStacks` (item id,
@@ -113,7 +107,6 @@ int structureLootRoll(unsigned int seed, unsigned char table,
 // filled. Defined in feature_dungeon_loot.cpp: it is the only part of the loot
 // path that needs Level.
 int structuresLootApply(World* w, const StructureSink& s);
-int structuresVillagersApply(World* w, const StructureSink& s);
 
 // Terrain access. Read-only callbacks, all of them purely positional.
 struct StructureWorld {
@@ -134,8 +127,6 @@ struct StructureSink {
     unsigned int clipped;       // dropped: budget exhausted
     unsigned char lootN;        // loot positions recorded (<= STRUCT_MAX_LOOT)
     StructureLootPos loot[STRUCT_MAX_LOOT];
-    unsigned char villagerN;    // villager spawn positions recorded (<= STRUCT_MAX_VILLAGERS)
-    StructureVillagerPos villagers[STRUCT_MAX_VILLAGERS];
     // Optional deterministic world-wide height & biome samplers (null in host mocks).
     int (*exactHeight)(void* ctx, int x, int z);
     int (*exactSurfKind)(void* ctx, int x, int z);
@@ -154,7 +145,6 @@ void structureClear(StructureSink* s, int x, int y, int z);
 // The (x,y,z) block itself is not touched here.
 bool structureLootAt(StructureSink* s, int x, int y, int z, unsigned char table,
                      unsigned int worldSeed);
-bool structureVillagerAt(StructureSink* s, int x, int y, int z, unsigned char profession);
 
 // Terrain reads. All return safe defaults for non-resident columns.
 int  structureHeight(const StructureSink& s, int x, int z);

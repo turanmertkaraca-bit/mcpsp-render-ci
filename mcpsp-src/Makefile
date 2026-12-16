@@ -143,7 +143,6 @@ OBJS = \
 	src/world/entity/animal/cow.o \
 	src/world/entity/animal/chicken.o \
 	src/world/entity/animal/sheep.o \
-	src/world/entity/animal/villager.o \
 	src/world/entity/monster/monster.o \
 	src/world/entity/monster/zombie.o \
 	src/world/entity/monster/skeleton.o \
@@ -167,7 +166,6 @@ OBJS = \
 	src/client/renderer/entity/chicken_renderer.o \
 	src/client/renderer/entity/sheep_renderer.o \
 	src/client/renderer/entity/humanoid_renderer.o \
-	src/client/renderer/entity/villager_renderer.o \
 	src/client/renderer/entity/creeper_renderer.o \
 	src/client/renderer/entity/spider_renderer.o \
 	src/client/renderer/entity/player_model.o \

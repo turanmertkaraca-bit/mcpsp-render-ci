@@ -13,7 +13,6 @@
 #include "world/entity/animal/cow.h"
 #include "world/entity/animal/chicken.h"
 #include "world/entity/animal/sheep.h"
-#include "world/entity/animal/villager.h"
 #include "world/entity/monster/zombie.h"
 #include "world/entity/monster/skeleton.h"
 #include "world/entity/monster/creeper.h"
@@ -35,7 +34,6 @@ Entity* createEntity(int typeId, Level* level) {
         case EntityTypes::IdCreeper:  return new Creeper(level);
         case EntityTypes::IdSpider:   return new Spider(level);
         case EntityTypes::IdPigZombie:return new PigZombie(level);
-        case EntityTypes::IdVillager: return new Villager(level);
         case EntityTypes::IdPainting: return new Painting(level);
         case EntityTypes::IdArrow:    return new Arrow(level);
         case EntityTypes::IdFallingTile: return new FallingTile(level);
@@ -62,7 +60,7 @@ Entity* loadEntity(CompoundTag* tag, Level* level) {
 }
 
 #define FITS(T) static_assert(sizeof(T) <= Entity::ENTITY_SLOT, #T " outgrew ENTITY_SLOT")
-FITS(LocalPlayer); FITS(Chicken); FITS(Cow); FITS(Pig); FITS(Sheep); FITS(Villager);
+FITS(LocalPlayer); FITS(Chicken); FITS(Cow); FITS(Pig); FITS(Sheep);
 FITS(Zombie); FITS(Skeleton); FITS(Creeper); FITS(Spider); FITS(PigZombie);
 FITS(ItemEntity); FITS(Arrow); FITS(Minecart); FITS(PrimedTnt);
 FITS(Painting); FITS(FallingTile); FITS(TripodCamera);

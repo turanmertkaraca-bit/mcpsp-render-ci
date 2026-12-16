@@ -8,12 +8,12 @@ namespace MobCategory {
     struct Category { int baseType; int maxPerLevel; bool friendly; bool water; };
 
     static const Category monster  = { EntityTypes::BaseEnemy,         20, false, false };
-    static const Category creature = { EntityTypes::BaseCreature,      15, true,  false };
+    static const Category creature = { EntityTypes::BaseCreature,      28, true,  false };
     static const Category water    = { EntityTypes::BaseWaterCreature, 10, true,  true  };
 
     static const int MAX_MONSTERS_EGG   = 32;
-    static const int MAX_ANIMALS_BREED  = 23;
-    static const int MAX_ANIMALS_EGG    = 27;
+    static const int MAX_ANIMALS_BREED  = 36;
+    static const int MAX_ANIMALS_EGG    = 40;
 
     static const int MAX_CHICKENS_BREED = 8;
     static const int MAX_CHICKENS_EGG   = 12;
