@@ -12,45 +12,45 @@ static inline unsigned int abgr(unsigned char r, unsigned char g, unsigned char 
 // (Swampland & Roofed Forest apply 1.7.10's biome color overrides).
 static const BiomeProps kBiomeProps[B_COUNT] = {
     // B_OCEAN
-    { -1.000f, 0.100f,  0.50f, 0.50f, abgr(142,185,113), abgr(113,167, 77), abgr(255,255,255), abgr(124,169,255), BLOCK_SAND,  BLOCK_DIRT },
+    { -1.000f, 0.100f,  0.50f, 0.50f, abgr(142,185,113), abgr(113,167, 77), abgr(255,255,255), abgr(124,169,255), BLOCK_SAND,  BLOCK_DIRT, 1.0f / (-1.000f + 2.0f) },
     // B_DEEP_OCEAN
-    { -1.800f, 0.100f,  0.50f, 0.50f, abgr(142,185,113), abgr(113,167, 77), abgr(255,255,255), abgr(124,169,255), BLOCK_GRAVEL, BLOCK_GRAVEL },
+    { -1.800f, 0.100f,  0.50f, 0.50f, abgr(142,185,113), abgr(113,167, 77), abgr(255,255,255), abgr(124,169,255), BLOCK_GRAVEL, BLOCK_GRAVEL, 1.0f / (-1.800f + 2.0f) },
     // B_PLAINS
-    {  0.125f, 0.050f,  0.80f, 0.40f, abgr(145,189, 89), abgr(119,171, 47), abgr(255,255,255), abgr(120,167,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.125f, 0.050f,  0.80f, 0.40f, abgr(145,189, 89), abgr(119,171, 47), abgr(255,255,255), abgr(120,167,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.125f + 2.0f) },
     // B_DESERT
-    {  0.125f, 0.050f,  2.00f, 0.00f, abgr(191,183, 85), abgr(174,164, 42), abgr(255,255,255), abgr(110,161,255), BLOCK_SAND,  BLOCK_SAND },
+    {  0.125f, 0.050f,  2.00f, 0.00f, abgr(191,183, 85), abgr(174,164, 42), abgr(255,255,255), abgr(110,161,255), BLOCK_SAND,  BLOCK_SAND, 1.0f / (0.125f + 2.0f) },
     // B_DESERT_HILLS
-    {  0.450f, 0.300f,  2.00f, 0.00f, abgr(191,183, 85), abgr(174,164, 42), abgr(255,255,255), abgr(110,161,255), BLOCK_SAND,  BLOCK_SAND },
+    {  0.450f, 0.300f,  2.00f, 0.00f, abgr(191,183, 85), abgr(174,164, 42), abgr(255,255,255), abgr(110,161,255), BLOCK_SAND,  BLOCK_SAND, 1.0f / (0.450f + 2.0f) },
     // B_EXTREME_HILLS
-    {  1.000f, 0.500f,  0.20f, 0.30f, abgr(138,182,137), abgr(109,163,107), abgr(255,255,255), abgr(130,173,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  1.000f, 0.500f,  0.20f, 0.30f, abgr(138,182,137), abgr(109,163,107), abgr(255,255,255), abgr(130,173,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (1.000f + 2.0f) },
     // B_FOREST
-    {  0.100f, 0.200f,  0.70f, 0.80f, abgr(121,192, 90), abgr( 89,174, 48), abgr(255,255,255), abgr(121,168,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.100f, 0.200f,  0.70f, 0.80f, abgr(121,192, 90), abgr( 89,174, 48), abgr(255,255,255), abgr(121,168,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.100f + 2.0f) },
     // B_FOREST_HILLS
-    {  0.450f, 0.300f,  0.70f, 0.80f, abgr(121,192, 90), abgr( 89,174, 48), abgr(255,255,255), abgr(121,168,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.450f, 0.300f,  0.70f, 0.80f, abgr(121,192, 90), abgr( 89,174, 48), abgr(255,255,255), abgr(121,168,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.450f + 2.0f) },
     // B_BIRCH_FOREST
-    {  0.100f, 0.200f,  0.60f, 0.60f, abgr(136,187,103), abgr(107,169, 65), abgr(255,255,255), abgr(123,169,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.100f, 0.200f,  0.60f, 0.60f, abgr(136,187,103), abgr(107,169, 65), abgr(255,255,255), abgr(123,169,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.100f + 2.0f) },
     // B_ROOFED_FOREST (0x28340A dark forest average)
-    {  0.100f, 0.200f,  0.70f, 0.80f, abgr( 80,122, 50), abgr( 89,174, 48), abgr(255,255,255), abgr(121,168,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.100f, 0.200f,  0.70f, 0.80f, abgr( 80,122, 50), abgr( 89,174, 48), abgr(255,255,255), abgr(121,168,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.100f + 2.0f) },
     // B_TAIGA
-    {  0.200f, 0.200f,  0.25f, 0.80f, abgr(134,183,131), abgr(104,164,100), abgr(255,255,255), abgr(129,173,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.200f, 0.200f,  0.25f, 0.80f, abgr(134,183,131), abgr(104,164,100), abgr(255,255,255), abgr(129,173,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.200f + 2.0f) },
     // B_COLD_TAIGA
-    {  0.200f, 0.200f, -0.50f, 0.40f, abgr(128,180,151), abgr( 96,161,123), abgr(255,255,255), abgr(134,177,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.200f, 0.200f, -0.50f, 0.40f, abgr(128,180,151), abgr( 96,161,123), abgr(255,255,255), abgr(134,177,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.200f + 2.0f) },
     // B_ICE_PLAINS
-    {  0.125f, 0.050f,  0.00f, 0.50f, abgr(128,180,151), abgr( 96,161,123), abgr(255,255,255), abgr(134,177,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.125f, 0.050f,  0.00f, 0.50f, abgr(128,180,151), abgr( 96,161,123), abgr(255,255,255), abgr(134,177,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.125f + 2.0f) },
     // B_SWAMP (1.7.10 BiomeGenSwamp: grass 0x4C763C, foliage 0x6A7039, water 0xE0FFAE)
-    { -0.200f, 0.100f,  0.80f, 0.90f, abgr( 76,118, 60), abgr(106,112, 57), abgr(224,255,174), abgr(120,167,255), BLOCK_GRASS, BLOCK_DIRT },
+    { -0.200f, 0.100f,  0.80f, 0.90f, abgr( 76,118, 60), abgr(106,112, 57), abgr(224,255,174), abgr(120,167,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (-0.200f + 2.0f) },
     // B_RIVER
-    { -0.500f, 0.000f,  0.50f, 0.50f, abgr(142,185,113), abgr(113,167, 77), abgr(255,255,255), abgr(124,169,255), BLOCK_SAND,  BLOCK_DIRT },
+    { -0.500f, 0.000f,  0.50f, 0.50f, abgr(142,185,113), abgr(113,167, 77), abgr(255,255,255), abgr(124,169,255), BLOCK_SAND,  BLOCK_DIRT, 1.0f / (-0.500f + 2.0f) },
     // B_FROZEN_RIVER
-    { -0.500f, 0.000f,  0.00f, 0.50f, abgr(128,180,151), abgr( 96,161,123), abgr(255,255,255), abgr(134,177,255), BLOCK_SAND,  BLOCK_DIRT },
+    { -0.500f, 0.000f,  0.00f, 0.50f, abgr(128,180,151), abgr( 96,161,123), abgr(255,255,255), abgr(134,177,255), BLOCK_SAND,  BLOCK_DIRT, 1.0f / (-0.500f + 2.0f) },
     // B_BEACH
-    {  0.000f, 0.025f,  0.80f, 0.40f, abgr(145,189, 89), abgr(119,171, 47), abgr(255,255,255), abgr(120,167,255), BLOCK_SAND,  BLOCK_SAND },
+    {  0.000f, 0.025f,  0.80f, 0.40f, abgr(145,189, 89), abgr(119,171, 47), abgr(255,255,255), abgr(120,167,255), BLOCK_SAND,  BLOCK_SAND, 1.0f / (0.000f + 2.0f) },
     // B_JUNGLE
-    {  0.100f, 0.200f,  0.95f, 0.90f, abgr( 89,201, 60), abgr( 48,187, 11), abgr(255,255,255), abgr(118,166,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.100f, 0.200f,  0.95f, 0.90f, abgr( 89,201, 60), abgr( 48,187, 11), abgr(255,255,255), abgr(118,166,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.100f + 2.0f) },
     // B_SAVANNA
-    {  0.125f, 0.050f,  1.20f, 0.00f, abgr(191,183, 85), abgr(174,164, 42), abgr(255,255,255), abgr(115,164,255), BLOCK_GRASS, BLOCK_DIRT },
+    {  0.125f, 0.050f,  1.20f, 0.00f, abgr(191,183, 85), abgr(174,164, 42), abgr(255,255,255), abgr(115,164,255), BLOCK_GRASS, BLOCK_DIRT, 1.0f / (0.125f + 2.0f) },
     // B_MESA
-    {  0.150f, 0.120f,  2.00f, 0.00f, abgr(144,129, 77), abgr(158,129, 77), abgr(255,255,255), abgr(110,161,255), BLOCK_SAND,  BLOCK_SANDSTONE },
+    {  0.150f, 0.120f,  2.00f, 0.00f, abgr(144,129, 77), abgr(158,129, 77), abgr(255,255,255), abgr(110,161,255), BLOCK_SAND,  BLOCK_SANDSTONE, 1.0f / (0.150f + 2.0f) },
 };
 
 const BiomeProps& biomeProps(BiomeId b) {
@@ -96,9 +96,14 @@ static inline float hash2f(unsigned int seed, int x, int z) {
     return (float)(hash2i(seed, x, z) & 0xFFFFu) * (1.0f / 65535.0f);
 }
 
+static inline int fastFloor(float x) {
+    int xi = (int)x;
+    return (x < (float)xi) ? (xi - 1) : xi;
+}
+
 static inline float smoothValNoise(unsigned int seed, float x, float z) {
-    int ix = (int)floorf(x);
-    int iz = (int)floorf(z);
+    int ix = fastFloor(x);
+    int iz = fastFloor(z);
     float fx = x - (float)ix;
     float fz = z - (float)iz;
     float ux = fx * fx * (3.0f - 2.0f * fx);
@@ -163,8 +168,8 @@ static BiomeId computeBiomeRaw(unsigned int seed, int wx, int wz, VoronoiCellMem
     const float CELL = 176.0f;
     float gx = wpx / CELL;
     float gz = wpz / CELL;
-    int ix = (int)floorf(gx);
-    int iz = (int)floorf(gz);
+    int ix = fastFloor(gx);
+    int iz = fastFloor(gz);
 
     float bestD1 = 1e30f, bestD2 = 1e30f;
     int bestCx = ix, bestCz = iz;
@@ -262,6 +267,21 @@ static BiomeTileCache s_bCache[BIOME_CACHE_N];
 static BiomeTileCache s_bCacheW[BIOME_WORKER_N];
 static unsigned int   s_bStamp = 1, s_bStampW = 1;
 static long           s_bSeed = 0, s_bSeedW = 0;
+
+// Coarse 4x4 biome tile cache (4-block stride, matching terrainBiomeParabolic nodes)
+enum { COARSE_CACHE_N = 64, COARSE_WORKER_N = 32 };
+struct CoarseBiomeTile {
+    bool valid;
+    long seed;
+    int cx, cz;
+    unsigned int stamp;
+    unsigned char data[4 * 4];
+};
+static CoarseBiomeTile s_cCache[COARSE_CACHE_N];
+static CoarseBiomeTile s_cCacheW[COARSE_WORKER_N];
+static unsigned int    s_cStamp = 1, s_cStampW = 1;
+static long            s_cSeed = 0, s_cSeedW = 0;
+
 static bool           (*s_isWorkerFn)() = 0;
 
 void biomeRegisterIsWorkerFn(bool (*fn)()) { s_isWorkerFn = fn; }
@@ -269,8 +289,12 @@ void biomeRegisterIsWorkerFn(bool (*fn)()) { s_isWorkerFn = fn; }
 void biomeCacheClear() {
     memset(s_bCache, 0, sizeof(s_bCache));
     memset(s_bCacheW, 0, sizeof(s_bCacheW));
+    memset(s_cCache, 0, sizeof(s_cCache));
+    memset(s_cCacheW, 0, sizeof(s_cCacheW));
     s_bStamp = 1;
     s_bStampW = 1;
+    s_cStamp = 1;
+    s_cStampW = 1;
 }
 
 static inline int floorDiv16(int v) { return (v >= 0) ? (v >> 4) : -(((-v) + 15) >> 4); }
@@ -336,16 +360,58 @@ static const float kParabolic[5][5] = {
     { 3.481553f, 4.385290f, 4.879500f, 4.385290f, 3.481553f }
 };
 
+static BiomeId coarseBiomeAtWorld(long seed, int wx, int wz) {
+    if ((wx & 3) || (wz & 3)) return biomeAtWorld(seed, wx, wz);
+    const bool isWorker = (s_isWorkerFn && s_isWorkerFn());
+    CoarseBiomeTile* cache = isWorker ? s_cCacheW : s_cCache;
+    const unsigned int cap = isWorker ? COARSE_WORKER_N : COARSE_CACHE_N;
+    long& cSeed = isWorker ? s_cSeedW : s_cSeed;
+    unsigned int& cStamp = isWorker ? s_cStampW : s_cStamp;
+    if (seed != cSeed) {
+        memset(cache, 0, cap * sizeof(CoarseBiomeTile));
+        cStamp = 1;
+        cSeed = seed;
+    }
+    const int cx = floorDiv16(wx);
+    const int cz = floorDiv16(wz);
+    const int lx = (wx - (cx << 4)) >> 2;
+    const int lz = (wz - (cz << 4)) >> 2;
+    const unsigned int idx0 = ((unsigned int)(cx * 73856093) ^ (unsigned int)(cz * 19349663)) & (cap - 1);
+    const unsigned int idx1 = idx0 ^ 1u;
+    CoarseBiomeTile* hit = 0;
+    if (cache[idx0].valid && cache[idx0].seed == seed && cache[idx0].cx == cx && cache[idx0].cz == cz)
+        hit = &cache[idx0];
+    else if (cache[idx1].valid && cache[idx1].seed == seed && cache[idx1].cx == cx && cache[idx1].cz == cz)
+        hit = &cache[idx1];
+    if (!hit) {
+        hit = (cache[idx0].stamp <= cache[idx1].stamp) ? &cache[idx0] : &cache[idx1];
+        hit->valid = true;
+        hit->seed = seed;
+        hit->cx = cx;
+        hit->cz = cz;
+        const unsigned int useed = (unsigned int)seed;
+        const int bx = cx << 4, bz = cz << 4;
+        VoronoiCellMemo memo; memo.valid = false;
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                hit->data[(x << 2) | z] = (unsigned char)computeBiomeRaw(useed, bx + (x << 2), bz + (z << 2), &memo);
+            }
+        }
+    }
+    hit->stamp = ++cStamp;
+    return (BiomeId)hit->data[(lx << 2) | lz];
+}
+
 void terrainBiomeParabolic(long seed, int wx, int wz, float* outRoot, float* outVar) {
-    const BiomeProps& cp = biomeProps(biomeAtWorld(seed, wx, wz));
+    const BiomeProps& cp = biomeProps(coarseBiomeAtWorld(seed, wx, wz));
     float totalVar = 0.0f;
     float totalRoot = 0.0f;
     float totalW = 0.0f;
     for (int dx = -2; dx <= 2; dx++) {
         for (int dz = -2; dz <= 2; dz++) {
-            BiomeId nb = biomeAtWorld(seed, wx + dx * 4, wz + dz * 4);
+            BiomeId nb = coarseBiomeAtWorld(seed, wx + dx * 4, wz + dz * 4);
             const BiomeProps& np = biomeProps(nb);
-            float w = kParabolic[dx + 2][dz + 2] / (np.rootHeight + 2.0f);
+            float w = kParabolic[dx + 2][dz + 2] * np.invRootPlus2;
             if (np.rootHeight > cp.rootHeight) w *= 0.5f;
             totalVar  += np.heightVariation * w;
             totalRoot += np.rootHeight * w;

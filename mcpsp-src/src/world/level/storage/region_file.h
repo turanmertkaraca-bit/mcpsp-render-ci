@@ -16,6 +16,7 @@ public:
     bool isOpen() const { return file != 0; }
 
     bool readChunk(int x, int z, unsigned char** dest, int* destLen);
+    bool readChunkInto(int x, int z, unsigned char* dest, int cap, int* destLen);
     bool writeChunk(int x, int z, const unsigned char* data, int len);
 
 private:

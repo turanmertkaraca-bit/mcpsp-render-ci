@@ -27,6 +27,7 @@ struct McpeGen {
     float *hTemp, *hDown, *hNoise;
     float mTemp[16 * 16], mDownfall[16 * 16];
     unsigned char mBiome[16 * 16];
+    unsigned char rawChunk[16 * 16 * 128];
     float sandBuffer[16 * 16], gravelBuffer[16 * 16], depthBuffer[16 * 16];
     long  worldSeed;
 

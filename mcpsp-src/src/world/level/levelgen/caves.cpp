@@ -2,26 +2,45 @@
 #include "world/level/levelgen/features.h"
 #include "world/level/levelgen/Random.h"
 #include "world/level/world.h"
-
 #include <math.h>
 
 #define MCPE_PI 3.14159265f
 
-struct HeapRandom {
+// Preallocated RNG slots for cave/ravine recursion depth 0..3 so chunk carving
+// does zero heap allocations (Random is ~2.5 KB due to MT19937 state).
+static Random s_caveRng[4];
+
+struct ScopedCaveRng {
     Random* r;
-    explicit HeapRandom(long seed) : r(new Random(seed)) {}
-    ~HeapRandom() { delete r; }
+    bool heap;
+    ScopedCaveRng(long seed, int depth) : heap(depth >= 4) {
+        r = heap ? new Random(seed) : &s_caveRng[depth];
+        if (!heap) r->setSeed(seed);
+    }
+    ~ScopedCaveRng() { if (heap) delete r; }
 };
 
-static void caveAddTunnel(World* w, Random& parentRandom, int xOffs, int zOffs,
-                           float xCave, float yCave, float zCave,
-                           float thickness, float yRot, float xRot,
-                           int step, int dist, float yScale) {
+static inline unsigned char caveReadBlock(World* w, const unsigned char* raw,
+                                          int gx, int lx, int y, int gz, int lz) {
+    return raw ? raw[(lx << 11) | (lz << 7) | y] : worldBlock(w, gx, y, gz);
+}
+
+static inline void caveWriteBlock(World* w, unsigned char* raw,
+                                  int gx, int lx, int y, int gz, int lz, unsigned char id) {
+    if (raw) raw[(lx << 11) | (lz << 7) | y] = id;
+    else     setBlock(w, gx, y, gz, id);
+}
+
+static void caveAddTunnel(World* w, unsigned char* raw, Random& parentRandom,
+                          int xOffs, int zOffs,
+                          float xCave, float yCave, float zCave,
+                          float thickness, float yRot, float xRot,
+                          int step, int dist, float yScale, int depth) {
     float xMid = (float)(xOffs * 16 + 8);
     float zMid = (float)(zOffs * 16 + 8);
-
     float yRota = 0, xRota = 0;
-    HeapRandom hr(parentRandom.nextLong());
+
+    ScopedCaveRng hr(parentRandom.nextLong(), depth);
     Random& random = *hr.r;
 
     if (dist <= 0) {
@@ -51,10 +70,10 @@ static void caveAddTunnel(World* w, Random& parentRandom, int xOffs, int zOffs,
         yRota += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 4;
 
         if (!singleStep && step == splitPoint && thickness > 1) {
-            caveAddTunnel(w, random, xOffs, zOffs, xCave, yCave, zCave,
-                          random.nextFloat() * 0.5f + 0.5f, yRot - MCPE_PI / 2, xRot / 3, step, dist, 1.0f);
-            caveAddTunnel(w, random, xOffs, zOffs, xCave, yCave, zCave,
-                          random.nextFloat() * 0.5f + 0.5f, yRot + MCPE_PI / 2, xRot / 3, step, dist, 1.0f);
+            caveAddTunnel(w, raw, random, xOffs, zOffs, xCave, yCave, zCave,
+                          random.nextFloat() * 0.5f + 0.5f, yRot - MCPE_PI / 2, xRot / 3, step, dist, 1.0f, depth + 1);
+            caveAddTunnel(w, raw, random, xOffs, zOffs, xCave, yCave, zCave,
+                          random.nextFloat() * 0.5f + 0.5f, yRot + MCPE_PI / 2, xRot / 3, step, dist, 1.0f, depth + 1);
             return;
         }
         if (!singleStep && random.nextInt(4) == 0) continue;
@@ -88,7 +107,7 @@ static void caveAddTunnel(World* w, Random& parentRandom, int xOffs, int zOffs,
             for (int zz = z0; !detectedWater && zz < z1; zz++) {
                 for (int yy = y1 + 1; !detectedWater && yy >= y0 - 1; yy--) {
                     if (yy >= 0 && yy < WORLD_H &&
-                        isWaterId(worldBlock(w, xOffs * 16 + xx, yy, zOffs * 16 + zz))) {
+                        isWaterId(caveReadBlock(w, raw, xOffs * 16 + xx, xx, yy, zOffs * 16 + zz, zz))) {
                         detectedWater = true;
                     }
                     if (yy != y0 - 1 && xx != x0 && xx != x1 - 1 && zz != z0 && zz != z1 - 1) yy = y0;
@@ -107,17 +126,16 @@ static void caveAddTunnel(World* w, Random& parentRandom, int xOffs, int zOffs,
                 for (int yy = y1 - 1; yy >= y0; yy--) {
                     float yd = (yy + 0.5f - yCave) / yRad;
                     if (yd > -0.7f && xd * xd + yd * yd + zd * zd < 1) {
-                        unsigned char block = worldBlock(w, gx, yy, gz);
+                        unsigned char block = caveReadBlock(w, raw, gx, xx, yy, gz, zz);
                         if (block == BLOCK_GRASS) hasGrass = true;
                         if (block == BLOCK_STONE || block == BLOCK_DIRT || block == BLOCK_GRASS) {
-
                             #define CAVE_LAVA_LEVEL 10
                             if (yy < CAVE_LAVA_LEVEL) {
-                                setBlock(w, gx, yy, gz, BLOCK_LAVA);
+                                caveWriteBlock(w, raw, gx, xx, yy, gz, zz, BLOCK_LAVA);
                             } else {
-                                setBlock(w, gx, yy, gz, BLOCK_AIR);
-                                if (hasGrass && worldBlock(w, gx, yy - 1, gz) == BLOCK_DIRT)
-                                    setBlock(w, gx, yy - 1, gz, BLOCK_GRASS);
+                                caveWriteBlock(w, raw, gx, xx, yy, gz, zz, BLOCK_AIR);
+                                if (hasGrass && caveReadBlock(w, raw, gx, xx, yy - 1, gz, zz) == BLOCK_DIRT)
+                                    caveWriteBlock(w, raw, gx, xx, yy - 1, gz, zz, BLOCK_GRASS);
                             }
                         }
                     }
@@ -128,15 +146,14 @@ static void caveAddTunnel(World* w, Random& parentRandom, int xOffs, int zOffs,
     }
 }
 
-static void caveAddRoom(World* w, Random& random, int xOffs, int zOffs,
-                         float xRoom, float yRoom, float zRoom) {
-    caveAddTunnel(w, random, xOffs, zOffs, xRoom, yRoom, zRoom,
-                  1 + random.nextFloat() * 6, 0, 0, -1, -1, 0.5f);
+static void caveAddRoom(World* w, unsigned char* raw, Random& random, int xOffs, int zOffs,
+                        float xRoom, float yRoom, float zRoom) {
+    caveAddTunnel(w, raw, random, xOffs, zOffs, xRoom, yRoom, zRoom,
+                  1 + random.nextFloat() * 6, 0, 0, -1, -1, 0.5f, 1);
 }
 
 #define CAVE_RARITY 15
-
-static void caveAddFeature(World* w, Random& random, int x, int z, int xOffs, int zOffs) {
+static void caveAddFeature(World* w, unsigned char* raw, Random& random, int x, int z, int xOffs, int zOffs) {
     int caves = random.nextInt(random.nextInt(random.nextInt(40) + 1) + 1);
     if (random.nextInt(CAVE_RARITY) != 0) caves = 0;
 
@@ -147,39 +164,47 @@ static void caveAddFeature(World* w, Random& random, int x, int z, int xOffs, in
 
         int tunnels = 1;
         if (random.nextInt(4) == 0) {
-            caveAddRoom(w, random, xOffs, zOffs, xCave, yCave, zCave);
+            caveAddRoom(w, raw, random, xOffs, zOffs, xCave, yCave, zCave);
             tunnels += random.nextInt(4);
         }
+
         for (int i = 0; i < tunnels; i++) {
             float yRot = random.nextFloat() * MCPE_PI * 2;
             float xRot = ((random.nextFloat() - 0.5f) * 2) / 8;
             float thickness = random.nextFloat() * 2 + random.nextFloat();
-            caveAddTunnel(w, random, xOffs, zOffs, xCave, yCave, zCave, thickness, yRot, xRot, 0, 0, 1.0f);
+            caveAddTunnel(w, raw, random, xOffs, zOffs, xCave, yCave, zCave, thickness, yRot, xRot, 0, 0, 1.0f, 1);
+        }
+    }
+}
+
+static void caveFeatureImpl(World* w, unsigned char* raw, long worldSeed, int chunkX, int chunkZ) {
+    ScopedCaveRng hr(worldSeed, 0);
+    Random& random = *hr.r;
+    long xScale = random.nextLong() / 2 * 2 + 1;
+    long zScale = random.nextLong() / 2 * 2 + 1;
+    const int r = 8;
+    for (int x = chunkX - r; x <= chunkX + r; x++) {
+        for (int z = chunkZ - r; z <= chunkZ + r; z++) {
+            random.setSeed((x * xScale + z * zScale) ^ worldSeed);
+            caveAddFeature(w, raw, random, x, z, chunkX, chunkZ);
         }
     }
 }
 
 void caveFeature(World* w, long worldSeed, int chunkX, int chunkZ) {
-    HeapRandom hr(worldSeed);
-    Random& random = *hr.r;
-    long xScale = random.nextLong() / 2 * 2 + 1;
-    long zScale = random.nextLong() / 2 * 2 + 1;
+    caveFeatureImpl(w, 0, worldSeed, chunkX, chunkZ);
+}
 
-    const int r = 8;
-    for (int x = chunkX - r; x <= chunkX + r; x++) {
-        for (int z = chunkZ - r; z <= chunkZ + r; z++) {
-            random.setSeed((x * xScale + z * zScale) ^ worldSeed);
-            caveAddFeature(w, random, x, z, chunkX, chunkZ);
-        }
-    }
+void caveFeatureRaw(unsigned char* raw, long worldSeed, int chunkX, int chunkZ) {
+    caveFeatureImpl(0, raw, worldSeed, chunkX, chunkZ);
 }
 
 // Java 1.7.10 MapGenRavine port
-static void ravineCarve(World* w, long seed, int xOffs, int zOffs,
+static void ravineCarve(World* w, unsigned char* raw, long seed, int xOffs, int zOffs,
                         float xRav, float yRav, float zRav,
                         float thickness, float yRot, float xRot,
                         int step, int dist, float yScale) {
-    HeapRandom hr(seed);
+    ScopedCaveRng hr(seed, 1);
     Random& random = *hr.r;
     float xMid = (float)(xOffs * 16 + 8);
     float zMid = (float)(zOffs * 16 + 8);
@@ -238,7 +263,7 @@ static void ravineCarve(World* w, long seed, int xOffs, int zOffs,
             for (int zz = z0; !hitWater && zz < z1; zz++) {
                 for (int yy = y1 + 1; !hitWater && yy >= y0 - 1; yy--) {
                     if (yy >= 0 && yy < WORLD_H &&
-                        isWaterId(worldBlock(w, xOffs * 16 + xx, yy, zOffs * 16 + zz))) {
+                        isWaterId(caveReadBlock(w, raw, xOffs * 16 + xx, xx, yy, zOffs * 16 + zz, zz))) {
                         hitWater = true;
                     }
                     if (yy != y0 - 1 && xx != x0 && xx != x1 - 1 && zz != z0 && zz != z1 - 1) yy = y0;
@@ -257,15 +282,15 @@ static void ravineCarve(World* w, long seed, int xOffs, int zOffs,
                 for (int yy = y1 - 1; yy >= y0; yy--) {
                     float dy = ((float)yy + 0.5f - yRav) / yRad;
                     if ((dx * dx + dz * dz) * ledge[yy & 127] + dy * dy / 6.0f < 1.0f) {
-                        unsigned char block = worldBlock(w, gx, yy, gz);
+                        unsigned char block = caveReadBlock(w, raw, gx, xx, yy, gz, zz);
                         if (block == BLOCK_GRASS) hasGrass = true;
                         if (block == BLOCK_STONE || block == BLOCK_DIRT || block == BLOCK_GRASS) {
                             if (yy < 10) {
-                                setBlock(w, gx, yy, gz, BLOCK_LAVA);
+                                caveWriteBlock(w, raw, gx, xx, yy, gz, zz, BLOCK_LAVA);
                             } else {
-                                setBlock(w, gx, yy, gz, BLOCK_AIR);
-                                if (hasGrass && worldBlock(w, gx, yy - 1, gz) == BLOCK_DIRT)
-                                    setBlock(w, gx, yy - 1, gz, BLOCK_GRASS);
+                                caveWriteBlock(w, raw, gx, xx, yy, gz, zz, BLOCK_AIR);
+                                if (hasGrass && caveReadBlock(w, raw, gx, xx, yy - 1, gz, zz) == BLOCK_DIRT)
+                                    caveWriteBlock(w, raw, gx, xx, yy - 1, gz, zz, BLOCK_GRASS);
                             }
                         }
                     }
@@ -276,8 +301,8 @@ static void ravineCarve(World* w, long seed, int xOffs, int zOffs,
     }
 }
 
-void ravineFeature(World* w, long worldSeed, int chunkX, int chunkZ) {
-    HeapRandom hr(worldSeed);
+static void ravineFeatureImpl(World* w, unsigned char* raw, long worldSeed, int chunkX, int chunkZ) {
+    ScopedCaveRng hr(worldSeed, 0);
     Random& random = *hr.r;
     long xScale = random.nextLong() / 2 * 2 + 1;
     long zScale = random.nextLong() / 2 * 2 + 1;
@@ -292,9 +317,17 @@ void ravineFeature(World* w, long worldSeed, int chunkX, int chunkZ) {
                 float yRot = random.nextFloat() * MCPE_PI * 2.0f;
                 float xRot = ((random.nextFloat() - 0.5f) * 2.0f) / 8.0f;
                 float thickness = (random.nextFloat() * 2.0f + random.nextFloat()) * 2.0f;
-                ravineCarve(w, random.nextLong(), chunkX, chunkZ, xRav, yRav, zRav,
+                ravineCarve(w, raw, random.nextLong(), chunkX, chunkZ, xRav, yRav, zRav,
                             thickness, yRot, xRot, 0, 0, 3.0f);
             }
         }
     }
+}
+
+void ravineFeature(World* w, long worldSeed, int chunkX, int chunkZ) {
+    ravineFeatureImpl(w, 0, worldSeed, chunkX, chunkZ);
+}
+
+void ravineFeatureRaw(unsigned char* raw, long worldSeed, int chunkX, int chunkZ) {
+    ravineFeatureImpl(0, raw, worldSeed, chunkX, chunkZ);
 }

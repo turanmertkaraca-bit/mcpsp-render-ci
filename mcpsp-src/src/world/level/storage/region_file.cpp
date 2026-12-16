@@ -48,6 +48,7 @@ bool RegionFile::open() {
 
     file = fopen(filename, "r+b");
     if (file) {
+        setvbuf(file, NULL, _IOFBF, 8192);
         logAssert(fread(offsets, sizeof(int), SECTOR_INTS, file), SECTOR_INTS);
 
         fseek(file, 0, SEEK_END);
@@ -82,6 +83,7 @@ bool RegionFile::open() {
             LOGI("RegionFile: failed to create %s\n", filename);
             return false;
         }
+        setvbuf(file, NULL, _IOFBF, 8192);
         logAssert(fwrite(offsets, sizeof(int), SECTOR_INTS, file), SECTOR_INTS);
         sectorSetFree(0, false);
     }
@@ -113,6 +115,26 @@ bool RegionFile::readChunk(int x, int z, unsigned char** dest, int* destLen) {
     unsigned char* data = new unsigned char[length];
     if ((int)fread(data, 1, length, file) != length) { delete[] data; return false; }
     *dest = data;
+    *destLen = length;
+    return true;
+}
+
+bool RegionFile::readChunkInto(int x, int z, unsigned char* dest, int cap, int* destLen) {
+    *destLen = 0;
+    if (!file || !dest) return false;
+    int idx = x + z * SECTOR_COLS;
+    if (idx < 0 || idx >= SECTOR_INTS) return false;
+    int offset = offsets[idx];
+    if (offset == 0) return false;
+    int sectorNum = offset >> 8;
+    fseek(file, sectorNum * SECTOR_BYTES, SEEK_SET);
+    int length = 0;
+    if (fread(&length, sizeof(int), 1, file) != 1) return false;
+    if (length <= (int)sizeof(int) || length > (offset & 0xff) * SECTOR_BYTES)
+        return false;
+    length -= sizeof(int);
+    if (length > cap) return false;
+    if ((int)fread(dest, 1, length, file) != length) return false;
     *destLen = length;
     return true;
 }

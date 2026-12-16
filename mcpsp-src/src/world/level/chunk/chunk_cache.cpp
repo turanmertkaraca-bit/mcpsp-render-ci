@@ -32,9 +32,11 @@ static volatile bool g_jobPopulated = true, g_jobHasRedstone = false;
 static volatile bool g_savePending = false;
 static volatile int  g_saveCx = 0, g_saveCz = 0;
 static unsigned char* s_saveBuf = 0;
-static unsigned char* s_loadLightBuf = 0;
+static unsigned char* s_workerLightBuf = 0;
+static unsigned char* s_pendLightBuf = 0;
 
 static int s_workerThid = -1;
+static SceUID s_workerSema = -1;
 static World* volatile s_genWorld = 0;
 
 void worldGenWorkerFlushSave() {
@@ -55,6 +57,7 @@ static void evict(World* w, int slotIdx) {
                 g_saveCx = c->x;
                 g_saveCz = c->z;
                 g_savePending = true;
+                if (s_workerSema >= 0) sceKernelSignalSema(s_workerSema, 1);
             } else {
                 chunkStorageSave(w, c->x, c->z);
             }
@@ -184,10 +187,10 @@ static bool finishStep(World* w) {
 
     case ST_LIGHT:
         profBegin(PROF_SLIGHT);
-        if (s_pendGotLight && s_loadLightBuf) {
+        if (s_pendGotLight && s_pendLightBuf) {
             worldRecalcChunkHeightmap(w, cx, cz);
-            lightLoadChunk(w, cx, cz, s_loadLightBuf,
-                           s_loadLightBuf + (chunkStorageLightNibbleBytes() / 2));
+            lightLoadChunk(w, cx, cz, s_pendLightBuf,
+                           s_pendLightBuf + (chunkStorageLightNibbleBytes() / 2));
             s_pendGotLight = false;
         } else if (!s_pendSkipLight) {
             worldInitChunkLight(w, cx, cz);
@@ -219,14 +222,16 @@ void worldGetChunk(World* w, int cx, int cz) {
     if (!worldChunkInBounds(cx, cz)) return;
     if (worldChunkReady(w, cx, cz)) return;
 
-    if (chunkStorageUnreachable()) return;
+    if (!g_initialWorldGen && chunkStorageUnreachable()) return;
     claim(w, cx, cz);
     bool fromDisk = false, gotLight = false, populated = true;
     {
         GenScope gen(w);
-        profBegin(PROF_SDISK);
-        fromDisk = chunkStorageLoad(w, cx, cz, &gotLight, &populated);
-        profEnd(PROF_SDISK);
+        if (!g_initialWorldGen) {
+            profBegin(PROF_SDISK);
+            fromDisk = chunkStorageLoad(w, cx, cz, &gotLight, &populated);
+            profEnd(PROF_SDISK);
+        }
         if (fromDisk) {
             worldSlot(w, cx, cz)->terrainPopulated = populated;
         } else {
@@ -237,7 +242,7 @@ void worldGetChunk(World* w, int cx, int cz) {
         s_pendFresh = !fromDisk;
         s_pendNeedTe = false;
         s_pendGotLight = false;
-        s_pendSkipLight = (fromDisk && gotLight);
+        s_pendSkipLight = g_initialWorldGen || (fromDisk && gotLight);
     }
 
     finishBegin(w, cx, cz);
@@ -258,12 +263,20 @@ static int genWorker(SceSize, void*) {
             continue;
         }
         if (g_workerQuit) break;
-        if (!g_jobPending) { sceKernelDelayThread(2000); continue; }
+        if (!g_jobPending) {
+            if (s_workerSema >= 0) {
+                SceUInt timeout = 50000;
+                sceKernelWaitSema(s_workerSema, 1, &timeout);
+            } else {
+                sceKernelDelayThread(2000);
+            }
+            continue;
+        }
 
         bool gotLight = false, populated = true, hasRedstone = false;
         bool onDisk = chunkStorageLoadTerrain(s_genWorld, g_jobX, g_jobZ,
                                               &gotLight, &populated,
-                                              s_loadLightBuf, &hasRedstone);
+                                              s_workerLightBuf, &hasRedstone);
         if (onDisk) {
             g_jobFromDisk = true;
             g_jobGotLight = gotLight;
@@ -295,7 +308,9 @@ void worldGenWorkerStart(World* w) {
     s_pend = false; s_pendNeedTe = false; s_pendGotLight = false; s_pendSkipLight = false;
 
     if (!s_saveBuf) s_saveBuf = (unsigned char*)malloc(chunkStorageRecordBytes());
-    if (!s_loadLightBuf) s_loadLightBuf = (unsigned char*)malloc(chunkStorageLightNibbleBytes());
+    if (!s_workerLightBuf) s_workerLightBuf = (unsigned char*)malloc(chunkStorageLightNibbleBytes());
+    if (!s_pendLightBuf) s_pendLightBuf = (unsigned char*)malloc(chunkStorageLightNibbleBytes());
+    if (s_workerSema < 0) s_workerSema = sceKernelCreateSema("chunk_gen_sema", 0, 0, 1, NULL);
 
     s_workerThid = sceKernelCreateThread("chunk_gen", genWorker, 0x24, 0x10000, 0, 0);
     if (s_workerThid >= 0) {
@@ -307,16 +322,19 @@ void worldGenWorkerStart(World* w) {
 void worldGenWorkerStop() {
     if (s_workerThid < 0) return;
     g_workerQuit = true;
+    if (s_workerSema >= 0) sceKernelSignalSema(s_workerSema, 1);
 
     sceKernelWaitThreadEnd(s_workerThid, 0);
     biomeRegisterIsWorkerFn(0);
     sceKernelDeleteThread(s_workerThid);
     s_workerThid = -1;
+    if (s_workerSema >= 0) { sceKernelDeleteSema(s_workerSema); s_workerSema = -1; }
 
     g_jobPending = false; g_jobDone = false; g_savePending = false;
     s_pend = false; s_pendNeedTe = false; s_pendGotLight = false; s_pendSkipLight = false;
     free(s_saveBuf); s_saveBuf = 0;
-    free(s_loadLightBuf); s_loadLightBuf = 0;
+    free(s_workerLightBuf); s_workerLightBuf = 0;
+    free(s_pendLightBuf); s_pendLightBuf = 0;
 }
 
 int worldStreamRadius(const World* w) {
@@ -356,6 +374,9 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
         LevelChunk* c = worldSlot(w, g_jobX, g_jobZ);
 
         if (c->x == g_jobX && c->z == g_jobZ && c->resident) {
+            unsigned char* tmp = s_pendLightBuf;
+            s_pendLightBuf = s_workerLightBuf;
+            s_workerLightBuf = tmp;
             s_pendFresh = !g_jobFromDisk;
             s_pendNeedTe = g_jobFromDisk;
             s_pendGotLight = g_jobFromDisk && g_jobGotLight;
@@ -367,11 +388,10 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
         else c->generating = false;
     }
 
-    if (finishStep(w)) {
-        if (!s_pend) brought++;
-        return brought;
-    }
-    if (g_jobPending) return brought;
+    bool stepped = finishStep(w);
+    if (stepped && !s_pend) brought++;
+    if (s_workerThid < 0 && stepped) return brought;
+    if (g_jobPending || g_jobDone) return brought;
 
     {
         if ((unsigned int)(sceKernelGetSystemTimeLow() - tStart) > (unsigned int)budgetMs * 1000u)
@@ -380,6 +400,11 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
         for (int dz = -R; dz <= R; dz++)
             for (int dx = -R; dx <= R; dx++) {
                 int cx = pcx + dx, cz = pcz + dz;
+                if (s_pend) {
+                    int adx = cx - s_pendX; if (adx < 0) adx = -adx;
+                    int adz = cz - s_pendZ; if (adz < 0) adz = -adz;
+                    if (adx <= 1 && adz <= 1) continue;
+                }
                 if (!worldChunkInBounds(cx, cz)) continue;
                 if (worldChunkReady(w, cx, cz)) continue;
                 int d = dx * dx + dz * dz;
@@ -415,6 +440,7 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
         s_genWorld = w;
         g_jobX = bestX; g_jobZ = bestZ;
         g_jobPending = true;
+        if (s_workerSema >= 0) sceKernelSignalSema(s_workerSema, 1);
     }
     return brought;
 }

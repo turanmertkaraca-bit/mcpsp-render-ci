@@ -44,11 +44,20 @@ static inline void floodMark(World* w, int x, int y, int z) {
     worldMesh(w, cx, cz)->sec[y >> 4].dirty = true;
 }
 
+static inline void lightYieldStep(unsigned int& lastYield) {
+    unsigned int now = sceKernelGetSystemTimeLow();
+    if ((unsigned int)(now - lastYield) >= 16000u) {
+        sceKernelDelayThread(100);
+        lastYield = sceKernelGetSystemTimeLow();
+    }
+}
+
 static void lightFlood(World* w, int layer) {
     size_t head = 0;
+    unsigned int lastYield = g_lightYield ? sceKernelGetSystemTimeLow() : 0u;
     while (head < g_lightBfs.size()) {
 
-        if (g_lightYield && (head & 1023) == 0) sceKernelDelayThread(100);
+        if (g_lightYield && (head & 1023) == 0) lightYieldStep(lastYield);
 
         if (head >= 65536 && head * 2 >= g_lightBfs.size()) {
             g_lightBfs.erase(g_lightBfs.begin(), g_lightBfs.begin() + head);
@@ -78,10 +87,11 @@ static void lightFlood(World* w, int layer) {
 void worldRecalcHeightmap(World* w) {
     // Streaming world: only resident chunks have any block data, so visit the
     // pool rather than the fixed 256x256 coordinate box.
+    unsigned int lastYield = sceKernelGetSystemTimeLow();
     for (int si = 0; si < WORLD_SLOT_N; si++) {
         const LevelChunk* c = &w->slots[si];
         if (!c->resident) continue;
-        if ((si & 31) == 0) sceKernelDelayThread(100);
+        if ((si & 15) == 0) lightYieldStep(lastYield);
         for (int lx = 0; lx < 16; lx++)
             for (int lz = 0; lz < 16; lz++) {
                 int x = (c->x << 4) + lx, z = (c->z << 4) + lz;
@@ -111,10 +121,11 @@ void worldInitLight(World* w) {
     lightInitSkyFromHeightmap(w);
 
     g_lightBfs.clear();
+    unsigned int lastYield = sceKernelGetSystemTimeLow();
     for (int si = 0; si < WORLD_SLOT_N; si++) {
         if (!w->slots[si].resident) continue;
         if ((si & 7) == 0) {
-            sceKernelDelayThread(100);
+            lightYieldStep(lastYield);
             g_terrainProgress = 60 + (si * 10) / WORLD_SLOT_N;
         }
         const int bx = w->slots[si].x << 4, bz = w->slots[si].z << 4;
@@ -138,9 +149,10 @@ void worldInitLight(World* w) {
     g_terrainProgress = 80;
 
     g_lightBfs.clear();
+    lastYield = sceKernelGetSystemTimeLow();
     for (int x = 0; x < WORLD_W; x++) {
         if ((x & 31) == 0) {
-            sceKernelDelayThread(100);
+            lightYieldStep(lastYield);
             g_terrainProgress = 80 + (x * 5) / WORLD_W;
         }
         for (int z = 0; z < WORLD_D; z++)

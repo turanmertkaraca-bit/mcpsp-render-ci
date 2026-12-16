@@ -39,13 +39,85 @@ static const int CH_TRAILER  = 12;
 static const int CH_RECORD   = CH_PAYLOAD + CH_TRAILER;
 static const unsigned char CH_TR_UNPOPULATED = 0x01;
 
+static unsigned int s_crcTab[256];
+struct CrcTabInit {
+    CrcTabInit() {
+        for (unsigned int i = 0; i < 256; i++) {
+            unsigned int c = i;
+            for (int k = 0; k < 8; k++)
+                c = (c & 1) ? ((c >> 1) ^ 0xEDB88320u) : (c >> 1);
+            s_crcTab[i] = c;
+        }
+    }
+};
+static CrcTabInit s_crcTabInit;
+
 static unsigned int crc32(const unsigned char* p, int n) {
     unsigned int c = 0xFFFFFFFFu;
-    for (int i = 0; i < n; i++) {
-        c ^= p[i];
-        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (unsigned int)(-(int)(c & 1)));
-    }
+    for (int i = 0; i < n; i++)
+        c = s_crcTab[(c ^ p[i]) & 0xFFu] ^ (c >> 8);
     return ~c;
+}
+
+static const char CH_COMP_MAGIC[4] = { 'M', 'P', 'C', '1' };
+static const int CH_COMP_SCRATCH = CH_RECORD + 1024;
+
+// Fast PackBits RLE: compresses typical ~82 KB chunk records to ~6-12 KB.
+// Header: 4-byte "MPC1", followed by tokens:
+//   0x00..0x7F: (tok + 1) literal bytes
+//   0x80..0xFF: (tok - 128 + 3) copies of the following byte (3..130 copies)
+static int compressChunkRle(const unsigned char* src, int srcLen, unsigned char* dst, int dstCap) {
+    if (dstCap < 4) return -1;
+    memcpy(dst, CH_COMP_MAGIC, 4);
+    int out = 4;
+    int i = 0;
+    while (i < srcLen) {
+        if (i + 2 < srcLen && src[i] == src[i + 1] && src[i] == src[i + 2]) {
+            int run = 3;
+            unsigned char v = src[i];
+            while (i + run < srcLen && run < 130 && src[i + run] == v) run++;
+            if (out + 2 > dstCap) return -1;
+            dst[out++] = (unsigned char)(128 + run - 3);
+            dst[out++] = v;
+            i += run;
+        } else {
+            int start = i;
+            int lit = 0;
+            while (i < srcLen && lit < 128) {
+                if (i + 2 < srcLen && src[i] == src[i + 1] && src[i] == src[i + 2]) break;
+                i++;
+                lit++;
+            }
+            if (out + 1 + lit > dstCap) return -1;
+            dst[out++] = (unsigned char)(lit - 1);
+            memcpy(dst + out, src + start, lit);
+            out += lit;
+        }
+    }
+    return out;
+}
+
+static int decompressChunkRle(const unsigned char* src, int srcLen, unsigned char* dst, int dstCap) {
+    if (srcLen < 4 || memcmp(src, CH_COMP_MAGIC, 4) != 0) return -1;
+    int i = 4;
+    int out = 0;
+    while (i < srcLen) {
+        unsigned char tok = src[i++];
+        if ((tok & 0x80u) == 0) {
+            int count = (int)tok + 1;
+            if (i + count > srcLen || out + count > dstCap) return -1;
+            memcpy(dst + out, src + i, count);
+            i += count;
+            out += count;
+        } else {
+            int count = (int)(tok & 0x7Fu) + 3;
+            if (i >= srcLen || out + count > dstCap) return -1;
+            unsigned char v = src[i++];
+            memset(dst + out, v, count);
+            out += count;
+        }
+    }
+    return out;
 }
 
 static bool trailerOk(const unsigned char* buf, int len) {
@@ -78,6 +150,7 @@ static char s_dir[256];
 static bool s_haveDir = false;
 
 static unsigned char* s_payload = 0;
+static unsigned char* s_ioScratch = 0;
 
 static inline int regionOf(int c) { return c >> 5; }
 
@@ -205,6 +278,7 @@ void chunkStorageShutdown() {
     s_haveDir = false;
     resetMissingRegions();
     free(s_payload); s_payload = 0;
+    free(s_ioScratch); s_ioScratch = 0;
     TileEntityStorage::shutdown();
 }
 
@@ -231,6 +305,10 @@ bool chunkStorageHasSave(const char* absDir) {
 static unsigned char* payload() {
     if (!s_payload) s_payload = (unsigned char*)malloc(CH_RECORD);
     return s_payload;
+}
+static unsigned char* ioScratch() {
+    if (!s_ioScratch) s_ioScratch = (unsigned char*)malloc(CH_COMP_SCRATCH);
+    return s_ioScratch;
 }
 
 // Bridge between tile_entity_storage.cpp and Level::tileEntities. Kept here
@@ -317,11 +395,25 @@ bool chunkStorageLoadTerrain(World* w, int cx, int cz, bool* outGotLight, bool* 
     RegionFile* rf = regionFor(cx, cz, false);
     if (!rf) return false;
 
-    unsigned char* buf = NULL;
+    unsigned char* rawIn = ioScratch();
+    if (!rawIn) return false;
     int len = 0;
-    if (!rf->readChunk(cx & 31, cz & 31, &buf, &len)) return false;
+    if (!rf->readChunkInto(cx & 31, cz & 31, rawIn, CH_COMP_SCRATCH, &len)) return false;
+
+    unsigned char* buf = rawIn;
+    if (len >= 4 && len < CH_RECORD && memcmp(rawIn, CH_COMP_MAGIC, 4) == 0) {
+        unsigned char* decomp = payload();
+        if (!decomp) return false;
+        int decLen = decompressChunkRle(rawIn, len, decomp, CH_RECORD);
+        if (decLen != CH_RECORD) {
+            TileEntityStorage::discardChunk(cx, cz);
+            return false;
+        }
+        buf = decomp;
+        len = decLen;
+    }
+
     if (len < OFF_DATA + CH_NIBBLE) {
-        delete[] buf;
         TileEntityStorage::discardChunk(cx, cz);
         return false;
     }
@@ -334,7 +426,6 @@ bool chunkStorageLoadTerrain(World* w, int cx, int cz, bool* outGotLight, bool* 
         if (stored != crc32(buf, CH_PAYLOAD)) {
             LOGI("chunkStorage: chunk %d,%d fails its checksum -- regenerating\n", cx, cz);
             g_chunkCrcFails++;
-            delete[] buf;
             TileEntityStorage::discardChunk(cx, cz);
             return false;
         }
@@ -345,28 +436,21 @@ bool chunkStorageLoadTerrain(World* w, int cx, int cz, bool* outGotLight, bool* 
     if (outPopulated && haveTrailer && (buf[CH_TR_FLAGS] & CH_TR_UNPOPULATED))
         *outPopulated = false;
 
-    bool hasRed = false;
+    if (worldSlot(w, cx, cz)->isAt(cx, cz))
+        blockCommitChunk(w, worldSlotIndex(w, cx, cz), buf);
     for (int lx = 0; lx < 16; lx++) {
         for (int lz = 0; lz < 16; lz++) {
             int gx = cx * 16 + lx, gz = cz * 16 + lz;
             int dstBase = chunkIdx(lx, lz, 0);
-
-            blockColumnPut(w, gx, gz, buf + dstBase);
             worldDataColumnPut(w, gx, gz, buf + OFF_DATA + (dstBase >> 1));
-
-            if (!hasRed) {
-                for (int y = 0; y < 128; y++) {
-                    if (buf[dstBase + y] == BLOCK_ORE_REDSTONE_LIT) { hasRed = true; break; }
-                }
-            }
         }
     }
+    bool hasRed = (memchr(buf, BLOCK_ORE_REDSTONE_LIT, CH_BLOCKS) != NULL);
     if (outHasRedstoneTicks) *outHasRedstoneTicks = hasRed;
 
     if (hasLight && outLightNibbles)
         memcpy(outLightNibbles, buf + OFF_SKY, CH_NIBBLE * 2);
 
-    delete[] buf;
     return true;
 }
 
@@ -450,6 +534,16 @@ bool chunkStorageCaptureRecord(World* w, int cx, int cz, unsigned char* outRec) 
     return true;
 }
 
+static bool writeRecordCompressed(RegionFile* rf, int lx, int lz, const unsigned char* rec) {
+    unsigned char* scratch = ioScratch();
+    if (scratch) {
+        int clen = compressChunkRle(rec, CH_RECORD, scratch, CH_RECORD - 1);
+        if (clen > 0 && clen < CH_RECORD)
+            return rf->writeChunk(lx, lz, scratch, clen);
+    }
+    return rf->writeChunk(lx, lz, rec, CH_RECORD);
+}
+
 bool chunkStorageWriteRecord(int cx, int cz, unsigned char* rec) {
     if (!rec) return false;
     unsigned int crc = crc32(rec, CH_PAYLOAD);
@@ -457,7 +551,7 @@ bool chunkStorageWriteRecord(int cx, int cz, unsigned char* rec) {
     StorageGuard guard;
     RegionFile* rf = regionFor(cx, cz, true);
     if (!rf) return false;
-    return rf->writeChunk(cx & 31, cz & 31, rec, CH_RECORD);
+    return writeRecordCompressed(rf, cx & 31, cz & 31, rec);
 }
 
 bool chunkStorageSave(World* w, int cx, int cz) {
@@ -471,7 +565,7 @@ bool chunkStorageSave(World* w, int cx, int cz) {
     captureChunkRecord(w, cx, cz, buf);
     unsigned int crc = crc32(buf, CH_PAYLOAD);
     for (int i = 0; i < 4; i++) buf[CH_TR_CRC + i] = (unsigned char)(crc >> (i * 8));
-    if (!rf->writeChunk(cx & 31, cz & 31, buf, CH_RECORD)) return false;
+    if (!writeRecordCompressed(rf, cx & 31, cz & 31, buf)) return false;
 
     if (!TileEntityStorage::saveChunk(cx, cz, s_teEnv))
         LOGI("chunkStorage: chunk %d,%d tile entities not written (%u so far)\n",

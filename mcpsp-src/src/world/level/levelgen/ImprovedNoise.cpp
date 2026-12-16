@@ -18,12 +18,12 @@ void ImprovedNoise::init( Random* random )
 	yo = random->nextFloat() * 256.f;
 	zo = random->nextFloat() * 256.f;
 	for (int i = 0; i < 256; i++) {
-		p[i] = i;
+		p[i] = (unsigned char)i;
 	}
 
 	for (int i = 0; i < 256; i++) {
 		int j = random->nextInt(256 - i) + i;
-		int tmp = p[i];
+		unsigned char tmp = p[i];
 		p[i] = p[j];
 		p[j] = tmp;
 

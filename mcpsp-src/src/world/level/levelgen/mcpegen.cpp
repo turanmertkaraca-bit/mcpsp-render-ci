@@ -197,6 +197,7 @@ int McpeGen::sampleHeightAt(int wx, int wz) {
 }
 
 void McpeGen::prepareChunk(World* w, int chunkX, int chunkZ) {
+    (void)w;
     int xChunks = 16 / NCELL_W;
     int xSize = xChunks + 1;
     int ySize = 128 / NCELL_H + 1;
@@ -234,8 +235,6 @@ void McpeGen::prepareChunk(World* w, int chunkX, int chunkZ) {
                         for (int z = 0; z < NCELL_W; z++) {
                             int lx = xc * NCELL_W + x;
                             int lz = zc * NCELL_W + z;
-                            int gx = chunkX * 16 + lx;
-                            int gz = chunkZ * 16 + lz;
                             int gy = yc * NCELL_H + y;
 
                             float temp = mTemp[lx * 16 + lz];
@@ -244,7 +243,7 @@ void McpeGen::prepareChunk(World* w, int chunkX, int chunkZ) {
                             else if (gy < 64)   id = (temp <= 0.15f && gy >= 63) ? BLOCK_ICE : BLOCK_CALM_WATER;
                             else                id = BLOCK_AIR;
 
-                            blockPut(w, gx, gy, gz, id);
+                            rawChunk[(lx << 11) | (lz << 7) | gy] = id;
                             val += vala;
                         }
                         _s0 += _s0a;
@@ -282,10 +281,11 @@ static inline float skyDensity(const float* buffer, int lx, int yy, int lz) {
 }
 
 void McpeGen::prepareSkyChunk(World* w, int chunkX, int chunkZ) {
-    unsigned char col[WORLD_H];
+    (void)w;
     for (int lx = 0; lx < 16; lx++)
     for (int lz = 0; lz < 16; lz++) {
         const int gx = chunkX * 16 + lx, gz = chunkZ * 16 + lz;
+        unsigned char* col = rawChunk + ((lx << 11) | (lz << 7));
         for (int y = 0; y < WORLD_H; y++) col[y] = BLOCK_AIR;
         for (int L = 0; L < 2; L++) {
             float bot = (L == 0 ? skyBottom0 : skyBottom1).getValue(gx * 0.0625f, gz * 0.0625f);
@@ -295,7 +295,6 @@ void McpeGen::prepareSkyChunk(World* w, int chunkX, int chunkZ) {
                 if (skyDensity(buffer, lx, y - kSkyShift[L], lz) > 0.0f) col[y] = BLOCK_STONE;
             }
         }
-        blockColumnPut(w, gx, gz, col);
     }
 }
 
@@ -314,6 +313,7 @@ static bool skyLiquidIn(World* w, int x, int z, bool lava) {
 }
 
 void McpeGen::buildSurfacesChunk(World* w, int chunkX, int chunkZ) {
+    (void)w;
     const int waterHeight = 64;
     int xOffs = chunkX, zOffs = chunkZ;
     random.setSeed((long)(xOffs * 341872712l + zOffs * 132899541l));
@@ -337,10 +337,7 @@ void McpeGen::buildSurfacesChunk(World* w, int chunkX, int chunkZ) {
             int run = -1;
             unsigned char top = bTop;
             unsigned char material = bMat;
-            int gx = chunkX * 16 + x, gz = chunkZ * 16 + z;
-
-            unsigned char col[WORLD_H];
-            blockColumnGet(w, gx, gz, col);
+            unsigned char* col = rawChunk + ((x << 11) | (z << 7));
 
             if (!mSky) {
                 for (int y = waterHeight - 1; y <= waterHeight + 1; y++) {
@@ -399,7 +396,6 @@ void McpeGen::buildSurfacesChunk(World* w, int chunkX, int chunkZ) {
                     }
                 }
             }
-            blockColumnPut(w, gx, gz, col);
         }
     }
 }
@@ -665,9 +661,10 @@ void chunkGenerateTerrain(World* w, int cx, int cz) {
 
     if (genFeatureEnabled(g_genMask, GEN_FEATURE_CAVES) &&
         activeLevelSource().genFeatureAllowed(GEN_FEATURE_CAVES)) {
-        caveFeature(w, g_genSeed, cx, cz);
-        ravineFeature(w, g_genSeed, cx, cz);
+        caveFeatureRaw(g_gen->rawChunk, g_genSeed, cx, cz);
+        ravineFeatureRaw(g_gen->rawChunk, g_genSeed, cx, cz);
     }
+    blockCommitChunk(w, worldSlotIndex(w, cx, cz), g_gen->rawChunk);
 }
 
 bool chunkPostProcessPhase(World* w, int cx, int cz, int phase) {
@@ -682,6 +679,7 @@ void worldGenerateMCPE(World* w, long seed, int genMask) {
 }
 
 void worldGenerateWindow(World* w) {
+    unsigned int lastYield = sceKernelGetSystemTimeLow();
     if (worldFitsInWindow(w)) {
         const int side = WORLD_SIZE_CHUNKS;
         const int totalChunks = side * side;
@@ -691,7 +689,11 @@ void worldGenerateWindow(World* w) {
             worldGetChunk(w, cx, cz);
             doneChunks++;
             g_terrainProgress = (doneChunks * 50) / totalChunks;
-            sceKernelDelayThread(100);
+            unsigned int now = sceKernelGetSystemTimeLow();
+            if ((unsigned int)(now - lastYield) >= 16000u) {
+                sceKernelDelayThread(100);
+                lastYield = sceKernelGetSystemTimeLow();
+            }
         }
         return;
     }
@@ -713,8 +715,12 @@ void worldGenerateWindow(World* w) {
                 worldGetChunk(w, dx, dz);
                 doneChunks++;
                 g_terrainProgress = (doneChunks * 50) / totalChunks;
+                unsigned int now = sceKernelGetSystemTimeLow();
+                if ((unsigned int)(now - lastYield) >= 16000u) {
+                    sceKernelDelayThread(100);
+                    lastYield = sceKernelGetSystemTimeLow();
+                }
             }
         }
-        sceKernelDelayThread(100);
     }
 }

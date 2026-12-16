@@ -41,6 +41,7 @@ struct BiomeProps {
     unsigned int skyTint;       // PSP ABGR (0xFFBBGGRR)
     unsigned char topBlock;
     unsigned char fillerBlock;
+    float invRootPlus2;
 };
 
 const BiomeProps& biomeProps(BiomeId b);

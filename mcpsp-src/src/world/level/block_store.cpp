@@ -149,3 +149,97 @@ void blockColumnPut(World* w, int x, int z, const unsigned char* in128) {
         }
     }
 }
+
+void blockCommitChunk(World* w, int slotIdx, const unsigned char* raw) {
+    BlockSection* s0 = &w->bsec[slotIdx * N_SECTIONS];
+    for (int sy = 0; sy < N_SECTIONS; sy++) {
+        BlockSection* s = &s0[sy];
+        const int yBase = sy * SECTION_SY;
+
+        signed char idMap[256];
+        memset(idMap, -1, sizeof(idMap));
+        unsigned char pal[BS_PAL_MAX];
+        int palN = 0;
+        bool rawMode = false;
+
+        for (int lx = 0; lx < 16 && !rawMode; lx++) {
+            for (int lz = 0; lz < 16 && !rawMode; lz++) {
+                const unsigned char* col = raw + ((lx << 11) | (lz << 7) | yBase);
+                for (int dy = 0; dy < SECTION_SY; dy++) {
+                    unsigned char id = col[dy];
+                    if (idMap[id] < 0) {
+                        if (palN >= BS_PAL_MAX) { rawMode = true; break; }
+                        idMap[id] = (signed char)palN;
+                        pal[palN++] = id;
+                    }
+                }
+            }
+        }
+
+        if (!rawMode && palN == 1) {
+            if (s->page) {
+                w->blockPageBytes -= s->palN ? BS_PAL_PAGE : BS_CELLS;
+                w->blockPages--;
+                free(s->page);
+                s->page = 0;
+            }
+            s->uniform = pal[0];
+            s->palN = 0;
+            continue;
+        }
+
+        if (!rawMode) {
+            unsigned char* dst = s->page;
+            if (dst && !s->palN) {
+                free(dst);
+                s->page = 0;
+                w->blockPages--;
+                w->blockPageBytes -= BS_CELLS;
+                dst = 0;
+            }
+            if (!dst) {
+                dst = (unsigned char*)malloc(BS_PAL_PAGE);
+                if (!dst) { g_blockOomDrops++; continue; }
+                s->page = dst;
+                w->blockPages++;
+                w->blockPageBytes += BS_PAL_PAGE;
+            }
+            for (int i = 0; i < palN; i++) s->pal[i] = pal[i];
+            s->palN = (unsigned char)palN;
+            int out = 0;
+            for (int lx = 0; lx < 16; lx++) {
+                for (int lz = 0; lz < 16; lz++) {
+                    const unsigned char* col = raw + ((lx << 11) | (lz << 7) | yBase);
+                    for (int dy = 0; dy < SECTION_SY; dy += 2) {
+                        dst[out++] = (unsigned char)(idMap[col[dy]] | (idMap[col[dy + 1]] << 4));
+                    }
+                }
+            }
+        } else {
+            unsigned char* dst = s->page;
+            if (dst && s->palN) {
+                free(dst);
+                s->page = 0;
+                w->blockPages--;
+                w->blockPageBytes -= BS_PAL_PAGE;
+                dst = 0;
+            }
+            if (!dst) {
+                dst = (unsigned char*)malloc(BS_CELLS);
+                if (!dst) { g_blockOomDrops++; continue; }
+                s->page = dst;
+                w->blockPages++;
+                w->blockPageBytes += BS_CELLS;
+            }
+            s->palN = 0;
+            int out = 0;
+            for (int lx = 0; lx < 16; lx++) {
+                for (int lz = 0; lz < 16; lz++) {
+                    const unsigned char* col = raw + ((lx << 11) | (lz << 7) | yBase);
+                    memcpy(dst + out, col, SECTION_SY);
+                    out += SECTION_SY;
+                }
+            }
+        }
+    }
+}

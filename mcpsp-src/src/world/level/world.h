@@ -133,6 +133,7 @@ extern volatile int g_terrainProgress;
 extern volatile bool g_terrainThreadDone;
 
 bool worldInitTerrain(World* w, long seed, int worldType = WORLD_TYPE_OLD);
+extern bool g_initialWorldGen;
 
 long worldSeed(void);
 
@@ -276,6 +277,7 @@ bool blockPut(World* w, int x, int y, int z, unsigned char id);
 
 void blockColumnGet(const World* w, int x, int z, unsigned char* out128);
 void blockColumnPut(World* w, int x, int z, const unsigned char* in128);
+void blockCommitChunk(World* w, int slotIdx, const unsigned char* raw);
 unsigned int blockBytes(const World* w);
 
 void blockStats(const World* w, int* uniform, int* paletted, int* raw);

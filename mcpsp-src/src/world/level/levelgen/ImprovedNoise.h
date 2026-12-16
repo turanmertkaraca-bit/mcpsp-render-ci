@@ -30,7 +30,7 @@ public:
 	float scale;
 	float xo, yo, zo;
 private:
-	int p[512];
+	unsigned char p[512];
 };
 
 #endif
