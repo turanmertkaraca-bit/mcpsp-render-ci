@@ -4,7 +4,7 @@
 #include "nbt/compound_tag.h"
 
 TileEntity::TileEntity(int type)
-    : type(type), x(0), y(0), z(0), level(0), rendererId(TR_NO_RENDER), removed(false) {}
+    : type(type), x(0), y(0), z(0), level(0), rendererId(TR_NO_RENDER), removed(false), teDirty(true) {}
 
 void TileEntity::setLevelAndPos(Level* lvl, int px, int py, int pz) {
     level = lvl;
@@ -22,6 +22,7 @@ void TileEntity::load(CompoundTag* tag) {
     x = tag->getInt("x");
     y = tag->getInt("y");
     z = tag->getInt("z");
+    teDirty = false;
 }
 
 bool TileEntity::stillValid(Player* player) {

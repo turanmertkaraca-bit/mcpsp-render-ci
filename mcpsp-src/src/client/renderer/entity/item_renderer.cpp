@@ -24,7 +24,12 @@ extern Texture g_terrain;
 extern World   g_world;
 
 static unsigned int dropLight(float x, float y, float z) {
-    int br = lightRawAt(&g_world, Mth::floor(x), Mth::floor(y), Mth::floor(z));
+    int fx = Mth::floor(x), fy = Mth::floor(y + 0.25f), fz = Mth::floor(z);
+    int br = lightRawAt(&g_world, fx, fy, fz);
+    if (isOpaque(worldBlock(&g_world, fx, fy, fz)) || br == 0) {
+        int above = lightRawAt(&g_world, fx, fy + 1, fz);
+        if (above > br) br = above;
+    }
     return brightColorFloored(br, ENTITY_LIGHT_FLOOR);
 }
 

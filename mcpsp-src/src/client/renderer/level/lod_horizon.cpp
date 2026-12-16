@@ -14,6 +14,7 @@
 #include <new>
 #include <stdlib.h>
 #include <string.h>
+#include <pspkernel.h>
 #include <pspgu.h>
 #include <pspgum.h>
 
@@ -482,6 +483,15 @@ static LodTile* allocTileSlot(int poolCap) {
     return &s_pool[oldest];
 }
 
+static bool evictOldestTile(int poolCap);
+
+void lodHorizonTrim(int maxTiles) {
+    if (maxTiles < 0) maxTiles = 0;
+    int used = 0;
+    for (int i = 0; i < LOD_POOL_N; i++) if (s_pool[i].used) used++;
+    while (used > maxTiles && evictOldestTile(LOD_POOL_N)) used--;
+}
+
 static bool evictOldestTile(int poolCap) {
     int oldest = -1;
     unsigned int oldestTick = 0xFFFFFFFFu;
@@ -529,12 +539,11 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
     }
 
     s_frameTick++;
-    const int poolCap = g_lowMemPsp ? 108 : LOD_POOL_N;
-    if (g_lowMemPsp) {
-        for (int i = poolCap; i < LOD_POOL_N; i++) {
-            if (s_pool[i].used) freeTile(&s_pool[i]);
-        }
-    }
+    const unsigned int freeBytes = sceKernelTotalFreeMemSize();
+    const bool tightHeap = freeBytes < (g_lowMemPsp ? (2u * 1024u * 1024u) : (4u * 1024u * 1024u));
+    int poolCap = g_lowMemPsp ? 96 : LOD_POOL_N;
+    if (tightHeap) poolCap = g_lowMemPsp ? 48 : 80;
+    lodHorizonTrim(poolCap);
 
     const int ptx = (int)floorf(camX / 32.0f);
     const int ptz = (int)floorf(camZ / 32.0f);
@@ -642,7 +651,7 @@ void lodHorizonDraw(const World* w, float camX, float camY, float camZ,
 
     extern unsigned int g_lastRebuildUs;
     extern bool worldStreamBusy();
-    if (haveBuild && g_lastRebuildUs < 1600u && !worldStreamBusy()) {
+    if (haveBuild && !tightHeap && g_lastRebuildUs < 1600u && !worldStreamBusy()) {
         LodTile* slot = allocTileSlot(poolCap);
         buildTile(slot, bestBuildTx, bestBuildTz, isFlat);
     }

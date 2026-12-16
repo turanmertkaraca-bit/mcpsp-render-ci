@@ -433,7 +433,9 @@ struct ChunkSection {
     bool         leavesCullBand;
 
     bool          skyLit;
+    bool          caveVis;
 
+    unsigned short visMask;
     unsigned short gen;
 };
 
@@ -466,6 +468,27 @@ bool sectionCannotEmit(const World* w, int ox, int oz, int si);
 void chunkBuildSection(ChunkMesh* c, const World* w, int si);
 
 void chunkMeshHeapProbe();
+bool chunkMeshHeapOk();
+
+extern volatile int g_caveVisDirty;
+
+static inline unsigned short sectionVisPairBit(int a, int b) {
+    if (a == b) return 0;
+    if (a > b) { int t = a; a = b; b = t; }
+    static const signed char kIdx[6][6] = {
+        {-1, 0, 1, 2, 3, 4},
+        { 0,-1, 5, 6, 7, 8},
+        { 1, 5,-1, 9,10,11},
+        { 2, 6, 9,-1,12,13},
+        { 3, 7,10,12,-1,14},
+        { 4, 8,11,13,14,-1},
+    };
+    int bit = kIdx[a][b];
+    return (bit >= 0) ? (unsigned short)(1u << bit) : 0;
+}
+
+unsigned short chunkComputeVisMask(const World* w, int ox, int oz, int y0);
+unsigned char  chunkSectionFacesFromPoint(const World* w, int ox, int oz, int y0, int lx, int ly, int lz);
 
 #define SEAM_OVERSCALE_OPAQUE (32768.0f / 32753.0f)
 #define SEAM_OVERSCALE_TRANS  (32768.0f / 32763.0f)

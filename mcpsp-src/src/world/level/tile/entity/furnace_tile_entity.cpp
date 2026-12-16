@@ -22,11 +22,13 @@ void FurnaceTileEntity::setItem(int slot, ItemInstance* item) {
     if (!item || slot < 0 || slot >= NUM_ITEMS) return;
     items[slot] = *item;
     if (items[slot].count > getMaxStackSize()) items[slot].count = (short)getMaxStackSize();
+    teDirty = true;
 }
 
 ItemInstance FurnaceTileEntity::removeItem(int slot, int count) {
     if (slot < 0 || slot >= NUM_ITEMS) return ItemInstance();
     if (items[slot].isNull()) return ItemInstance();
+    teDirty = true;
     if (items[slot].count <= count) {
         ItemInstance item = items[slot];
         items[slot].setNull();
@@ -166,6 +168,7 @@ void FurnaceTileEntity::burn() {
     if (items[SLOT_RESULT].isNull()) items[SLOT_RESULT] = result;
     else                             items[SLOT_RESULT].count += result.count;
     if (--items[SLOT_INGREDIENT].count <= 0) items[SLOT_INGREDIENT].setNull();
+    teDirty = true;
 }
 
 void FurnaceTileEntity::tick() {

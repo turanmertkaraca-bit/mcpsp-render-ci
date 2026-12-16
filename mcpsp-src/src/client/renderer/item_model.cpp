@@ -63,7 +63,15 @@ static void itemShadeCopy(ChunkVertex* out, const ChunkVertex* base, int n,
                                e1z * e2x - e1x * e2z,
                                e1x * e2y - e1y * e2x };
 
-        const unsigned int lit = mobDirLitColor(lmf, nrm, brCol);
+        unsigned int lit = mobDirLitColor(lmf, nrm, brCol);
+        if (lmf == kIdentity) {
+            unsigned int r = lit & 0xFFu, g = (lit >> 8) & 0xFFu, b = (lit >> 16) & 0xFFu;
+            unsigned int br = ((brCol & 0xFFu) * 174u) >> 8;
+            unsigned int bg = (((brCol >> 8) & 0xFFu) * 174u) >> 8;
+            unsigned int bb = (((brCol >> 16) & 0xFFu) * 174u) >> 8;
+            if (r < br) r = br; if (g < bg) g = bg; if (b < bb) b = bb;
+            lit = (lit & 0xFF000000u) | (b << 16) | (g << 8) | r;
+        }
         for (int k = 0; k < 3; k++) {
             out[i + k] = base[i + k];
             out[i + k].color = mulColor(base[i + k].color, lit);
@@ -103,7 +111,7 @@ struct SharedItem {
     const Texture* tex;
     bool           flat;
 };
-const int SHARED_SLOTS = 8;
+const int SHARED_SLOTS = 24;
 SharedItem   s_shared[SHARED_SLOTS];
 int          s_sharedN  = 0;
 unsigned int s_sharedFrame = 0;
@@ -114,19 +122,12 @@ bool ItemModelRenderer::buildShared(short id, unsigned char data, unsigned int b
 
     const int stage = itemAnimStage(id, g_level.player);
     m_sharedSlot = -1;
-    int loose = -1;
     for (int i = 0; i < s_sharedN; i++) {
         if (s_shared[i].id != id || s_shared[i].data != data || s_shared[i].stage != stage) continue;
         if (s_shared[i].col == brCol) {
             m_sharedSlot = i;
             return s_shared[i].count > 0;
         }
-        if (loose < 0) loose = i;
-    }
-
-    if (loose >= 0 && s_sharedN >= SHARED_SLOTS / 2) {
-        m_sharedSlot = loose;
-        return s_shared[loose].count > 0;
     }
 
     if (s_sharedN >= SHARED_SLOTS) {

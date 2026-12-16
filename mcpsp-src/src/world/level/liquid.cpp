@@ -463,6 +463,7 @@ void worldTick(World* w) {
         w->tickNextTickList.pop_back();
 
         w->tickSet.erase((unsigned int)worldIndex(w, td.x, td.y, td.z));
+        if (!worldReady(w, td.x, td.z)) continue;
 
         unsigned char currentId = worldBlock(w, td.x, td.y, td.z);
         if (currentId == td.tileId) {

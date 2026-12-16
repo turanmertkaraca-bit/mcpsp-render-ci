@@ -94,6 +94,8 @@ public:
     void removeTileEntity(int x, int y, int z);
 
     TileEntity* findTileEntity(int x, int y, int z);
+    bool hasTileEntityInChunk(int cx, int cz, bool onlyDirty = false) const;
+    void removeChunkTileEntities(int cx, int cz);
     void removeAllTileEntities();
 
     bool containsAnyLiquid(const AABB& box) const;

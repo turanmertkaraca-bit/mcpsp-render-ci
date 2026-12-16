@@ -10,7 +10,7 @@ class ItemInstance;
 class Animal : public PathfinderMob {
 public:
 
-    virtual bool removeWhenFarAway() { return false; }
+    virtual bool removeWhenFarAway();
     Animal(Level* level);
 
     void setDespawnProtected();

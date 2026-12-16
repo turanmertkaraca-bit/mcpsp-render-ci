@@ -9,6 +9,12 @@
 #include "client/renderer/particle.h"
 #include <cmath>
 
+bool Animal::removeWhenFarAway() {
+    if (!despawnProtected) return true;
+    if (level && level->player && distanceToSqr((Entity*)level->player) > 192.0f * 192.0f) return true;
+    return false;
+}
+
 Animal::Animal(Level* level) : PathfinderMob(level) { setDespawnProtected(); }
 
 void Animal::setDespawnProtected() {

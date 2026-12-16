@@ -11,6 +11,8 @@ void chunkStorageDropOpenFiles();
 bool chunkStorageHasSave(const char* absDir);
 
 bool chunkStorageUnreachable();
+bool chunkStorageReady();
+bool chunkStorageSaveChunkTileEntities(int cx, int cz);
 
 int chunkStorageRecordBytes();
 int chunkStorageLightNibbleBytes();

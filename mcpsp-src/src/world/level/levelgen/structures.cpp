@@ -39,7 +39,8 @@ void structureSinkInit(StructureSink* s, const StructureWorld* world, int chunkX
     s->writes   = 0;
     s->dropped  = 0;
     s->clipped  = 0;
-    s->lootN    = 0;
+    s->lootN     = 0;
+    s->villagerN = 0;
     s->exactHeight   = 0;
     s->exactSurfKind = 0;
 }
@@ -99,6 +100,20 @@ bool structureLootAt(StructureSink* s, int x, int y, int z, unsigned char table,
     // because structureMixSeed only takes two integers.
     unsigned int posSeed = structureMixSeed(worldSeed, 0x100u + table, x, z);
     p->seed = structureMixSeed(posSeed, 0x200u + table, y, table);
+    return true;
+}
+
+bool structureVillagerAt(StructureSink* s, int x, int y, int z, unsigned char profession) {
+    if (x < s->ox || x >= s->ox + CHUNK_SX ||
+        z < s->oz || z >= s->oz + CHUNK_SZ ||
+        y < 1 || y >= kWorldH - 2) {
+        s->dropped++;
+        return false;
+    }
+    if (s->villagerN >= STRUCT_MAX_VILLAGERS) { s->clipped++; return false; }
+    StructureVillagerPos* p = &s->villagers[s->villagerN++];
+    p->x = x; p->y = y; p->z = z;
+    p->profession = profession;
     return true;
 }
 

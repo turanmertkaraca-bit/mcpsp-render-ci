@@ -328,6 +328,141 @@ bool sectionCannotEmit(const World* w, int ox, int oz, int si) {
     return blockSectionUniform(w, ox, si * SECTION_SY, oz, &id) && id == BLOCK_AIR;
 }
 
+static unsigned short computeVisMaskFromState(unsigned char state[4096], int openCount) {
+    if (openCount == 4096) return 0x7FFF;
+    if (openCount == 0)    return 0;
+
+    static unsigned short q[4096];
+    unsigned short visMask = 0;
+    for (int lx = 0; lx < 16; lx++) {
+        for (int lz = 0; lz < 16; lz++) {
+            for (int ly = 0; ly < 16; ly++) {
+                if (lx > 0 && lx < 15 && ly > 0 && ly < 15 && lz > 0 && lz < 15) continue;
+                int start = (lx << 8) | (lz << 4) | ly;
+                if (state[start]) continue;
+
+                state[start] = 1;
+                int qh = 0, qt = 0;
+                q[qt++] = (unsigned short)start;
+                unsigned char faces = 0;
+
+                while (qh < qt) {
+                    int p = q[qh++];
+                    int px = p >> 8;
+                    int pz = (p >> 4) & 15;
+                    int py = p & 15;
+
+                    if (px == 0)  faces |= (1u << 0); else if (!state[p - 256]) { state[p - 256] = 1; q[qt++] = (unsigned short)(p - 256); }
+                    if (px == 15) faces |= (1u << 1); else if (!state[p + 256]) { state[p + 256] = 1; q[qt++] = (unsigned short)(p + 256); }
+                    if (py == 0)  faces |= (1u << 2); else if (!state[p - 1])   { state[p - 1]   = 1; q[qt++] = (unsigned short)(p - 1); }
+                    if (py == 15) faces |= (1u << 3); else if (!state[p + 1])   { state[p + 1]   = 1; q[qt++] = (unsigned short)(p + 1); }
+                    if (pz == 0)  faces |= (1u << 4); else if (!state[p - 16])  { state[p - 16]  = 1; q[qt++] = (unsigned short)(p - 16); }
+                    if (pz == 15) faces |= (1u << 5); else if (!state[p + 16])  { state[p + 16]  = 1; q[qt++] = (unsigned short)(p + 16); }
+                }
+
+                for (int a = 0; a < 6; a++) {
+                    if (!(faces & (1u << a))) continue;
+                    for (int b = a + 1; b < 6; b++) {
+                        if (faces & (1u << b)) visMask |= sectionVisPairBit(a, b);
+                    }
+                }
+                if (visMask == 0x7FFF) return 0x7FFF;
+            }
+        }
+    }
+    return visMask;
+}
+
+static unsigned short chunkComputeVisMaskFromLc(const unsigned char* lc) {
+    unsigned char state[4096];
+    int openCount = 0;
+    for (int lx = 0; lx < 16; lx++) {
+        const int bx = (lx + 1) * 18;
+        for (int lz = 0; lz < 16; lz++) {
+            const int bxz = (bx + lz + 1) * 18 + 1;
+            const int p = (lx << 8) | (lz << 4);
+            for (int ly = 0; ly < 16; ly++) {
+                unsigned char op = isOpaque(lc[bxz + ly]) ? 1 : 0;
+                state[p | ly] = op;
+                openCount += (op ^ 1);
+            }
+        }
+    }
+    return computeVisMaskFromState(state, openCount);
+}
+
+unsigned short chunkComputeVisMask(const World* w, int ox, int oz, int y0) {
+    if (!worldReady(w, ox, oz)) return 0x7FFF;
+    unsigned char state[4096];
+    int openCount = 0;
+    for (int lx = 0; lx < 16; lx++) {
+        for (int lz = 0; lz < 16; lz++) {
+            const int p = (lx << 8) | (lz << 4);
+            for (int ly = 0; ly < 16; ly++) {
+                unsigned char op = isOpaque(worldBlock(w, ox + lx, y0 + ly, oz + lz)) ? 1 : 0;
+                state[p | ly] = op;
+                openCount += (op ^ 1);
+            }
+        }
+    }
+    return computeVisMaskFromState(state, openCount);
+}
+
+unsigned char chunkSectionFacesFromPoint(const World* w, int ox, int oz, int y0, int slx, int sly, int slz) {
+    if (!worldReady(w, ox, oz)) return 0x3F;
+    if (slx < 0) slx = 0; else if (slx > 15) slx = 15;
+    if (sly < 0) sly = 0; else if (sly > 15) sly = 15;
+    if (slz < 0) slz = 0; else if (slz > 15) slz = 15;
+
+    unsigned char state[4096];
+    int openCount = 0;
+    for (int lx = 0; lx < 16; lx++) {
+        for (int lz = 0; lz < 16; lz++) {
+            const int p = (lx << 8) | (lz << 4);
+            for (int ly = 0; ly < 16; ly++) {
+                unsigned char op = isOpaque(worldBlock(w, ox + lx, y0 + ly, oz + lz)) ? 1 : 0;
+                state[p | ly] = op;
+                openCount += (op ^ 1);
+            }
+        }
+    }
+    if (openCount == 4096 || openCount == 0) return 0x3F;
+
+    int seed = (slx << 8) | (slz << 4) | sly;
+    if (state[seed]) {
+        const int adj[6][3] = {{-1,0,0},{1,0,0},{0,-1,0},{0,1,0},{0,0,-1},{0,0,1}};
+        int found = -1;
+        for (int i = 0; i < 6; i++) {
+            int nx = slx + adj[i][0], ny = sly + adj[i][1], nz = slz + adj[i][2];
+            if (nx >= 0 && nx < 16 && ny >= 0 && ny < 16 && nz >= 0 && nz < 16) {
+                int np = (nx << 8) | (nz << 4) | ny;
+                if (!state[np]) { found = np; break; }
+            }
+        }
+        if (found < 0) return 0x3F;
+        seed = found;
+    }
+
+    static unsigned short q[4096];
+    state[seed] = 1;
+    int qh = 0, qt = 0;
+    q[qt++] = (unsigned short)seed;
+    unsigned char faces = 0;
+    while (qh < qt) {
+        int p = q[qh++];
+        int px = p >> 8;
+        int pz = (p >> 4) & 15;
+        int py = p & 15;
+        if (px == 0)  faces |= (1u << 0); else if (!state[p - 256]) { state[p - 256] = 1; q[qt++] = (unsigned short)(p - 256); }
+        if (px == 15) faces |= (1u << 1); else if (!state[p + 256]) { state[p + 256] = 1; q[qt++] = (unsigned short)(p + 256); }
+        if (py == 0)  faces |= (1u << 2); else if (!state[p - 1])   { state[p - 1]   = 1; q[qt++] = (unsigned short)(p - 1); }
+        if (py == 15) faces |= (1u << 3); else if (!state[p + 1])   { state[p + 1]   = 1; q[qt++] = (unsigned short)(p + 1); }
+        if (pz == 0)  faces |= (1u << 4); else if (!state[p - 16])  { state[p - 16]  = 1; q[qt++] = (unsigned short)(p - 16); }
+        if (pz == 15) faces |= (1u << 5); else if (!state[p + 16])  { state[p + 16]  = 1; q[qt++] = (unsigned short)(p + 16); }
+    }
+    return faces;
+}
+
 int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, int layer, int cap, bool leavesOpaque, bool leavesCull, int* nLava) {
     int n = 0;
     bool sawLava = false;
@@ -664,7 +799,8 @@ unsigned int g_sinkOverruns = 0;
 #endif
 
 int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
-                    MeshSink* skp, int* nLava, bool leavesOpaque, bool leavesCull) {
+                    MeshSink* skp, int* nLava, bool leavesOpaque, bool leavesCull,
+                    unsigned short* outVisMask) {
     MeshSink& sk = *skp;
 
     int& no = sk.n[0]; int& nw = sk.n[1]; int& nn = sk.n[3];
@@ -955,6 +1091,7 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
     if (sk.flush)
         for (int L = 0; L < 4; L++)
             if (sk.n[L] && !sk.flush(&sk, L)) return -1;
+    if (outVisMask) *outVisMask = chunkComputeVisMaskFromLc(lc);
     *nLava = nLavaStart;
     return 0;
 }

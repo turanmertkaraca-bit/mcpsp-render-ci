@@ -45,6 +45,7 @@ public:
     Level* level;
     int rendererId;
     bool removed;
+    bool teDirty;
 };
 
 #endif

@@ -72,6 +72,9 @@ SFX_MAP = {
     "mob.skeletonhurt":   ["mob/skeleton/hurt1.ogg", "mob/skeleton/hurt2.ogg", "mob/skeleton/hurt3.ogg", "mob/skeleton/hurt4.ogg"],
     "mob.spider":         ["mob/spider/say1.ogg", "mob/spider/say2.ogg", "mob/spider/say3.ogg", "mob/spider/say4.ogg"],
     "mob.spiderdeath":    ["mob/spider/death.ogg"],
+    "mob.villager.idle":  ["mob/villager/idle1.ogg", "mob/villager/idle2.ogg", "mob/villager/idle3.ogg"],
+    "mob.villager.hit":   ["mob/villager/hit1.ogg", "mob/villager/hit2.ogg", "mob/villager/hit3.ogg"],
+    "mob.villager.death": ["mob/villager/death.ogg"],
     "mob.zombie":         ["mob/zombie/say1.ogg", "mob/zombie/say2.ogg", "mob/zombie/say3.ogg"],
     "mob.zombiehurt":     ["mob/zombie/hurt1.ogg", "mob/zombie/hurt2.ogg"],
     "mob.zombiedeath":    ["mob/zombie/death.ogg"],
@@ -239,6 +242,12 @@ def main():
         if music_entries:
             write_bank(os.path.join(out_dir, "music.bin"), MUSIC_MAGIC, 44100, music_entries)
 
+
+    # Also apply deterministic pixel-art asset updates (Emerald icon & Villager texture)
+    data_dir = os.path.dirname(os.path.abspath(out_dir))
+    assets_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_1710_assets.py")
+    if os.path.exists(assets_script):
+        subprocess.run([sys.executable, assets_script, data_dir], check=True)
 
 if __name__ == "__main__":
     main()

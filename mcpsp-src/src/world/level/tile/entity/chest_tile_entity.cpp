@@ -41,6 +41,7 @@ void ChestTileEntity::clearSlot(int i) {
     if (i < 0 || i >= getContainerSize()) return;
     ChestTileEntity* o = ownerOf(this, i);
     o->container.clearSlot(i);
+    o->teDirty = true;
 }
 
 void ChestTileEntity::setItem(int i, ItemInstance* it) {
@@ -50,6 +51,7 @@ void ChestTileEntity::setItem(int i, ItemInstance* it) {
     }
     ChestTileEntity* o = ownerOf(this, i);
     o->container.setItem(i, it);
+    o->teDirty = true;
 }
 
 bool ChestTileEntity::add(ItemInstance& it) {

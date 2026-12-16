@@ -10,6 +10,7 @@ extern float g_camX, g_camY, g_camZ;
 extern int g_fancyGraphics;
 
 extern volatile int g_meshOOM;
+volatile int g_caveVisDirty = 1;
 
 #define MESH_PROFILE 0
 
@@ -75,7 +76,8 @@ static bool tileFlush(MeshSink* sk, int layer) {
 static bool g_heapOk = true;
 
 static bool meshHeapReserveProbe() {
-    unsigned MESH_HEAP_RESERVE = g_lowMemHeap ? (384u * 1024) : (768u * 1024);
+    unsigned MESH_HEAP_RESERVE = g_lowMemHeap ? (512u * 1024) : (1024u * 1024);
+    if (sceKernelTotalFreeMemSize() < MESH_HEAP_RESERVE) return false;
     void* p = malloc(MESH_HEAP_RESERVE);
     if (!p) return false;
     free(p);
@@ -83,6 +85,7 @@ static bool meshHeapReserveProbe() {
 }
 
 void chunkMeshHeapProbe() { g_heapOk = meshHeapReserveProbe(); }
+bool chunkMeshHeapOk() { return g_heapOk; }
 
 static inline bool meshHeapReserveOk() { return g_heapOk; }
 
@@ -142,7 +145,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
     } edgeScope;
     ChunkSection* s = &c->sec[si];
 
-    if (!meshHeapReserveOk()) { s->dirty = true; return; }
+    if (!meshHeapReserveOk()) { g_meshOOM = 1; s->dirty = true; return; }
     s->gen++;
 
     int y0 = si * SECTION_SY, y1 = y0 + SECTION_SY;
@@ -157,6 +160,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
         s->vertexCount = s->waterCount = s->leavesCount = s->noMipCount = 0;
         s->noMipLavaStart = 0;
         s->skyLit = false;
+        if (s->visMask != 0x7FFF) { s->visMask = 0x7FFF; g_caveVisDirty = 1; }
         s->dirty = false;
 
         s->by0 = s->by1 = s->lby0 = s->lby1 = s->wby0 = s->wby1 = (float)y0;
@@ -220,8 +224,9 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
         unsigned int t0 = sceKernelGetSystemTimeLow();
 #endif
 
+        unsigned short builtVisMask = 0x7FFF;
         profBegin(PROF_MEMIT);
-        int rc = meshSectionSink(w, ox, oz, y0, y1, &sk, &nLava, leavesOpaque, leavesCull);
+        int rc = meshSectionSink(w, ox, oz, y0, y1, &sk, &nLava, leavesOpaque, leavesCull, &builtVisMask);
         profEnd(PROF_MEMIT);
 #if MESH_PROFILE
         unsigned int t1 = sceKernelGetSystemTimeLow(); g_tEmit += t1 - t0;
@@ -239,6 +244,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
             for (int L = 0; L < 4; L++)
                 if (qhi[L] >= qlo[L]) { plo[L] = chunkPackDecodeY(qlo[L], y0); phi[L] = chunkPackDecodeY(qhi[L], y0); }
 
+            if (s->visMask != builtVisMask) { s->visMask = builtVisMask; g_caveVisDirty = 1; }
             oom = (n0 && !s->mesh) || (n1 && !s->water) || (n2 && !s->leaves) || (n3 && !s->noMip);
 #if MESH_PROFILE
             g_tPack += sceKernelGetSystemTimeLow() - t1;
@@ -255,6 +261,8 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
 
         buildLayer(w, ox, oz, y0, y1, 3, &s->noMip,  &s->noMipCount,  leavesOpaque, leavesCull, &oom,
                    &s->noMipLavaStart, plo+3, phi+3);
+        unsigned short builtVisMask = chunkComputeVisMask(w, ox, oz, y0);
+        if (s->visMask != builtVisMask) { s->visMask = builtVisMask; g_caveVisDirty = 1; }
     }
     s->leavesOpaqueBand = leavesOpaque;
     s->leavesCullBand = leavesCull;
@@ -305,6 +313,9 @@ void chunkInitLazy(ChunkMesh* c, int ox, int oz) {
         ChunkSection* s = &c->sec[si];
         s->by0 = s->lby0 = s->wby0 = (float)(si * SECTION_SY);
         s->by1 = s->lby1 = s->wby1 = s->by0;
+        s->visMask = 0x7FFF;
+        s->caveVis = true;
         s->dirty = true;
     }
+    g_caveVisDirty = 1;
 }

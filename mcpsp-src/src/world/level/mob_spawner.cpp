@@ -95,13 +95,17 @@ static void spawnCreatures(Level* level) {
     if (!p) return;
 
     float pfy = p->y - p->heightOffset;
+    int pcx = (int)floorf(p->x / 16.0f);
+    int pcz = (int)floorf(p->z / 16.0f);
+    const int R = 6;
 
     int mobCount = level->countInstanceOfBaseType(MobCategory::creature.baseType);
     for (int attempt = 0; attempt < SPAWN_ATTEMPTS; attempt++) {
         if (mobCount > MobCategory::creature.maxPerLevel) return;
 
-        int cx = s_rng.nextInt(WORLD_W / 16);
-        int cz = s_rng.nextInt(WORLD_D / 16);
+        int cx = pcx + s_rng.nextInt(2 * R + 1) - R;
+        int cz = pcz + s_rng.nextInt(2 * R + 1) - R;
+        if (!level->hasChunksAt(cx * 16, 0, cz * 16, cx * 16 + 15, 0, cz * 16 + 15)) continue;
         int bx = cx * 16 + s_rng.nextInt(16);
         int bz = cz * 16 + s_rng.nextInt(16);
         int by = creatureY(level, bx, bz);

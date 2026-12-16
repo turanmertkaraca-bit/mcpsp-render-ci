@@ -314,6 +314,7 @@ void buildWell(StructureSink* s, bool isDesert) {
     v.place(BLOCK_FENCE, 0, 1, 13, 4); v.place(BLOCK_FENCE, 0, 1, 14, 4);
     v.place(BLOCK_FENCE, 0, 4, 13, 4); v.place(BLOCK_FENCE, 0, 4, 14, 4);
     v.fillSolid(1, 15, 1, 4, 15, 4, BLOCK_COBBLESTONE, 0);
+    structureVillagerAt(s, s->ox + 4, v.worldY(12), s->oz + 8, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -384,6 +385,7 @@ void buildWoodHut(StructureSink* s, int localX, int localZ, int mode,
 
     v.groundFootprint(4, 5, BLOCK_COBBLESTONE);
     v.groundExtra(1, -1);
+    structureVillagerAt(s, v.worldX(2, 2), v.worldY(1), v.worldZ(2, 2), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -444,6 +446,7 @@ void buildHouse4Garden(StructureSink* s, int localX, int localZ, int mode,
 
     v.groundFootprint(5, 5, BLOCK_COBBLESTONE);
     v.groundExtra(2, -1);
+    structureVillagerAt(s, v.worldX(2, 2), v.worldY(1), v.worldZ(2, 2), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -514,6 +517,7 @@ void buildLibrary(StructureSink* s, int localX, int localZ, int mode, bool isDes
         v.groundExtra(x, -1);
         v.groundExtra(x, 6);
     }
+    structureVillagerAt(s, v.worldX(2, 2), v.worldY(1), v.worldZ(2, 2), 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -597,6 +601,7 @@ void buildButcher(StructureSink* s, int localX, int localZ, int mode, bool isDes
         v.groundExtra(x, -1);
         v.groundExtra(x, 6);
     }
+    structureVillagerAt(s, v.worldX(3, 2), v.worldY(1), v.worldZ(3, 2), 4);
 }
 
 // ---------------------------------------------------------------------------
@@ -666,6 +671,7 @@ void buildBlacksmith(StructureSink* s, int localX, int localZ, int mode,
     v.placeRaw(BLOCK_TORCH, v.torchFacing(7, 3, 7, 4), 7, 3, 3);
 
     v.groundFootprint(10, 7, BLOCK_COBBLESTONE);
+    structureVillagerAt(s, v.worldX(6, 2), v.worldY(1), v.worldZ(6, 2), 3);
 }
 
 // ---------------------------------------------------------------------------
@@ -732,6 +738,7 @@ void buildChurch(StructureSink* s, int localX, int localZ, int mode, bool isDese
 
     v.groundFootprint(5, 7, BLOCK_COBBLESTONE);
     v.groundExtra(2, -1);
+    structureVillagerAt(s, v.worldX(2, 3), v.worldY(1), v.worldZ(2, 3), 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -817,6 +824,7 @@ void buildHouse3(StructureSink* s, int localX, int localZ, int mode, bool isDese
     for (int x = 0; x <= 6; x++) v.groundExtra(x, -1);
     v.groundExtra(0, 5);
     v.groundExtra(1, 5);
+    structureVillagerAt(s, v.worldX(3, 2), v.worldY(1), v.worldZ(3, 2), 0);
 }
 
 // ---------------------------------------------------------------------------

@@ -194,6 +194,7 @@ static bool s_unreachable = false;
 static unsigned int s_probedAt = 0;
 
 bool chunkStorageUnreachable() { return s_unreachable; }
+bool chunkStorageReady() { return s_haveDir && !s_unreachable; }
 
 static void probeStick() {
     unsigned int now = sceKernelGetSystemTimeLow();
@@ -573,4 +574,11 @@ bool chunkStorageSave(World* w, int cx, int cz) {
 
     worldSlot(w, cx, cz)->unsaved = false;
     return true;
+}
+
+bool chunkStorageSaveChunkTileEntities(int cx, int cz) {
+    if (!s_haveDir || s_unreachable) return false;
+    StorageGuard guard;
+    s_teEnv.invalidate();
+    return TileEntityStorage::saveChunk(cx, cz, s_teEnv);
 }

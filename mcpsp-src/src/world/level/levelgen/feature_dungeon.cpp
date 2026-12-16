@@ -32,16 +32,13 @@ const int DUNGEON_MAX_Y  = 40;       // generated strictly below y=40
 } // namespace
 
 void structureDungeon(StructureSink& s, unsigned int worldSeed, int chunkX, int chunkZ) {
-    // One candidate per 9x9 chunks; must be wholly inside this chunk.
-    const int cellX = (chunkX >= 0) ? (chunkX / 9) : -(((-chunkX) + 8) / 9);
-    const int cellZ = (chunkZ >= 0) ? (chunkZ / 9) : -(((-chunkZ) + 8) / 9);
+    // One candidate per 7x7 chunks; must be wholly inside this chunk.
+    const int cellX = (chunkX >= 0) ? (chunkX / 7) : -(((-chunkX) + 6) / 7);
+    const int cellZ = (chunkZ >= 0) ? (chunkZ / 7) : -(((-chunkZ) + 6) / 7);
 
     Random rng((long)structureMixSeed(worldSeed, STRUCT_KIND_DUNGEON, cellX, cellZ));
-    if (rng.nextInt(3) != 0) { g_structureSkipped++; return; }
 
-    // The candidate chunk is the cell's north-west chunk; the room is entirely
-    // inside it, so the other 80 chunks of the cell do nothing.
-    if (chunkX != cellX * 9 || chunkZ != cellZ * 9) return;
+    if (chunkX != cellX * 7 || chunkZ != cellZ * 7) return;
 
     const int hx = s.ox + 4 + rng.nextInt(8);   // local 4..11, room 7 wide fits
     const int hz = s.oz + 4 + rng.nextInt(8);

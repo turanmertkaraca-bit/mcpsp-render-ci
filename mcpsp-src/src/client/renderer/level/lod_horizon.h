@@ -13,6 +13,7 @@ float lodHorizonDistance();
 
 // Free all cached LOD tiles and noise sampler (call on world unload / switch).
 void lodHorizonReset();
+void lodHorizonTrim(int maxTiles);
 
 // Stream-build up to 1-2 LOD tiles per frame and draw Distant Horizons terrain
 // beyond realViewDist out to lodHorizonDistance().

@@ -132,7 +132,6 @@ void structureDesertTemple(StructureSink& s, unsigned int worldSeed, int chunkX,
     const int x0 = centreX - TEMPLE_HALF, z0 = centreZ - TEMPLE_HALF;
     int base = -1;
     if (s.exactHeight && s.exactSurfKind) {
-        if (rng.nextInt(2) != 0) { g_structureSkipped++; return; }
         if (s.exactSurfKind(s.world.ctx, centreX, centreZ) != SURF_SANDY) { g_structureSkipped++; return; }
         int h = s.exactHeight(s.world.ctx, centreX, centreZ);
         if (h - 1 <= STRUCT_SEA_LEVEL) { g_structureSkipped++; return; }
@@ -395,7 +394,6 @@ void structureJungleTemple(StructureSink& s, unsigned int worldSeed, int chunkX,
     if (chunkX != centreX / CHUNK_SX - 1 && chunkX != centreX / CHUNK_SX) return;
     if (chunkZ != centreZ / CHUNK_SZ - 1 && chunkZ != centreZ / CHUNK_SZ) return;
 
-    if (rng.nextInt(2) != 0) { g_structureSkipped++; return; }
     if (s.exactSurfKind(s.world.ctx, centreX, centreZ) != SURF_JUNGLE) { g_structureSkipped++; return; }
     int h = s.exactHeight(s.world.ctx, centreX, centreZ);
     if (h - 1 <= STRUCT_SEA_LEVEL) { g_structureSkipped++; return; }
@@ -525,7 +523,6 @@ void structureWitchHut(StructureSink& s, unsigned int worldSeed, int chunkX, int
     if (chunkX != centreX / CHUNK_SX - 1 && chunkX != centreX / CHUNK_SX) return;
     if (chunkZ != centreZ / CHUNK_SZ - 1 && chunkZ != centreZ / CHUNK_SZ) return;
 
-    if (rng.nextInt(2) != 0) { g_structureSkipped++; return; }
     if (s.exactSurfKind(s.world.ctx, centreX, centreZ) != SURF_SWAMP) { g_structureSkipped++; return; }
     int h = s.exactHeight(s.world.ctx, centreX, centreZ);
     if (h < STRUCT_SEA_LEVEL - 2) { g_structureSkipped++; return; }

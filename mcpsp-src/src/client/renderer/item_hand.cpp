@@ -145,9 +145,22 @@ static void handEyeToWorld(float camPitch, float camYaw, float out[16]) {
     for (int i = 0; i < 16; i++) out[i] = m[i];
 }
 
+extern bool g_smoothLighting;
 struct ItemShadeOff {
-    ItemShadeOff()  { meshUseFaceShade(false); }
-    ~ItemShadeOff() { meshUseFaceShade(true); }
+    bool prevSmooth;
+    unsigned int prev0xF0;
+    ItemShadeOff() {
+        prevSmooth = g_smoothLighting;
+        prev0xF0 = g_lightmapColor[0xF0];
+        meshUseFaceShade(false);
+        g_smoothLighting = false;
+        g_lightmapColor[0xF0] = 0xFFFFFFFFu;
+    }
+    ~ItemShadeOff() {
+        meshUseFaceShade(true);
+        g_smoothLighting = prevSmooth;
+        g_lightmapColor[0xF0] = prev0xF0;
+    }
 };
 
 int itemBuildBlockMesh(short id, unsigned char data, ChunkVertex* out) {

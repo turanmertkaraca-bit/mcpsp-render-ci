@@ -691,6 +691,7 @@ void         lightClearAll(World* w);
 unsigned int lightBytes(const World* w);
 
 void         lightCompactStep(World* w);
+void         lightCompactSlot(World* w, int slotIdx);
 void         lightCompactAll(World* w);
 
 void         lightSlotRelease(World* w, int slotIdx);

@@ -684,6 +684,7 @@ const char* getBlockName(short id, unsigned char data) {
                     case 34: return "Spawn Skeleton";
                     case 35: return "Spawn Spider";
                     case 36: return "Spawn Zombie Pigman";
+                    case 120: return "Spawn Villager";
                     default: return "Spawn Egg";
                 }
             case ITEM_BED_ITEM: return "Bed";

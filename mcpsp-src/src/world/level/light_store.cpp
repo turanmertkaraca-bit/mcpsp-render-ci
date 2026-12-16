@@ -209,10 +209,18 @@ static bool compactGroup(World* w, int group) {
     return any;
 }
 
+void lightCompactSlot(World* w, int slotIdx) {
+    if (slotIdx < 0 || slotIdx >= WORLD_SLOT_N) return;
+    compactGroup(w, slotIdx * 2);
+    compactGroup(w, slotIdx * 2 + 1);
+}
+
 void lightCompactStep(World* w) {
     static int cursor = 0;
-    compactGroup(w, cursor);
-    cursor = (cursor + 1) % (WORLD_SLOT_N * 2);
+    for (int i = 0; i < 16; i++) {
+        compactGroup(w, cursor);
+        cursor = (cursor + 1) % (WORLD_SLOT_N * 2);
+    }
 }
 
 void lightCompactAll(World* w) {

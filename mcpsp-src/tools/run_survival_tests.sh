@@ -43,4 +43,9 @@ if g++ -std=c++11 -O1 -Wall -I "$HERE/../src" -o /tmp/icon_fallback_test \
 else
     echo "  (icon_fallback_test failed to build)"; rc=1
 fi
+echo
+echo "=== world limits, cave occlusion, far TEs & villagers ==="
+if [ -x "$HERE/world_limits_test_run.sh" ]; then bash "$HERE/world_limits_test_run.sh" | grep -E "RESULT|  ok|FAIL" || rc=1
+else echo "  (world_limits_test_run.sh not present)"; fi
+
 exit $rc

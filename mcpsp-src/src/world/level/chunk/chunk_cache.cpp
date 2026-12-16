@@ -6,6 +6,7 @@
 #include "world/level/levelgen/level_source.h"
 #include "world/level/levelgen/gen_features.h"
 #include "world/level/storage/chunk_storage.h"
+#include "world/level/level.h"
 #include "world/level/storage/level_storage.h"
 
 #include <stdlib.h>
@@ -64,7 +65,10 @@ static void evict(World* w, int slotIdx) {
         } else {
             chunkStorageSave(w, c->x, c->z);
         }
+    } else if (!worldSlotBusy(c) && chunkStorageReady() && g_level.hasTileEntityInChunk(c->x, c->z, true)) {
+        chunkStorageSaveChunkTileEntities(c->x, c->z);
     }
+    if (chunkStorageReady()) g_level.removeChunkTileEntities(c->x, c->z);
     c->resident = false;
 
     worldEditQueueDropSlot(slotIdx);

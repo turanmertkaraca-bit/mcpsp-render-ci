@@ -16,6 +16,8 @@
 
 #include "client/renderer/level/frustum.h"
 #include "client/renderer/level/near_patch.h"
+#include "client/renderer/level/lod_horizon.h"
+extern int g_lowMemHeap;
 
 void streamFreeSection(ChunkSection* s) {
     s->gen++;
@@ -47,7 +49,7 @@ static float s_lastSlider = 0.0f;
 static int   s_oomFrames = 0;
 static int   s_oomRecoverFrames = 0;
 
-#define OOM_FRAMES_BEFORE_BACKOFF 60
+#define OOM_FRAMES_BEFORE_BACKOFF 8
 #define OOM_FRAMES_BEFORE_RECOVER 240
 
 float worldViewDistEffective(float slider) {
@@ -262,7 +264,11 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     static const unsigned int frameCap = 2900;
     profBegin(PROF_STREAM);
     extern volatile int g_powerSuspended;
-    if (!g_powerSuspended) profAdd(PROFC_STREAMIN, worldStream(w, camX, camZ, 2));
+    if (!g_powerSuspended) {
+        int streamed = worldStream(w, camX, camZ, 2);
+        profAdd(PROFC_STREAMIN, streamed);
+        if (streamed > 0) g_caveVisDirty = 1;
+    }
     profEnd(PROF_STREAM);
 
     profBegin(PROF_LIGHT);
@@ -306,6 +312,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
         if (nc == MAX_CAND && hd >= worst) continue;
         for (int si = 0; si < N_SECTIONS; si++) {
             if (!c->sec[si].dirty) continue;
+            if (!c->sec[si].caveVis && hd > 32.0f * 32.0f) continue;
             float dy = (float)(si * SECTION_SY + SECTION_SY / 2) - camY;
             float wd = hd + dy * dy * 4.0f;
             if (nc < MAX_CAND) {
@@ -342,10 +349,185 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     g_lastRebuildUs = sceKernelGetSystemTimeLow() - stepStart;
 }
 
+static void worldEmergencyFreeMeshes(World* w, float camX, float camZ) {
+    lodHorizonTrim(g_lowMemHeap ? 24 : 48);
+    for (int i = 0; i < WORLD_SLOT_N; i++) {
+        if (!w->slots[i].resident) continue;
+        ChunkMesh* c = &w->chunks[i];
+        if (chunkHorizDist2(c, camX, camZ) <= 24.0f * 24.0f) continue;
+        bool freedAny = false;
+        for (int si = 0; si < N_SECTIONS; si++) {
+            ChunkSection* s = &c->sec[si];
+            if (!s->caveVis && (s->mesh || s->water || s->leaves || s->noMip)) {
+                s->visible = false;
+                streamFreeSection(s);
+                s->dirty = true;
+                freedAny = true;
+            }
+        }
+        if (freedAny) {
+            chunkMeshHeapProbe();
+            if (chunkMeshHeapOk()) return;
+        }
+    }
+    struct FarMesh { int slot; float d2; };
+    FarMesh cands[WORLD_SLOT_N];
+    int n = 0;
+    for (int i = 0; i < WORLD_SLOT_N; i++) {
+        if (!w->slots[i].resident) continue;
+        ChunkMesh* c = &w->chunks[i];
+        bool hasAny = false;
+        for (int si = 0; si < N_SECTIONS; si++) {
+            ChunkSection* s = &c->sec[si];
+            if (s->mesh || s->water || s->leaves || s->noMip) { hasAny = true; break; }
+        }
+        if (!hasAny) continue;
+        float d2 = chunkHorizDist2(c, camX, camZ);
+        if (d2 <= 32.0f * 32.0f) continue;
+        cands[n].slot = i;
+        cands[n].d2 = d2;
+        n++;
+    }
+    for (int step = 0; step < 16 && n > 0; step++) {
+        int best = 0;
+        for (int k = 1; k < n; k++) if (cands[k].d2 > cands[best].d2) best = k;
+        ChunkMesh* c = &w->chunks[cands[best].slot];
+        c->drawn = false;
+        for (int si = 0; si < N_SECTIONS; si++) {
+            c->sec[si].visible = false;
+            streamFreeSection(&c->sec[si]);
+        }
+        cands[best] = cands[--n];
+        chunkMeshHeapProbe();
+        if (chunkMeshHeapOk()) break;
+    }
+}
+
+static void worldUpdateCaveVisibility(World* w, float camX, float camY, float camZ, float keepD2) {
+    static int s_lastCamCx = 0x7fffffff, s_lastCamSi = -1, s_lastCamCz = 0x7fffffff;
+    static float s_lastKeepD2 = -1.0f;
+
+    int camBx = (int)floorf(camX);
+    int camBy = (int)floorf(camY);
+    int camBz = (int)floorf(camZ);
+    int camCx = camBx >> 4;
+    int camCz = camBz >> 4;
+    int camSi = camBy >> 4;
+    if (camSi < 0) camSi = 0;
+
+    if (!g_caveVisDirty && camCx == s_lastCamCx && camSi == s_lastCamSi &&
+        camCz == s_lastCamCz && keepD2 <= s_lastKeepD2 + 1.0f) {
+        return;
+    }
+    g_caveVisDirty = 0;
+    s_lastCamCx = camCx;
+    s_lastCamSi = camSi;
+    s_lastCamCz = camCz;
+    s_lastKeepD2 = keepD2;
+
+    static unsigned char doneOut[WORLD_SLOT_N * N_SECTIONS];
+    static unsigned char pendOut[WORLD_SLOT_N * N_SECTIONS];
+    static unsigned short q[WORLD_SLOT_N * N_SECTIONS];
+    memset(doneOut, 0, sizeof(doneOut));
+    memset(pendOut, 0, sizeof(pendOut));
+
+    for (int i = 0; i < WORLD_SLOT_N; i++) {
+        if (!w->slots[i].resident) continue;
+        ChunkMesh* c = &w->chunks[i];
+        for (int si = 0; si < N_SECTIONS; si++) c->sec[si].caveVis = false;
+    }
+
+    int qh = 0, qt = 0;
+    if (camSi >= N_SECTIONS) {
+        for (int i = 0; i < WORLD_SLOT_N; i++) {
+            if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) continue;
+            ChunkMesh* c = &w->chunks[i];
+            if (chunkHorizDist2(c, camX, camZ) > keepD2) continue;
+            int idx = i * N_SECTIONS + (N_SECTIONS - 1);
+            c->sec[N_SECTIONS - 1].caveVis = true;
+            pendOut[idx] = 0x3F;
+            q[qt++] = (unsigned short)idx;
+        }
+    } else if (worldChunkReady(w, camCx, camCz)) {
+        int slot = worldSlotIndex(w, camCx, camCz);
+        ChunkMesh* c = &w->chunks[slot];
+        ChunkSection* s = &c->sec[camSi];
+        s->caveVis = true;
+        unsigned char startFaces = (s->visMask == 0x7FFF)
+            ? 0x3F
+            : chunkSectionFacesFromPoint(w, camCx * CHUNK_SX, camCz * CHUNK_SZ,
+                                         camSi * SECTION_SY, camBx & 15, camBy & 15, camBz & 15);
+        if (startFaces) {
+            int idx = slot * N_SECTIONS + camSi;
+            pendOut[idx] = startFaces;
+            q[qt++] = (unsigned short)idx;
+        }
+    } else {
+        for (int i = 0; i < WORLD_SLOT_N; i++) {
+            if (!w->slots[i].resident) continue;
+            for (int si = 0; si < N_SECTIONS; si++) w->chunks[i].sec[si].caveVis = true;
+        }
+        return;
+    }
+
+    static const int kDx[6] = { -1,  1,  0,  0,  0,  0 };
+    static const int kDy[6] = {  0,  0, -1,  1,  0,  0 };
+    static const int kDz[6] = {  0,  0,  0,  0, -1,  1 };
+
+    while (qh < qt) {
+        int idx = q[qh++];
+        unsigned char out = pendOut[idx] & ~doneOut[idx];
+        pendOut[idx] = 0;
+        if (!out) continue;
+        doneOut[idx] |= out;
+
+        int slot = idx / N_SECTIONS;
+        int si   = idx - slot * N_SECTIONS;
+        int cx   = w->slots[slot].x;
+        int cz   = w->slots[slot].z;
+
+        for (int f = 0; f < 6; f++) {
+            if (!(out & (1u << f))) continue;
+            int ncx = cx + kDx[f];
+            int nsi = si + kDy[f];
+            int ncz = cz + kDz[f];
+            if (nsi < 0 || nsi >= N_SECTIONS) continue;
+            if (!worldChunkReady(w, ncx, ncz)) continue;
+            int nslot = worldSlotIndex(w, ncx, ncz);
+            if (worldSlotBusy(&w->slots[nslot])) continue;
+            ChunkMesh* nc = &w->chunks[nslot];
+            if (chunkHorizDist2(nc, camX, camZ) > keepD2) continue;
+
+            ChunkSection* ns = &nc->sec[nsi];
+            ns->caveVis = true;
+
+            unsigned short vm = ns->visMask;
+            if (!vm) continue;
+            unsigned char reach = 0;
+            if (vm == 0x7FFF) {
+                reach = (unsigned char)(0x3F & ~(1u << (f ^ 1)));
+            } else {
+                int inFace = f ^ 1;
+                for (int ef = 0; ef < 6; ef++) {
+                    if (ef != inFace && (vm & sectionVisPairBit(inFace, ef)))
+                        reach |= (unsigned char)(1u << ef);
+                }
+            }
+            int nidx = nslot * N_SECTIONS + nsi;
+            unsigned char add = reach & ~doneOut[nidx] & ~pendOut[nidx];
+            if (add) {
+                if (!pendOut[nidx]) q[qt++] = (unsigned short)nidx;
+                pendOut[nidx] |= add;
+            }
+        }
+    }
+}
+
 void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDist, const Texture* terrain) {
     World* w = (World*)cw;
 
-    if (g_meshOOM) {
+    if (g_meshOOM || !chunkMeshHeapOk()) {
+        worldEmergencyFreeMeshes(w, camX, camZ);
         g_meshOOM = 0;
         s_oomRecoverFrames = 0;
         if (++s_oomFrames >= OOM_FRAMES_BEFORE_BACKOFF) {
@@ -379,6 +561,8 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
     const float keepD2 = (keepBase + 32.0f) * (keepBase + 32.0f);
     const float maxD2 = drawCull(viewDist) * drawCull(viewDist);
 
+    worldUpdateCaveVisibility(w, camX, camY, camZ, keepD2);
+
     g_nVisChunks = 0;
     for (int i = 0; i < WORLD_SLOT_N; i++) {
         ChunkMesh* c = &w->chunks[i];
@@ -403,7 +587,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
         const bool off = (!c->drawn || !columnVisible(c));
         for (int si = 0; si < N_SECTIONS; si++) {
             ChunkSection* s = &c->sec[si];
-            if (off || !(s->vertexCount | s->waterCount | s->leavesCount | s->noMipCount)) {
+            if (off || !s->caveVis || !(s->vertexCount | s->waterCount | s->leavesCount | s->noMipCount)) {
                 s->visible = false;
             } else {
                 s->visible = sectionVisible(c, s);

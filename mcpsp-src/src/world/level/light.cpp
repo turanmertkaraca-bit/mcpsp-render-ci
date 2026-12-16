@@ -150,15 +150,25 @@ void worldInitLight(World* w) {
 
     g_lightBfs.clear();
     lastYield = sceKernelGetSystemTimeLow();
-    for (int x = 0; x < WORLD_W; x++) {
-        if ((x & 31) == 0) {
+    for (int si = 0; si < WORLD_SLOT_N; si++) {
+        if ((si & 31) == 0) {
             lightYieldStep(lastYield);
-            g_terrainProgress = 80 + (x * 5) / WORLD_W;
+            g_terrainProgress = 80 + (si * 5) / WORLD_SLOT_N;
         }
-        for (int z = 0; z < WORLD_D; z++)
-        for (int y = 0; y < WORLD_H; y++) {
-            int e = lightEmit(worldBlock(w, x, y, z));
-            if (e > 0) { lightBlockSet(w, x, y, z, e); g_lightBfs.push_back(lpack(w, x, y, z)); }
+        if (!w->slots[si].resident) continue;
+        const int x0 = w->slots[si].x * 16, z0 = w->slots[si].z * 16;
+        for (int sec = 0; sec < N_SECTIONS; sec++) {
+            const int y0 = sec * SECTION_SY;
+            unsigned char u = 0;
+            if (blockSectionUniform(w, x0, y0, z0, &u) && lightEmit(u) == 0) continue;
+            for (int lx = 0; lx < 16; lx++)
+            for (int lz = 0; lz < 16; lz++) {
+                int x = x0 + lx, z = z0 + lz;
+                for (int y = y0; y < y0 + SECTION_SY; y++) {
+                    int e = lightEmit(worldBlock(w, x, y, z));
+                    if (e > 0) { lightBlockSet(w, x, y, z, e); g_lightBfs.push_back(lpack(w, x, y, z)); }
+                }
+            }
         }
     }
     lightFlood(w, 1);
@@ -265,6 +275,7 @@ void worldInitChunkLight(World* w, int cx, int cz) {
         }
     }
     lightFlood(w, 1);
+    lightCompactSlot(w, worldSlotIndex(w, cx, cz));
     g_floodMarks = false;
     g_lightYield = true;
 }

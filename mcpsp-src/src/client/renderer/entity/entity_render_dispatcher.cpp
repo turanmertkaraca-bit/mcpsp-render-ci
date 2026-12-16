@@ -15,6 +15,7 @@ extern World g_world;
 #include "client/renderer/entity/chicken_renderer.h"
 #include "client/renderer/entity/sheep_renderer.h"
 #include "client/renderer/entity/humanoid_renderer.h"
+#include "client/renderer/entity/villager_renderer.h"
 #include "world/item/item.h"
 #include "client/renderer/entity/creeper_renderer.h"
 #include "client/renderer/entity/spider_renderer.h"
@@ -48,6 +49,7 @@ EntityRenderDispatcher::EntityRenderDispatcher() {
                                                        false, false, ITEM_SWORD_GOLD));
     assign(ER_CREEPER_RENDERER,   new CreeperRenderer());
     assign(ER_SPIDER_RENDERER,    new SpiderRenderer());
+    assign(ER_VILLAGER_RENDERER,  new VillagerRenderer());
     for (int i = 0; i < MAX_RENDERERS; i++)
         if (_renderers[i]) _renderers[i]->init(this);
 }

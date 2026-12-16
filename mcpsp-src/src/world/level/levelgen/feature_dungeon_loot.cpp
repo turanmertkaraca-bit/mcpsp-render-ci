@@ -86,3 +86,4 @@ int structuresLootApply(World* w, const StructureSink& s) {
     }
     return filled;
 }
+

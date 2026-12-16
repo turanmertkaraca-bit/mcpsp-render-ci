@@ -356,7 +356,7 @@ void Level::tickEntities() {
     static int s_spawnTimer = 0;
     if (++s_spawnTimer >= SPAWN_INTERVAL) { s_spawnTimer = 0; MobSpawner::tick(this, true, false); }
 
-    if ((w->time % 400) < 2) MobSpawner::tick(this, false, true);
+    if ((w->time % 400) < 2 || ((w->time % 40) == 0 && countInstanceOfBaseType(EntityTypes::BaseCreature) < 8)) MobSpawner::tick(this, false, true);
 
     for (size_t i = 0; i < entities.size(); i++) {
         Entity* e = entities[i];
@@ -458,6 +458,30 @@ void Level::removeTileEntity(int x, int y, int z) {
         if (te && te->x == x && te->y == y && te->z == z) {
             te->setRemoved();
             if (!te->isRemoved()) { i++; continue; }
+            delete te;
+            tileEntities[i] = tileEntities.back();
+            tileEntities.pop_back();
+        } else {
+            i++;
+        }
+    }
+}
+
+bool Level::hasTileEntityInChunk(int cx, int cz, bool onlyDirty) const {
+    for (size_t i = 0; i < tileEntities.size(); i++) {
+        const TileEntity* te = tileEntities[i];
+        if (!te || te->removed) continue;
+        if ((te->x >> 4) == cx && (te->z >> 4) == cz) {
+            if (!onlyDirty || te->teDirty) return true;
+        }
+    }
+    return false;
+}
+
+void Level::removeChunkTileEntities(int cx, int cz) {
+    for (size_t i = 0; i < tileEntities.size(); ) {
+        TileEntity* te = tileEntities[i];
+        if (te && (te->x >> 4) == cx && (te->z >> 4) == cz) {
             delete te;
             tileEntities[i] = tileEntities.back();
             tileEntities.pop_back();
