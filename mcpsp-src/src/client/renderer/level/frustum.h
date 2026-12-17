@@ -3,6 +3,8 @@
 
 void worldSetFrustumCamera(float, float, float, float, float, float,
                            float, float, float, float, float);
+
+extern float g_camFwdX, g_camFwdZ;
 bool sectionVisible(const ChunkMesh* c, const ChunkSection* s);
 bool columnVisible(const ChunkMesh* c);
 float dist3D_sq(float camX, float camY, float camZ,

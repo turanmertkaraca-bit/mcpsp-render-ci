@@ -62,6 +62,7 @@ void deadScreenOpen() {
 
     extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen;
     if (g_chestOpen) chestClose();
+    if (g_enchantOpen) enchantClose();
     inventorySurvivalClose(false);
     g_craftOpen = g_armorOpen = g_furnaceOpen = false;
     chestClose();

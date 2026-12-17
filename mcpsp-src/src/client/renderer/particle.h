@@ -14,6 +14,7 @@ void particlesRender(World* w, float yawDeg, float pitchDeg, float alpha,
 void particlesDestroyBlock(World* w, int x, int y, int z, unsigned char id, unsigned char data);
 
 void particlesCrackHit(World* w, int x, int y, int z, unsigned char id, unsigned char data, int face);
+void particlesSprintDust(World* w, float x, float y, float z, unsigned char id, unsigned char data);
 
 void particlesEat(float px, float py, float pz, float yawDeg, float pitchDeg, int iconCell, int count);
 

@@ -203,7 +203,7 @@ void particlesDestroyBlock(World* w, int x, int y, int z, unsigned char id, unsi
     float tb = 0.6f * ((tint >> 16) & 0xff) / 255.0f;
     const int SD = 3;
     for (int xx = 0; xx < SD; xx++)
-    for (int yy = 1; yy < SD; yy++)
+    for (int yy = 0; yy < SD; yy++)
     for (int zz = 0; zz < SD; zz++) {
         float xp = x + (xx + 0.5f) / SD, yp = y + (yy + 0.5f) / SD, zp = z + (zz + 0.5f) / SD;
         P* p = alloc(); if (!p) return;
@@ -228,14 +228,36 @@ void particlesCrackHit(World* w, int x, int y, int z, unsigned char id, unsigned
     const signed char* nrm = kFaceNeighbor[face];
 
     const float r = 0.1f;
-    float xp = x + (nrm[0] ? (nrm[0] > 0 ? 1.0f + r : -r) : r + (1.0f - 2 * r) * frand());
-    float yp = y + (nrm[1] ? (nrm[1] > 0 ? 1.0f + r : -r) : r + (1.0f - 2 * r) * frand());
-    float zp = z + (nrm[2] ? (nrm[2] > 0 ? 1.0f + r : -r) : r + (1.0f - 2 * r) * frand());
+    for (int k = 0; k < 2; k++) {
+        float xp = x + (nrm[0] ? (nrm[0] > 0 ? 1.0f + r : -r) : r + (1.0f - 2 * r) * frand());
+        float yp = y + (nrm[1] ? (nrm[1] > 0 ? 1.0f + r : -r) : r + (1.0f - 2 * r) * frand());
+        float zp = z + (nrm[2] ? (nrm[2] > 0 ? 1.0f + r : -r) : r + (1.0f - 2 * r) * frand());
+        P* p = alloc(); if (!p) return;
+        baseInit(p, xp, yp, zp, nrm[0] * 0.14f, nrm[1] * 0.12f + 0.08f, nrm[2] * 0.14f);
+        p->xd = p->xd * 0.35f + nrm[0] * 0.08f;
+        p->yd = p->yd * 0.35f + 0.09f;
+        p->zd = p->zd * 0.35f + nrm[2] * 0.08f;
+        p->kind = K_TERRAIN; p->terrainAtlas = true;
+        p->tex = tex; p->gravity = 1.0f; p->size *= 0.65f;
+        p->r = tr; p->g = tg; p->b = tb;
+    }
+}
+
+void particlesSprintDust(World* w, float x, float y, float z, unsigned char id, unsigned char data) {
+    (void)w;
+    if (tooFar(x, y, z)) return;
+    if (id == BLOCK_AIR) return;
+    int col = 1, row = 0; unsigned int tint = 0xFFFFFFFFu;
+    tileForBlock(id, data, F_TOP, &col, &row, &tint);
+    int tex = row * 16 + col;
+    float tr = 0.65f * ((tint) & 0xff) / 255.0f;
+    float tg = 0.65f * ((tint >> 8) & 0xff) / 255.0f;
+    float tb = 0.65f * ((tint >> 16) & 0xff) / 255.0f;
     P* p = alloc(); if (!p) return;
-    baseInit(p, xp, yp, zp, 0, 0, 0);
-    p->xd *= 0.2f; p->yd = (p->yd - 0.1f) * 0.2f + 0.1f; p->zd *= 0.2f;
+    baseInit(p, x + (frand() - 0.5f) * 0.5f, y + 0.1f, z + (frand() - 0.5f) * 0.5f,
+             (frand() - 0.5f) * 0.08f, 0.12f + frand() * 0.08f, (frand() - 0.5f) * 0.08f);
     p->kind = K_TERRAIN; p->terrainAtlas = true;
-    p->tex = tex; p->gravity = 1.0f; p->size *= 0.6f;
+    p->tex = tex; p->gravity = 0.9f; p->size *= 0.5f;
     p->r = tr; p->g = tg; p->b = tb;
 }
 

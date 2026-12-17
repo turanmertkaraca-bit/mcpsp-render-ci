@@ -1,5 +1,6 @@
 
 #include "world/item/bow_item.h"
+#include "world/item/enchant.h"
 #include "world/entity/player.h"
 #include "world/entity/arrow.h"
 #include "world/inventory/inventory.h"
@@ -31,15 +32,17 @@ bool BowItem::hasArrow(Player* player) {
     return false;
 }
 
-void BowItem::releaseUsing(ItemInstance*, Player* player, int duration) {
+void BowItem::releaseUsing(ItemInstance* bowStack, Player* player, int duration) {
     float pow = _getLaunchPower(duration);
 
     if (pow < 0.1f) return;
     if (player->inventory->removeResource(ItemInstance(ITEM_ARROW, 1, 0), true) != 0) return;
 
+    int pwrEnch = (bowStack && !bowStack->isNull()) ? enchGetLevel(bowStack->ench, ENCH_POWER) : 0;
+    float vel = pow * (2.0f + 0.25f * (float)pwrEnch);
     g_level.addEntity(new Arrow(&g_level, player->x, player->y + player->getHeadHeight(),
                                 player->z, player->yRot, player->xRot,
-                                pow * 2.0f, pow >= 1.0f,  true));
+                                vel, pow >= 1.0f, true));
 
     g_level.playSound(player, "random.bow", 1.0f,
                       1.0f / ((rand() / (float)RAND_MAX) * 0.4f + 1.2f) + pow * 0.5f);

@@ -11,6 +11,7 @@
 #include "client/renderer/particle.h"
 #include "world/inventory/inventory.h"
 #include "world/level/tile/redstone_ore.h"
+#include "world/entity/sprint_math.h"
 #include <cmath>
 #include <cstdlib>
 #include <pspctrl.h>
@@ -18,6 +19,7 @@
 extern World g_world;
 
 int   g_autoJump = 1;
+int   g_autoSprint = 0;
 
 int g_fineAim = 1;
 float g_sensitivity = 1.0f;
@@ -198,20 +200,6 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     static bool s_jumpEatenByDismount = false;
     if (!(btn & PSP_CTRL_START)) s_jumpEatenByDismount = false;
 
-    if (jumping && onMount) {
-        ride(0);
-        s_jumpEatenByDismount = true;
-    } else if (jumping) {
-        if (inLiquid)                            yd += 0.04f;
-        else if (onGround && !s_jumpEatenByDismount) {
-            yd = 0.42f;
-            // 1.7.10 EntityPlayer.jump(): 0.2 per jump, 0.8 when sprint-jumping.
-            addExhaustion(EXHAUSTION_JUMP);
-        }
-    }
-
-    xs *= 0.98f; yf *= 0.98f;
-
     bool downNow = (btn & PSP_CTRL_DOWN) != 0;
 
     if (flying) sneaking = false;
@@ -219,9 +207,39 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     prevSneakBtn = downNow;
 
     if (riding && sneaking) { ride(0); sneaking = false; }
-    if (sneaking) { xs *= 0.3f; yf *= 0.3f; }
 
-    if (isUsingItem()) { xs *= 0.35f; yf *= 0.35f; }
+    static SprintInputState s_sprintInput;
+    const bool creativeMode = (g_gameMode && g_gameMode->isCreative());
+    sprinting = sprintUpdateTick(
+        s_sprintInput, sprinting, moveV,
+        sneaking, isUsingItem(), onMount, inLiquid,
+        horizontalCollision, foodStats.getFoodLevel(),
+        creativeMode, g_autoSprint != 0);
+
+    if (jumping && onMount) {
+        ride(0);
+        s_jumpEatenByDismount = true;
+    } else if (jumping) {
+        if (inLiquid)                            yd += 0.04f;
+        else if (onGround && !s_jumpEatenByDismount) {
+            yd = 0.42f;
+            if (sprinting) {
+                float rad = yRot * (3.14159265f / 180.0f);
+                xd -= sinf(rad) * 0.2f;
+                zd += cosf(rad) * 0.2f;
+                addExhaustion(EXHAUSTION_SPRINTJUMP);
+            } else {
+                // 1.7.10 EntityPlayer.jump(): 0.2 per jump, 0.8 when sprint-jumping.
+                addExhaustion(EXHAUSTION_JUMP);
+            }
+        }
+    }
+
+    xs *= 0.98f; yf *= 0.98f;
+
+    if (sneaking) { xs *= 0.3f; yf *= 0.3f; sprinting = false; }
+
+    if (isUsingItem()) { xs *= 0.35f; yf *= 0.35f; sprinting = false; }
 
     walkDistO = walkDist;
 
@@ -253,7 +271,9 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     // noted in the report rather than silently pretending sprint exists.
     if (!onMount && distSq > 0.0f) {
         float dist = sqrtf(distSq);
-        addExhaustion((isInWater() ? EXHAUSTION_SWIM : EXHAUSTION_WALK) * dist);
+        float rate = isInWater() ? EXHAUSTION_SWIM
+                   : (sprinting ? EXHAUSTION_SPRINT : EXHAUSTION_WALK);
+        addExhaustion(rate * dist);
     }
 
     {
@@ -292,7 +312,8 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
 
     oBob = bob; oTilt = tilt;
     float tBob = xd * xd + zd * zd;
-    if (tBob > 0.00001f) { tBob = sqrtf(tBob); if (tBob > 0.1f) tBob = 0.1f; }
+    float maxBob = sprinting ? 0.125f : 0.1f;
+    if (tBob > 0.00001f) { tBob = sqrtf(tBob); if (tBob > maxBob) tBob = maxBob; }
     else                 { tBob = 0.0f; }
     if (!onGround) tBob = 0.0f;
     float tTilt = atanf(-yd * 0.2f) * 15.0f;
@@ -326,6 +347,8 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
         unsigned char under = worldBlock(&g_world, fx, fy, fz);
         if (under == BLOCK_ORE_REDSTONE || under == BLOCK_ORE_REDSTONE_LIT)
             redstoneOreInteract(&g_world, fx, fy, fz);
+        if (sprinting && under != BLOCK_AIR && !isLiquidId(under) && (tickCount % 2) == 0)
+            particlesSprintDust(&g_world, x, y - PLAYER_EYE, z, under, worldData(&g_world, fx, fy, fz));
     }
 
     // Mining exhaustion. 1.7.10 Java charges nothing for breaking blocks (this
@@ -357,6 +380,11 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     }
 
     if (isWaterId(worldBlock(&g_world, (int)floorf(x), (int)floorf(y), (int)floorf(z)))) {
+        if ((tickCount % 7) == 0) {
+            float bx = x + ((float)(rand() % 100) * 0.01f - 0.5f) * 0.9f;
+            float bz = z + ((float)(rand() % 100) * 0.01f - 0.5f) * 0.9f;
+            particlesBubble(bx, y - 0.35f, bz, xd * 0.2f, 0.08f, zd * 0.2f);
+        }
         if (--airSupply == -20) {
             airSupply = 0;
             for (int i = 0; i < 8; i++) {

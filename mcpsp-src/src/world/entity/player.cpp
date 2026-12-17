@@ -8,6 +8,7 @@
 #include "client/renderer/particle.h"
 #include "client/gui/hud.h"
 #include "world/item/item.h"
+#include "world/item/enchant.h"
 #include "nbt/compound_tag.h"
 #include "util/mth.h"
 #include <cmath>
@@ -18,8 +19,8 @@ Player::Player(Level* level)
       bob(0), oBob(0), tilt(0), oTilt(0),
       xCloak(0), yCloak(0), zCloak(0), xCloakO(0), yCloakO(0), zCloakO(0),
       xBob(0), yBob(0), xBobO(0), yBobO(0),
-      useItemDuration(0), piercingArmor(false), wasDead(false),
-      score(0), sleeping(false), sleepCounter(0), bedX(0), bedY(0), bedZ(0),
+      useItemDuration(0), sprinting(false), piercingArmor(false), wasDead(false),
+      score(0), xpLevel(0), xpProgress(0.0f), xpTotal(0), sleeping(false), sleepCounter(0), bedX(0), bedY(0), bedZ(0),
       respawnX(0), respawnY(-1), respawnZ(0) {}
 
 Player::~Player() { delete inventory; }
@@ -154,6 +155,23 @@ bool Player::starve(int dmg) {
     return hit;
 }
 
+void Player::addExperience(int amount) {
+    if (amount <= 0) return;
+    score += amount;
+    bool milestone = xpAddAmount(xpLevel, xpProgress, xpTotal, amount);
+    if (milestone && level) {
+        level->playSound(this, "random.levelup", 0.75f, 1.0f);
+    }
+}
+
+int Player::getEnchantProtection() const {
+    int protTotal = 0;
+    for (int i = 0; i < NUM_ARMOR; i++) {
+        if (!armor[i].isNull()) protTotal += enchGetLevel(armor[i].ench, ENCH_PROTECTION);
+    }
+    return protTotal;
+}
+
 void Player::actuallyHurt(int dmg) {
     // 1.7.10 setDamageBypassesArmor() sources skip applyArmorCalculations()
     // entirely: no damage reduction and no hurtArmor(). Everything else keeps
@@ -161,6 +179,13 @@ void Player::actuallyHurt(int dmg) {
     if (piercingArmor) {
         health -= dmg;
         return;
+    }
+    int protTotal = getEnchantProtection();
+    if (protTotal > 0 && dmg > 1) {
+        if (protTotal > 16) protTotal = 16;
+        int reduced = (dmg * (25 - protTotal)) / 25;
+        if (reduced < 1) reduced = 1;
+        dmg = reduced;
     }
     Mob::actuallyHurt(dmg);
 }
@@ -266,6 +291,13 @@ void Player::travel(float xs, float yf) {
 void Player::causeFallDamage(float dist) {
     int dmg = (int)ceilf(dist - 3.0f);
     if (dmg <= 0) return;
+    if (!armor[3].isNull()) {
+        int ff = enchGetLevel(armor[3].ench, ENCH_FEATHER_FALL);
+        if (ff > 0) {
+            dmg = (int)ceilf((float)dmg * (1.0f - 0.12f * (float)ff));
+            if (dmg <= 0) return;
+        }
+    }
     level->playSound(this, dmg > 4 ? "damage.fallbig" : "damage.fallsmall", 0.75f, 1.0f);
     int xt = Mth::floor(x), yt = Mth::floor(y - 0.2f - heightOffset), zt = Mth::floor(z);
     int t = level->getTile(xt, yt, zt);
@@ -405,7 +437,41 @@ ItemInstance* Player::getArmor(int slot) {
 void Player::attack(Entity* target) {
     int dmg = inventory->getAttackDamage(target);
     if (dmg <= 0) return;
-    target->hurt(this, dmg);
+
+    ItemInstance* selEnch = inventory->getSelected();
+    int sharpLvl = (selEnch && !selEnch->isNull()) ? enchGetLevel(selEnch->ench, ENCH_SHARPNESS) : 0;
+    int kbEnch   = (selEnch && !selEnch->isNull()) ? enchGetLevel(selEnch->ench, ENCH_KNOCKBACK) : 0;
+    if (sharpLvl > 0) dmg += (int)(1.25f * (float)sharpLvl + 0.5f);
+
+    // Java 1.7.10 critical hit: falling, airborne, not in water/riding/sprinting
+    bool isCrit = (!onGround && fallDistance > 0.0f && !isInWater() && !riding && !sprinting);
+    if (isCrit) dmg += dmg / 2 + 1;
+
+    int kbLevel = (sprinting ? 1 : 0) + kbEnch;
+
+    bool hitOk = target->hurt(this, dmg);
+    if (hitOk) {
+        if (kbLevel > 0) {
+            float rad = yRot * (3.14159265f / 180.0f);
+            target->xd += -sinf(rad) * (float)kbLevel * 0.5f;
+            target->yd += 0.12f;
+            target->zd +=  cosf(rad) * (float)kbLevel * 0.5f;
+            xd *= 0.6f;
+            zd *= 0.6f;
+            sprinting = false;
+        }
+        if (isCrit) {
+            for (int c = 0; c < 10; c++) {
+                float ox = ((float)(rand() % 100) / 100.0f - 0.5f) * target->bbWidth * 1.4f;
+                float oy = ((float)(rand() % 100) / 100.0f) * target->bbHeight;
+                float oz = ((float)(rand() % 100) / 100.0f - 0.5f) * target->bbWidth * 1.4f;
+                particlesCrit(target->x + ox, target->y - target->heightOffset + oy, target->z + oz,
+                              ox * 0.5f, 0.25f, oz * 0.5f);
+            }
+            level->playSound(target, "damage.hit", 0.9f, 1.35f);
+        }
+    }
+
     ItemInstance* sel = inventory->getSelected();
 
     if (sel && !sel->isNull() && sel->getItem() && target->isMob() &&

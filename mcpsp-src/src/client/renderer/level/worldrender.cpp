@@ -15,6 +15,7 @@
 #include <math.h>
 
 #include "client/renderer/level/frustum.h"
+#include "client/renderer/level/stream_cull.h"
 #include "client/renderer/level/near_patch.h"
 #include "client/renderer/level/lod_horizon.h"
 extern int g_lowMemHeap;
@@ -261,13 +262,14 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     seaRefresh(w);
 #endif
 
-    static const unsigned int frameCap = 2900;
+    // Silky frame budget tuned for Short/Normal view distances while keeping
+    // Far/Extreme responsive without micro-stutters.
+    const unsigned int frameCap = (viewDist <= 96.0f) ? 3100u : 2800u;
     profBegin(PROF_STREAM);
     extern volatile int g_powerSuspended;
     if (!g_powerSuspended) {
         int streamed = worldStream(w, camX, camZ, 2);
         profAdd(PROFC_STREAMIN, streamed);
-        if (streamed > 0) g_caveVisDirty = 1;
     }
     profEnd(PROF_STREAM);
 
@@ -275,7 +277,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     {
         unsigned int afterStream = sceKernelGetSystemTimeLow() - stepStart;
         unsigned int lightBudget = (afterStream < 2200u) ? (2200u - afterStream) : 250u;
-        if (lightBudget > 1200u) lightBudget = 1200u;
+        if (lightBudget > 1100u) lightBudget = 1100u;
         worldUpdateLightsBudget(w, lightBudget);
     }
     profEnd(PROF_LIGHT);
@@ -284,20 +286,21 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     // Only briefly defer meshing during heavy light floods (max 2 frames) so chunks never freeze
     static const int MAX_HELD_FRAMES = 2;
     static int s_heldFrames = 0;
-    bool lightSettling = (w->lightQueue.size() > 48) && s_heldFrames < MAX_HELD_FRAMES;
+    bool lightSettling = (w->lightQueue.size() > 64) && s_heldFrames < MAX_HELD_FRAMES;
     s_heldFrames = lightSettling ? s_heldFrames + 1 : 0;
 
-    worldDrainPlayerEdits(w, lightSettling ? 0 : 6);
+    // Immediate player block-edit batching (up to 8 neighboring sections)
+    worldDrainPlayerEdits(w, lightSettling ? 0 : 8);
 
     lightCompactStep(w);
 
     unsigned int usedBeforeScan = sceKernelGetSystemTimeLow() - stepStart;
-    if (!lightSettling && usedBeforeScan + 450u < frameCap) {
+    if (!lightSettling && usedBeforeScan + 350u < frameCap) {
 
     static const int MAX_CAND = 48;
 
-    static const unsigned int TIME_BUDGET_US = 2200;
-    float buildD2 = (viewDist + 16.0f) * (viewDist + 16.0f);
+    const unsigned int TIME_BUDGET_US = (viewDist <= 96.0f) ? 2400u : 2000u;
+    float buildD2 = (viewDist + 20.0f) * (viewDist + 20.0f);
 
     profBegin(PROF_RSCAN);
     struct Cand { ChunkMesh* c; int si; float d; } cand[MAX_CAND];
@@ -309,12 +312,16 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
         if (hd > buildD2) continue;
 
         if (!worldChunkMeshable(w, w->slots[i].x, w->slots[i].z)) continue;
-        if (nc == MAX_CAND && hd >= worst) continue;
+        // Directional look-ahead score (immediate 32m safety ring isotropic, forward cone 2.5x priority)
+        float dx = c->cx - camX;
+        float dz = c->cz - camZ;
+        float dirD2 = streamForwardScore(dx, dz, g_camFwdX, g_camFwdZ, 32.0f * 32.0f);
+        if (nc == MAX_CAND && dirD2 >= worst) continue;
         for (int si = 0; si < N_SECTIONS; si++) {
             if (!c->sec[si].dirty) continue;
-            if (!c->sec[si].caveVis && hd > 32.0f * 32.0f) continue;
+            if (!c->sec[si].caveVis && hd > CAVE_PROX_RADIUS_D2) continue;
             float dy = (float)(si * SECTION_SY + SECTION_SY / 2) - camY;
-            float wd = hd + dy * dy * 4.0f;
+            float wd = dirD2 + dy * dy * 2.5f;
             if (nc < MAX_CAND) {
                 int j = nc++;
                 for (; j > 0 && cand[j-1].d > wd; j--) cand[j] = cand[j-1];
@@ -335,7 +342,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     unsigned int remBudget = (usedSoFar < frameCap) ? (frameCap - usedSoFar) : 0;
     if (remBudget > TIME_BUDGET_US) remBudget = TIME_BUDGET_US;
     int built = 0;
-    if (remBudget >= 400) {
+    if (remBudget >= 350) {
         for (int k = 0; k < nc; k++) {
             chunkBuildSection(cand[k].c, w, cand[k].si);
             built++;
@@ -354,7 +361,7 @@ static void worldEmergencyFreeMeshes(World* w, float camX, float camZ) {
     for (int i = 0; i < WORLD_SLOT_N; i++) {
         if (!w->slots[i].resident) continue;
         ChunkMesh* c = &w->chunks[i];
-        if (chunkHorizDist2(c, camX, camZ) <= 24.0f * 24.0f) continue;
+        if (chunkHorizDist2(c, camX, camZ) <= CAVE_PROX_RADIUS_D2) continue;
         bool freedAny = false;
         for (int si = 0; si < N_SECTIONS; si++) {
             ChunkSection* s = &c->sec[si];
@@ -383,7 +390,7 @@ static void worldEmergencyFreeMeshes(World* w, float camX, float camZ) {
         }
         if (!hasAny) continue;
         float d2 = chunkHorizDist2(c, camX, camZ);
-        if (d2 <= 32.0f * 32.0f) continue;
+        if (d2 <= CAVE_PROX_RADIUS_D2) continue;
         cands[n].slot = i;
         cands[n].d2 = d2;
         n++;
@@ -403,138 +410,49 @@ static void worldEmergencyFreeMeshes(World* w, float camX, float camZ) {
     }
 }
 
+static inline int chunkSampleMinSurfaceY(const World* w, int slot) {
+    if (!w->heightmap) return 0;
+    const unsigned char* hm = w->heightmap + (slot << 8);
+    int minY = WORLD_H;
+    // Fast 16-point stratified sample across the 16x16 chunk column
+    for (int lz = 1; lz < 16; lz += 4) {
+        const unsigned char* row = hm + (lz << 4);
+        for (int lx = 1; lx < 16; lx += 4) {
+            int h = (int)row[lx];
+            if (h < minY) minY = h;
+        }
+    }
+    return minY;
+}
+
 static void worldUpdateCaveVisibility(World* w, float camX, float camY, float camZ, float keepD2) {
-    static int s_lastCamCx = 0x7fffffff, s_lastCamSi = -1, s_lastCamCz = 0x7fffffff;
-    static float s_lastKeepD2 = -1.0f;
+    (void)keepD2;
+    g_caveVisDirty = 0;
 
     int camBx = (int)floorf(camX);
     int camBy = (int)floorf(camY);
     int camBz = (int)floorf(camZ);
-    int camCx = camBx >> 4;
-    int camCz = camBz >> 4;
-    int camSi = camBy >> 4;
-    if (camSi < 0) camSi = 0;
+    if (camBy < 0) camBy = 0;
+    if (camBy >= WORLD_H) camBy = WORLD_H - 1;
 
-    if (!g_caveVisDirty && camCx == s_lastCamCx && camSi == s_lastCamSi &&
-        camCz == s_lastCamCz && keepD2 <= s_lastKeepD2 + 1.0f) {
-        return;
+    int camSurfY = 64;
+    int camSky = 15;
+    if (worldChunkReady(w, camBx >> 4, camBz >> 4)) {
+        if (w->heightmap) {
+            int col = worldColumn(w, camBx, camBz);
+            camSurfY = (int)w->heightmap[col];
+        }
+        camSky = lightSkyGet(w, camBx, camBy, camBz);
     }
-    g_caveVisDirty = 0;
-    s_lastCamCx = camCx;
-    s_lastCamSi = camSi;
-    s_lastCamCz = camCz;
-    s_lastKeepD2 = keepD2;
-
-    static const int Q_CAP = WORLD_SLOT_N * N_SECTIONS;
-    static const int Q_MASK = Q_CAP - 1;
-    static unsigned char doneOut[Q_CAP];
-    static unsigned char pendOut[Q_CAP];
-    static unsigned short q[Q_CAP];
-    memset(doneOut, 0, sizeof(doneOut));
-    memset(pendOut, 0, sizeof(pendOut));
 
     for (int i = 0; i < WORLD_SLOT_N; i++) {
-        if (!w->slots[i].resident) continue;
+        if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) continue;
         ChunkMesh* c = &w->chunks[i];
-        for (int si = 0; si < N_SECTIONS; si++) c->sec[si].caveVis = false;
-    }
-
-    unsigned int qh = 0, qt = 0;
-    if (camSi >= N_SECTIONS) {
-        for (int i = 0; i < WORLD_SLOT_N; i++) {
-            if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) continue;
-            ChunkMesh* c = &w->chunks[i];
-            if (chunkHorizDist2(c, camX, camZ) > keepD2) continue;
-            int idx = i * N_SECTIONS + (N_SECTIONS - 1);
-            c->sec[N_SECTIONS - 1].caveVis = true;
-            pendOut[idx] = 0x3F;
-            q[qt++ & Q_MASK] = (unsigned short)idx;
-        }
-    } else if (worldChunkReady(w, camCx, camCz)) {
-        int slot = worldSlotIndex(w, camCx, camCz);
-        ChunkMesh* c = &w->chunks[slot];
-        ChunkSection* s = &c->sec[camSi];
-        s->caveVis = true;
-        unsigned char startFaces = (s->visMask == 0x7FFF)
-            ? 0x3F
-            : chunkSectionFacesFromPoint(w, camCx * CHUNK_SX, camCz * CHUNK_SZ,
-                                         camSi * SECTION_SY, camBx & 15, camBy & 15, camBz & 15);
-        if (!startFaces) startFaces = 0x3F;
-        int idx = slot * N_SECTIONS + camSi;
-        pendOut[idx] = startFaces;
-        q[qt++ & Q_MASK] = (unsigned short)idx;
-        // Keep immediate surrounding sections at/above feet level visible so
-        // standing in doorways, stairs, or chunk borders never clips terrain.
-        for (int dz = -1; dz <= 1; dz++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                int ncx = camCx + dx, ncz = camCz + dz;
-                if (!worldChunkReady(w, ncx, ncz)) continue;
-                int nslot = worldSlotIndex(w, ncx, ncz);
-                if (worldSlotBusy(&w->slots[nslot])) continue;
-                int minSi = (camSi > 0) ? (camSi - 1) : 0;
-                int maxSi = (camSi + 1 < N_SECTIONS) ? (camSi + 1) : (N_SECTIONS - 1);
-                for (int si = minSi; si <= maxSi; si++) {
-                    w->chunks[nslot].sec[si].caveVis = true;
-                }
-            }
-        }
-    } else {
-        for (int i = 0; i < WORLD_SLOT_N; i++) {
-            if (!w->slots[i].resident) continue;
-            for (int si = 0; si < N_SECTIONS; si++) w->chunks[i].sec[si].caveVis = true;
-        }
-        return;
-    }
-
-    static const int kDx[6] = { -1,  1,  0,  0,  0,  0 };
-    static const int kDy[6] = {  0,  0, -1,  1,  0,  0 };
-    static const int kDz[6] = {  0,  0,  0,  0, -1,  1 };
-
-    while (qh != qt) {
-        int idx = q[qh++ & Q_MASK];
-        unsigned char out = pendOut[idx] & ~doneOut[idx];
-        pendOut[idx] = 0;
-        if (!out) continue;
-        doneOut[idx] |= out;
-
-        int slot = idx / N_SECTIONS;
-        int si   = idx - slot * N_SECTIONS;
-        int cx   = w->slots[slot].x;
-        int cz   = w->slots[slot].z;
-
-        for (int f = 0; f < 6; f++) {
-            if (!(out & (1u << f))) continue;
-            int ncx = cx + kDx[f];
-            int nsi = si + kDy[f];
-            int ncz = cz + kDz[f];
-            if (nsi < 0 || nsi >= N_SECTIONS) continue;
-            if (!worldChunkReady(w, ncx, ncz)) continue;
-            int nslot = worldSlotIndex(w, ncx, ncz);
-            if (worldSlotBusy(&w->slots[nslot])) continue;
-            ChunkMesh* nc = &w->chunks[nslot];
-            if (chunkHorizDist2(nc, camX, camZ) > keepD2) continue;
-
-            ChunkSection* ns = &nc->sec[nsi];
-            ns->caveVis = true;
-
-            unsigned short vm = ns->visMask;
-            if (!vm) continue;
-            unsigned char reach = 0;
-            if (vm == 0x7FFF) {
-                reach = (unsigned char)(0x3F & ~(1u << (f ^ 1)));
-            } else {
-                int inFace = f ^ 1;
-                for (int ef = 0; ef < 6; ef++) {
-                    if (ef != inFace && (vm & sectionVisPairBit(inFace, ef)))
-                        reach |= (unsigned char)(1u << ef);
-                }
-            }
-            int nidx = nslot * N_SECTIONS + nsi;
-            unsigned char add = reach & ~doneOut[nidx] & ~pendOut[nidx];
-            if (add) {
-                if (!pendOut[nidx]) q[qt++ & Q_MASK] = (unsigned short)nidx;
-                pendOut[nidx] |= add;
-            }
+        float hd2 = chunkHorizDist2(c, camX, camZ);
+        int minSurfY = (hd2 <= CAVE_PROX_RADIUS_D2) ? 0 : chunkSampleMinSurfaceY(w, i);
+        for (int si = 0; si < N_SECTIONS; si++) {
+            c->sec[si].caveVis = sectionCaveProximityVisible(
+                hd2, si, SECTION_SY, minSurfY, camY, camSurfY, camSky);
         }
     }
 }
@@ -574,7 +492,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
 
     // Single-pass distance eviction + frustum visibility culling (Wave 1/2 cache & CPU optimization)
     const float keepBase = (viewDist > 48.0f) ? viewDist : 48.0f;
-    const float keepD2 = (keepBase + 32.0f) * (keepBase + 32.0f);
+    const float keepD2 = (keepBase + 36.0f) * (keepBase + 36.0f);
     const float maxD2 = drawCull(viewDist) * drawCull(viewDist);
 
     worldUpdateCaveVisibility(w, camX, camY, camZ, keepD2);

@@ -316,6 +316,10 @@ Recipes::Recipes() {
                     "###",
                     "XXX",
                     "###", { TILE('#', BLOCK_PLANKS), ITEM('X', ITEM_BOOK) });
+    addShapedRecipe(ItemInstance(BLOCK_ENCHANTING_TABLE, 1, 0),
+                    " B ",
+                    "DOD",
+                    "OOO", { ITEM('B', ITEM_BOOK), ITEM('D', ITEM_DIAMOND), TILE('O', BLOCK_OBSIDIAN) });
 
     addShapedRecipe(ItemInstance(BLOCK_SNOW_BLOCK, 1, 0),
                     "##",

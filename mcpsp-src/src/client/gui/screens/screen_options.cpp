@@ -75,6 +75,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
 
         { 0,       "Control Scheme", {"Layout 1", "Layout 2", "Layout 3", "Layout 4"}, 4, 0,
           false, 0, 0, true },
+        { 0,       "Auto Sprint", {"Off", "On", 0, 0}, 2, 0 },
     },
     {
 
@@ -114,7 +115,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
     },
 };
 
-static const int g_optionRowCount[OPT_CATEGORIES] = { 11, 6, 13, 8 };
+static const int g_optionRowCount[OPT_CATEGORIES] = { 11, 7, 13, 8 };
 static const char* g_optionCategoryNames[OPT_CATEGORIES] = { "Game", "Controls", "Video Settings", "Music & Sounds" };
 static int g_optionValueIdx[OPT_CATEGORIES][OPT_MAX_ROWS];
 
@@ -179,6 +180,7 @@ static int renderDistChoices() { return g_lowMemPsp ? 2 : 4; }
 #define ROW_JPLAYOUT     3
 #define ROW_CLASSICPICK  4
 #define ROW_SCHEME       5
+#define ROW_AUTOSPRINT   6
 
 #define CAT_GAME        0
 #define ROW_DIFFICULTY  0
@@ -250,6 +252,7 @@ static void optionsApply() {
     g_blockOutline = g_optionValueIdx[CAT_GAME][ROW_BLOCKOUTLINE];
     g_animatedCharacter = g_optionValueIdx[CAT_GAME][ROW_ANIMCHAR];
     g_autoJump     = g_optionValueIdx[CAT_CONTROLS][ROW_AUTOJUMP];
+    { extern int g_autoSprint; g_autoSprint = g_optionValueIdx[CAT_CONTROLS][ROW_AUTOSPRINT]; }
     g_japaneseLayout = g_optionValueIdx[CAT_CONTROLS][ROW_JPLAYOUT];
     g_classicPick    = g_optionValueIdx[CAT_CONTROLS][ROW_CLASSICPICK];
     g_dither       = g_optionValueIdx[CAT_GRAPHICS][ROW_DITHER];

@@ -9,6 +9,7 @@
 #include "client/gui/java_ui.h"
 #include "gpu/sprite.h"
 #include "platform/audio/sound.h"
+#include "world/entity/xp_orb.h"
 #include "world/item/item.h"
 #include "world/level/level.h"
 #include "world/level/tile/entity/furnace_tile_entity.h"
@@ -106,7 +107,9 @@ static void clickFurnaceSlot(int slot, bool rightClick) {
 
     if (slot == FurnaceTileEntity::SLOT_RESULT) {
         if (cur.isNull()) return;
+        int taken = 0;
         if (s_carried.isNull()) {
+            taken = cur.count;
             s_carried = cur;
             cur.setNull();
             soundPlay("random.click", 1.0f, 1.0f);
@@ -114,11 +117,15 @@ static void clickFurnaceSlot(int slot, bool rightClick) {
             int space = s_carried.getMaxStackSize() - s_carried.count;
             int move = cur.count < space ? cur.count : space;
             if (move > 0) {
+                taken = move;
                 s_carried.count += (short)move;
                 cur.count -= (short)move;
                 if (cur.count <= 0) cur.setNull();
                 soundPlay("random.click", 1.0f, 1.0f);
             }
+        }
+        if (taken > 0 && g_level.player) {
+            xpOrbsSpawn(g_level.player->x, g_level.player->y - 0.3f, g_level.player->z, taken);
         }
         return;
     }
@@ -376,8 +383,8 @@ void FurnaceScreen::renderContent(MenuState& s) {
     if (!s_carried.isNull()) {
         drawGuiItem(font, s_carried, curX + 4.0f, curY - 4.0f, FU_SLOT, WHITE, s.haveFont);
     } else if (hovered && s.haveFont) {
-        javaDrawTooltip(font, curX + 18.0f, curY,
-                        getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
+        javaDrawItemTooltip(font, curX + 18.0f, curY, hovered,
+                            getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
     }
 
     sceGuEnable(GU_DEPTH_TEST);

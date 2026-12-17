@@ -280,7 +280,9 @@ static void buildFallbackPack(void) {
         float amp;
     };
     static const SynthSpec kSpecs[] = {
+        { "ambient.weather.rain",    5, 1150.0f, 820.0f, 520, 0.36f },
         { "damage.fallbig",          3, 130.0f,  42.0f, 190, 0.90f },
+        { "damage.hit",              3, 340.0f, 110.0f,  95, 0.85f },
         { "damage.fallsmall",        3, 180.0f,  70.0f, 110, 0.70f },
         { "fire.fire",               5, 900.0f, 500.0f, 220, 0.40f },
         { "fire.ignite",             5, 2800.0f, 900.0f, 95, 0.75f },
@@ -323,6 +325,8 @@ static void buildFallbackPack(void) {
         { "random.fuse",             5, 900.0f, 2100.0f, 340, 0.60f },
         { "random.glass",            7, 2600.0f, 1450.0f, 160, 0.75f },
         { "random.hurt",             3, 300.0f,  95.0f, 110, 0.85f },
+        { "random.levelup",          7, 880.0f, 1760.0f, 340, 0.75f },
+        { "random.orb",              7, 1520.0f, 2180.0f, 95, 0.65f },
         { "random.pop",              1, 360.0f, 920.0f,  65, 0.65f },
         { "random.pop2",             1, 420.0f, 1080.0f, 65, 0.65f },
         { "random.splash",           5, 780.0f, 260.0f, 240, 0.65f },
@@ -931,7 +935,10 @@ static const struct { const char* prefix; unsigned char cat; } kCatPrefix[] = {
     { "random.bow",    SND_CAT_PLAYER   },
     { "random.pop",    SND_CAT_PLAYER   },
 
-    { "ambient.cave",  SND_CAT_AMBIENT  },
+    { "ambient.cave",    SND_CAT_AMBIENT  },
+    { "ambient.weather", SND_CAT_AMBIENT  },
+    { "random.orb",      SND_CAT_PLAYER   },
+    { "random.levelup",  SND_CAT_PLAYER   },
 
     { "random.break",  SND_CAT_PLAYER   },
     { "random.drink",  SND_CAT_PLAYER   },
@@ -958,6 +965,10 @@ void soundPlay(const char* name, float volume, float pitch, int catOverride) {
 
     int first = findFirst(name);
     if (first < 0 && strcmp(name, "random.pop2") == 0) first = findFirst("random.pop");
+    if (first < 0 && strcmp(name, "damage.hit") == 0) first = findFirst("random.hurt");
+    if (first < 0 && strcmp(name, "random.orb") == 0) first = findFirst("random.pop");
+    if (first < 0 && strcmp(name, "random.levelup") == 0) first = findFirst("random.orb");
+    if (first < 0 && strcmp(name, "ambient.weather.rain") == 0) first = findFirst("liquid.water");
     if (first < 0) return;
 
     int variants = 1;

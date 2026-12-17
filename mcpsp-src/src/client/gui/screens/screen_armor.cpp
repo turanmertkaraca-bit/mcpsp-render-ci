@@ -190,8 +190,8 @@ void ArmorScreen::renderContent(MenuState& s) {
     }
     javaDrawSlotHighlight(curX, curY, 16.0f);
     if (hovered && !hovered->isNull() && s.haveFont) {
-        javaDrawTooltip(font, curX + 18.0f, curY,
-                        getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
+        javaDrawItemTooltip(font, curX + 18.0f, curY, hovered,
+                            getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
     }
 
     sceGuEnable(GU_DEPTH_TEST);

@@ -240,6 +240,9 @@ extern bool g_chestOpen;
 void chestOpen(ChestTileEntity* ce);
 
 void chestClose();
+extern bool g_enchantOpen;
+void enchantOpen(int bx, int by, int bz);
+void enchantClose();
 
 extern bool g_armorOpen;
 void armorOpen();

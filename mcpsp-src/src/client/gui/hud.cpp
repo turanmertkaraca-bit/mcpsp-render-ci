@@ -226,6 +226,7 @@ static short guiBlockIcon(short id) {
         case BLOCK_PUMPKIN_LIT: return 88;
         case BLOCK_STONECUTTER: return 62;
         case BLOCK_CRAFTING_TABLE: return 61;
+        case BLOCK_ENCHANTING_TABLE: return 49;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT: return 64;
         case BLOCK_CHEST: return 63;
         case BLOCK_NETHER_REACTOR: return 55;
@@ -852,6 +853,7 @@ const char* getBlockName(short id, unsigned char data) {
         case BLOCK_HAY_BLOCK: return "Hay Bale";
         case BLOCK_BOOKSHELF: return "Bookshelf";
         case BLOCK_CRAFTING_TABLE: return "Crafting Table";
+        case BLOCK_ENCHANTING_TABLE: return "Enchanting Table";
         case BLOCK_STONECUTTER: return "Stonecutter";
         case BLOCK_CHEST: return "Chest";
         case BLOCK_FURNACE: return "Furnace";
@@ -1058,6 +1060,7 @@ const char* getBlockDescription(short id, unsigned char data) {
         case BLOCK_HAY_BLOCK: return "Nine wheat, packed for storage.";
         case BLOCK_BOOKSHELF: return "Used as decoration.";
         case BLOCK_CRAFTING_TABLE: return "Allows you to craft a more varied selection of items than the normal crafting.";
+        case BLOCK_ENCHANTING_TABLE: return "Uses experience levels to imbue tools, weapons, bows, and armor with enchantments. Surround with bookshelves for stronger tiers.";
         case BLOCK_STONECUTTER: return "For crafting stoneblocks.";
         case BLOCK_CHEST: return "Stores blocks and items inside.";
         case BLOCK_FURNACE: return "Allows you to smelt ore, create charcoal and glass, and cook fish and porkchops.";
@@ -1111,6 +1114,12 @@ void drawDurabilityBar(short id, short data, float x, float y, float sizePx) {
 void drawGuiItem(Font& font, const ItemInstance& item, float x, float y, float sizePx,
                  unsigned int tint , bool showCount ) {
     if (item.isNull()) return;
+    if (item.isEnchanted()) {
+        // Soft violet enchantment glint framing the slot interior
+        guiFill(x, y, sizePx, sizePx, 0x38D060A0u);
+        guiFill(x, y, sizePx, 1.0f, 0xA0FF80C8u);
+        guiFill(x, y + sizePx - 1.0f, sizePx, 1.0f, 0xA0B84098u);
+    }
     drawBlockIcon(item.id, (unsigned char)(item.data < 0 ? 0 : item.data), x, y, sizePx, tint);
     if (showCount && item.count > 1) drawStackCount(font, item.count, x, y, sizePx);
     drawDurabilityBar(item.id, item.data, x, y, sizePx);
@@ -1235,7 +1244,7 @@ void hotbarDraw(MenuState& s) {
     }
 
     const bool screenUp = g_invOpen || g_chestOpen || g_furnaceOpen ||
-                          g_craftOpen || g_armorOpen || g_paused;
+                          g_enchantOpen || g_craftOpen || g_armorOpen || g_paused;
 
     if (screenUp) s_lastSlotChange = gameSeconds();
 
@@ -1330,9 +1339,10 @@ void hotbarDraw(MenuState& s) {
             // Java 1.7.10 experience bar (182x5) directly above the hotbar
             guiFill(barX, xpY, barW, xpH, JAVA_RGB(20, 31, 10));
             guiFill(barX + 1.0f, xpY + 1.0f, barW - 2.0f, xpH - 2.0f, JAVA_RGB(40, 56, 22));
-            const int xpScore = g_level.player->getScore();
-            const int xpLevel = xpScore / 100;
-            const float xpFrac = (float)(xpScore % 100) / 100.0f;
+            const int xpLevel = g_level.player->xpLevel;
+            float xpFrac = g_level.player->xpProgress;
+            if (xpFrac < 0.0f) xpFrac = 0.0f;
+            if (xpFrac > 1.0f) xpFrac = 1.0f;
             if (xpFrac > 0.0f) {
                 guiFill(barX + 1.0f, xpY + 1.0f, (barW - 2.0f) * xpFrac, xpH - 2.0f, JAVA_RGB(128, 255, 32));
             }
@@ -1588,7 +1598,7 @@ void gameHintsDraw(MenuState& s) {
     float hintsY = HUD_HINTS_Y;
 
     float hintBase = g_hudOpacity;
-    if ((g_furnaceOpen || g_chestOpen || g_armorOpen || g_craftOpen || g_invOpen) &&
+    if ((g_furnaceOpen || g_chestOpen || g_enchantOpen || g_armorOpen || g_craftOpen || g_invOpen) &&
         hintBase < HINT_MENU_FLOOR)
         hintBase = HINT_MENU_FLOOR;
     HudAlpha hintAlpha(hudAlphaFor(hintBase));
@@ -1600,10 +1610,14 @@ void gameHintsDraw(MenuState& s) {
     }
 
     extern int g_hideGui;
-    if (g_hideGui && !g_furnaceOpen && !g_chestOpen && !g_armorOpen && !g_craftOpen)
+    if (g_hideGui && !g_furnaceOpen && !g_chestOpen && !g_enchantOpen && !g_armorOpen && !g_craftOpen)
         return;
 
-    if (g_furnaceOpen) {
+    if (g_enchantOpen) {
+        h[n++] = menuFaceHint(true, "Select / Enchant");
+        h[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Quick Move" };
+        h[n++] = menuFaceHint(false, "Exit");
+    } else if (g_furnaceOpen) {
         (void)furnaceFocusIsSlots();
         (void)furnaceTargetSlotForCursor();
         h[n++] = menuFaceHint(true, "Pick / Place");

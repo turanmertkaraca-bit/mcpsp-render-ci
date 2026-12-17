@@ -2,6 +2,8 @@
 #define MCPSP_CLIENT_GUI_JAVA_UI_H
 
 #include <cmath>
+#include "world/item/item_instance.h"
+#include "world/item/enchant.h"
 #include <cstring>
 #include <pspkernel.h>
 #include <pspgu.h>
@@ -286,6 +288,45 @@ static inline void javaDrawTooltip(const Font& font, float anchorX, float anchor
     guiFillGradient(bx + bw - 2.0f, by + 1.0f, 1.0f, bh - 2.0f, bHi, bLo);
 
     fontDrawTextShadow(&font, bx + 4.0f, by + 3.0f, text, JAVA_COL_WHITE, scale);
+}
+
+static inline void javaDrawItemTooltip(const Font& font, float anchorX, float anchorY,
+                                       const ItemInstance* item, const char* name,
+                                       float scale = 1.0f) {
+    if (!name || !name[0]) return;
+    if (!item || !item->isEnchanted()) {
+        javaDrawTooltip(font, anchorX, anchorY, name, scale);
+        return;
+    }
+    char ebuf[48];
+    enchFormatTooltip(item->ench, ebuf, (int)sizeof(ebuf));
+    if (!ebuf[0]) {
+        javaDrawTooltip(font, anchorX, anchorY, name, scale);
+        return;
+    }
+    float tw1 = (float)fontTextWidth(&font, name) * scale;
+    float tw2 = (float)fontTextWidth(&font, ebuf) * scale;
+    float tw = tw1 > tw2 ? tw1 : tw2;
+    float lineH = 8.0f * scale + 2.0f;
+    float bw = tw + 8.0f;
+    float bh = lineH * 2.0f + 5.0f;
+    float bx = floorf(anchorX);
+    float by = floorf(anchorY - bh - 4.0f);
+    if (bx + bw > 476.0f) bx = 476.0f - bw;
+    if (bx < 4.0f) bx = 4.0f;
+    if (by < 4.0f) by = anchorY + 20.0f;
+    if (by + bh > UI_HINTS_Y - 2.0f) by = UI_HINTS_Y - 2.0f - bh;
+    const unsigned int bg  = JAVA_RGBA(16, 0, 16, 240);
+    const unsigned int bHi = JAVA_RGBA(120, 40, 255, 210);
+    const unsigned int bLo = JAVA_RGBA(55, 0, 145, 200);
+    guiFill(bx + 1.0f, by,        bw - 2.0f, bh,        bg);
+    guiFill(bx,        by + 1.0f, bw,        bh - 2.0f, bg);
+    guiFill(bx + 1.0f, by + 1.0f, bw - 2.0f, 1.0f, bHi);
+    guiFill(bx + 1.0f, by + bh - 2.0f, bw - 2.0f, 1.0f, bLo);
+    guiFillGradient(bx + 1.0f, by + 1.0f, 1.0f, bh - 2.0f, bHi, bLo);
+    guiFillGradient(bx + bw - 2.0f, by + 1.0f, 1.0f, bh - 2.0f, bHi, bLo);
+    fontDrawTextShadow(&font, bx + 4.0f, by + 3.0f, name, JAVA_RGB(85, 255, 255), scale);
+    fontDrawTextShadow(&font, bx + 4.0f, by + 3.0f + lineH, ebuf, JAVA_RGB(190, 145, 255), scale);
 }
 
 // Java 1.7.10 container scrollbar (Creative inventory)

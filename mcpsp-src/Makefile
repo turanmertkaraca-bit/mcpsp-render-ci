@@ -5,6 +5,7 @@ OBJS = \
 	src/client/gamemode/gamemode.o \
 	src/client/player/player.o \
 	src/world/entity/mob.o \
+	src/world/entity/xp_orb.o \
 	src/world/entity/player.o \
 	src/world/entity/local_player.o \
 	src/world/level/tile/tile.o \
@@ -40,6 +41,7 @@ OBJS = \
 	src/client/gui/screens/screen_craft.o \
 	src/client/gui/screens/screen_armor.o \
 	src/client/gui/screens/screen_furnace.o \
+	src/client/gui/screens/screen_enchant.o \
 	src/client/gui/screens/screen_chest.o \
 	src/world/level/tile/entity/furnace_tile_entity.o \
 	src/world/level/tile/entity/reactor_tile_entity.o \

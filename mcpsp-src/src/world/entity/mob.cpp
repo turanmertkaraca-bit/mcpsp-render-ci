@@ -1,3 +1,4 @@
+#include "world/entity/entity_types.h"
 
 #include "world/level/tile/tile.h"
 #include "world/entity/mob.h"
@@ -20,6 +21,7 @@ float mobAiRange() {
 #include "client/player/player_state.h"
 #include "nbt/compound_tag.h"
 #include "client/renderer/particle.h"
+#include "world/entity/xp_orb.h"
 #include <cmath>
 #include <vector>
 
@@ -535,7 +537,13 @@ void Mob::knockback(Entity* , int , float kxd, float kzd) {
 
 void Mob::die(Entity* source) {
     if (source) source->awardKillScore(this, 0);
-    if (!level->isClientSide && !isBaby()) dropDeathLoot();
+    if (!level->isClientSide && !isBaby()) {
+        dropDeathLoot();
+        if (!isPlayer()) {
+            int xpVal = (getCreatureBaseType() == EntityTypes::BaseEnemy) ? 5 : (1 + (rand() % 3));
+            xpOrbsSpawn(x, y - heightOffset + 0.5f, z, xpVal);
+        }
+    }
 }
 
 void Mob::dropDeathLoot() {

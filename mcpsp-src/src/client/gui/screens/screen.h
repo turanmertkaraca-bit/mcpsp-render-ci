@@ -37,6 +37,7 @@ Screen& pauseScreen();
 Screen& craftScreen();
 Screen& furnaceScreen();
 Screen& chestScreen();
+Screen& enchantScreen();
 Screen& armorScreen();
 Screen& inBedScreen();
 Screen& deadScreen();

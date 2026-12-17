@@ -102,6 +102,8 @@ void playerDropSelected(bool all) {
 }
 
 #include "client/renderer/particle.h"
+#include "world/entity/xp_orb.h"
+#include "world/item/enchant.h"
 #include <cmath>
 #include <pspkernel.h>
 #include <cstdio>
@@ -252,6 +254,7 @@ static unsigned int s_breakCooldownUs = 0;
 static bool continueMining(const BlockHit& hit) {
     static unsigned int s_lastUs = 0;
     static float s_digTicks = 0.0f;
+    static float s_chipTicks = 0.0f;
     unsigned int now = sceKernelGetSystemTimeLow();
 
     unsigned char id   = worldBlock(&g_world, hit.x, hit.y, hit.z);
@@ -261,7 +264,8 @@ static bool continueMining(const BlockHit& hit) {
         g_mining.active = true;
         g_mining.x = hit.x; g_mining.y = hit.y; g_mining.z = hit.z;
         g_mining.progress = 0.0f;
-        s_lastUs = now; s_digTicks = 0.0f;
+        s_lastUs = now; s_digTicks = 0.0f; s_chipTicks = 0.0f;
+        particlesCrackHit(&g_world, hit.x, hit.y, hit.z, id, data, hit.face);
         playerSwing();
         Tile::tiles[id]->attack(&g_world, hit.x, hit.y, hit.z, g_level.player);
     }
@@ -280,6 +284,10 @@ static bool continueMining(const BlockHit& hit) {
     Item* it = (sel && sel->id > 0 && sel->id < 4096) ? Item::items[sel->id] : nullptr;
     bool canDestroy = !tileNeedsTool(id, data) || (it && it->canDestroySpecial(id));
     float speed = canDestroy ? (it ? it->getDestroySpeed(id) : 1.0f) : 1.0f;
+    if (canDestroy && sel && !sel->isNull() && speed > 1.0f) {
+        int eff = enchGetLevel(sel->ench, ENCH_EFFICIENCY);
+        if (eff > 0) speed += (float)(eff * eff + 1);
+    }
 
     float perTick = (speed / dt) / (canDestroy ? 30.0f : 100.0f);
 
@@ -289,10 +297,14 @@ static bool continueMining(const BlockHit& hit) {
     if (s_breakCooldownUs && !timeReached(now, s_breakCooldownUs)) { BREAK_REFUSE("cooldown"); return false; }
     g_mining.progress += perTick * ticks;
 
+    s_chipTicks += ticks;
+    if (s_chipTicks >= 2.0f) {
+        s_chipTicks -= 2.0f;
+        particlesCrackHit(&g_world, hit.x, hit.y, hit.z, id, data, hit.face);
+    }
     s_digTicks += ticks;
     if (s_digTicks >= 4.0f) {
         s_digTicks -= 4.0f;
-        particlesCrackHit(&g_world, hit.x, hit.y, hit.z, id, data, hit.face);
         const SoundType& s = g_tileSounds[Tile::tiles[id]->soundType];
         if (s.stepSound)
             g_level.playSound(hit.x + 0.5f, hit.y + 0.5f, hit.z + 0.5f, s.stepSound,
@@ -542,6 +554,7 @@ static bool isUsableBlockId(unsigned char id) {
     if (isDoor(id) || isTrapdoor(id) || isFenceGate(id) || isSign(id)) return true;
     switch (id) {
         case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER:
+        case BLOCK_ENCHANTING_TABLE:
         case BLOCK_FURNACE:        case BLOCK_FURNACE_LIT:
         case BLOCK_CHEST:
             return true;

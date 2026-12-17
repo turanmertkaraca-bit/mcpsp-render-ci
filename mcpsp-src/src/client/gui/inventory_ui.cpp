@@ -791,8 +791,8 @@ void inventoryDrawPc(MenuState& s) {
         textureBind(&s.guiAtlas);
         drawGuiItem(s.font, s_survCarried, curX + 4.0f, curY - 4.0f, PC_SLOT * S, WHITE, s.haveFont);
     } else if (hovered && s.haveFont) {
-        javaDrawTooltip(s.font, curX + 18.0f, curY,
-                        getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
+        javaDrawItemTooltip(s.font, curX + 18.0f, curY, hovered,
+                            getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
     }
 }
 

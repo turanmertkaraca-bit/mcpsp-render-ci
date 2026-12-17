@@ -8,6 +8,8 @@
 
 #include "world/level/world.h"
 #include "world/level/level.h"
+#include "world/level/weather.h"
+#include "world/level/levelgen/biome.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/storage/level_storage.h"
 #include "world/level/storage/worldlist.h"
@@ -18,6 +20,7 @@
 #include "client/renderer/item_hand.h"
 #include "client/renderer/level/near_patch.h"
 #include "client/renderer/particle.h"
+#include "world/entity/xp_orb.h"
 #include "world/level/tile/redstone_ore.h"
 #include "world/item/crafting/recipe.h"
 #include "client/gui/hud.h"
@@ -77,6 +80,7 @@ void playerRespawn() {
     p->health = p->getMaxHealth();
     p->deathTime = 0; p->hurtTime = 0; p->invulnerableTime = 0;
     p->onFire = 0;
+    p->resetExperience();
 
     g_level.validateSpawn();
     int sx = p->hasRespawnPosition() ? p->respawnX : g_level.spawnX;
@@ -97,6 +101,8 @@ void releaseWorldAndPlayer() {
     g_level.removeAllEntities();
     g_level.removeAllTileEntities();
     hudChatClear();
+    weatherReset(g_weather, (unsigned int)rand());
+    xpOrbsReset();
     delete g_level.player; g_level.player = 0;
     gameModeShutdown();
     g_worldBuilt = false;
@@ -112,6 +118,7 @@ void quitToMenuNoSave(MenuState& s) {
     g_uiParentIsInventory = false;
     g_furnaceOpen = false;
     chestClose();
+    enchantClose();
     signStopEdit();
     g_deadScreen = false;
     g_paused = false;
@@ -174,9 +181,48 @@ static void runTicks(MenuState& s, unsigned int btn, unsigned char lx, unsigned 
         profEnd(PROF_TTE);
         g_world.simTick = false;
 
-        if (g_worldBuilt) g_level.tickCaveMood();
+        if (g_worldBuilt) {
+            g_level.tickCaveMood();
+            weatherTick(g_weather, (unsigned int)rand());
+            if (g_weather.rainLevel > 0.25f && g_level.player) {
+                int px = (int)floorf(g_level.player->x);
+                int pz = (int)floorf(g_level.player->z);
+                BiomeId pb = biomeAtWorld(worldSeed(), px, pz);
+                if (!biomeIsDesert(pb) && !biomeIsSnowy(pb)) {
+                    // Ground raindrop splash particles on open exposed blocks
+                    for (int sp = 0; sp < 2; sp++) {
+                        int sx = px + (rand() % 13) - 6;
+                        int sz = pz + (rand() % 13) - 6;
+                        if (worldChunkReady(&g_world, sx >> 4, sz >> 4) && g_world.heightmap) {
+                            int ty = (int)g_world.heightmap[worldColumn(&g_world, sx, sz)];
+                            if (ty > 0 && ty < WORLD_H - 1 &&
+                                fabsf((float)ty - g_level.player->y) < 12.0f) {
+                                particlesSplash((float)sx + (float)(rand() % 100) * 0.01f,
+                                                (float)ty + 0.08f,
+                                                (float)sz + (float)(rand() % 100) * 0.01f,
+                                                0.0f, 0.08f, 0.0f);
+                            }
+                        }
+                    }
+                    // Gentle ambient rain audio when outdoors or near open sky
+                    if (g_weather.soundTimer <= 0) {
+                        int py = (int)floorf(g_level.player->y);
+                        if (py < 0) py = 0; else if (py >= WORLD_H) py = WORLD_H - 1;
+                        int sky = lightSkyGet(&g_world, px, py, pz);
+                        if (sky >= 4) {
+                            float vol = (0.14f + 0.22f * g_weather.rainLevel) * ((float)sky / 15.0f);
+                            soundPlay("ambient.weather.rain", vol, 0.9f + (float)(rand() % 20) * 0.01f, SND_CAT_AMBIENT);
+                        }
+                        g_weather.soundTimer = 28;
+                    }
+                }
+            }
+        }
         profBegin(PROF_TPART);
-        if (g_worldBuilt && g_level.player) particlesTick(&g_world, g_level.player->x, g_level.player->y, g_level.player->z);
+        if (g_worldBuilt && g_level.player) {
+            particlesTick(&g_world, g_level.player->x, g_level.player->y, g_level.player->z);
+            xpOrbsTick(&g_world, g_level.player);
+        }
         profEnd(PROF_TPART);
 
         if (g_worldBuilt && g_autosave > 0) {
@@ -271,6 +317,11 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
     }
     if (g_chestOpen) {
         chestScreen().handleInput(s, uiPressed, uiHeld);
+        runTicks(s, 0, 128, 128);
+        return;
+    }
+    if (g_enchantOpen) {
+        enchantScreen().handleInput(s, uiPressed, uiHeld);
         runTicks(s, 0, 128, 128);
         return;
     }

@@ -521,8 +521,8 @@ void ChestScreen::renderContent(MenuState& s) {
         } else if (s.haveFont) {
             ItemInstance* hovered = paneItem(s_pane, s_cursor[s_pane]);
             if (hovered && !hovered->isNull()) {
-                javaDrawTooltip(s.font, curX + 18.0f, curY,
-                                getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
+                javaDrawItemTooltip(s.font, curX + 18.0f, curY, hovered,
+                                    getBlockName(hovered->id, (unsigned char)hovered->data), 1.0f);
             }
         }
     }

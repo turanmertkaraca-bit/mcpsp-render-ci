@@ -718,9 +718,9 @@ int main(int argc, char* argv[]) {
                          PSP_CTRL_DISC | PSP_CTRL_MS);
         unsigned int currentBtn = pad.Buttons;
 
-        extern bool g_invOpen, g_chestOpen, g_furnaceOpen, g_craftOpen, g_armorOpen;
+        extern bool g_invOpen, g_chestOpen, g_furnaceOpen, g_enchantOpen, g_craftOpen, g_armorOpen;
         extern bool g_paused, g_optionsOpen;
-        bool inGameMenu = g_invOpen || g_chestOpen || g_furnaceOpen || g_craftOpen ||
+        bool inGameMenu = g_invOpen || g_chestOpen || g_furnaceOpen || g_enchantOpen || g_craftOpen ||
                           g_armorOpen || g_paused || g_optionsOpen;
 
         if (menuScreen(s.screen) || inGameMenu) {
@@ -825,12 +825,12 @@ int main(int argc, char* argv[]) {
 
             { extern bool g_photoPending;
               if (gameProgressScreenUp() && !g_photoPending) { guEndFrame(); continue; } }
-            extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen, g_chestOpen, g_deadScreen;
+            extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen, g_chestOpen, g_enchantOpen, g_deadScreen;
             extern int g_showFps, g_showCoords;
             extern int g_hideGui;
             extern bool g_photoPending;
             const bool hideHudText = g_invOpen || g_craftOpen || g_armorOpen ||
-                                     g_furnaceOpen || g_chestOpen || g_deadScreen;
+                                     g_furnaceOpen || g_chestOpen || g_enchantOpen || g_deadScreen;
             if (!hideHudText && !g_photoPending && !g_hideGui) {
 
                 float ty = 10.0f;

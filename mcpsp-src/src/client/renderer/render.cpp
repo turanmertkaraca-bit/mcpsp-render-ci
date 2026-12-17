@@ -1,5 +1,7 @@
 #include "client/skin/skin_pack.h"
 #include "client/renderer/render.h"
+#include "world/entity/sprint_math.h"
+#include "world/level/weather.h"
 #include "client/renderer/level/lod_horizon.h"
 #include "platform/dcache.h"
 #include "world/level/level.h"
@@ -25,6 +27,7 @@
 #include "client/renderer/item_hand.h"
 #include "client/renderer/entity/player_model.h"
 #include "client/renderer/particle.h"
+#include "world/entity/xp_orb.h"
 #include "world/level/storage/level_storage.h"
 #include "world/entity/tripod_camera.h"
 #include "util/prof.h"
@@ -238,6 +241,16 @@ static void updateDayColors(float alpha) {
     g_skyDomeColorNow = scaleABGR(baseSky, sb, sb, sb);
     g_skyColorNow     = scaleABGR(SKY_COLOR, fb*0.94f+0.06f, fb*0.94f+0.06f, fb*0.91f+0.09f);
     g_cloudColorNow   = scaleABGR(0xCCFFFFFFu, fb*0.90f+0.10f, fb*0.90f+0.10f, fb*0.85f+0.15f);
+
+    const float rainNow = g_weather.prevRainLevel + (g_weather.rainLevel - g_weather.prevRainLevel) * alpha;
+    if (rainNow > 0.005f) {
+        unsigned int stormSky   = scaleABGR(0xFF7A6D64u, sb * 0.85f + 0.15f, sb * 0.85f + 0.15f, sb * 0.88f + 0.12f);
+        unsigned int stormFog   = scaleABGR(0xFF8C7E74u, fb * 0.85f + 0.15f, fb * 0.85f + 0.15f, fb * 0.88f + 0.12f);
+        unsigned int stormCloud = scaleABGR(0xCC989088u, fb * 0.80f + 0.20f, fb * 0.80f + 0.20f, fb * 0.80f + 0.20f);
+        g_skyDomeColorNow = weatherBlendABGR(g_skyDomeColorNow, stormSky, rainNow * 0.72f);
+        g_skyColorNow     = weatherBlendABGR(g_skyColorNow, stormFog, rainNow * 0.78f);
+        g_cloudColorNow   = weatherBlendABGR(g_cloudColorNow, stormCloud, rainNow * 0.75f);
+    }
 
     float sr, sg, sb2, sa;
     if (skySunriseColor(alpha, &sr, &sg, &sb2, &sa)) {
@@ -1039,6 +1052,143 @@ static void loadWorldView(float ex, float ey, float ez,
     sceGumLookAt(&eye, &ctr, &up);
 }
 
+static void underwaterScreenEffect() {
+    unsigned int tint = 0;
+    if (isWaterId(s_eyeBlk)) {
+        tint = 0x56A85416u; // soft translucent aquatic blue-teal veil (ABGR)
+    } else if (isLavaId(s_eyeBlk)) {
+        tint = 0x70143CC8u; // warm translucent magma haze (ABGR)
+    } else {
+        return;
+    }
+
+    guOrtho();
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDisable(GU_DEPTH_TEST);
+    sceGuDepthMask(GU_TRUE);
+    sceGuDisable(GU_FOG);
+    sceGuDisable(GU_ALPHA_TEST);
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+
+    struct UwVtx { unsigned int color; short x, y, z; };
+    UwVtx* v = (UwVtx*)guFrameAlloc(2 * sizeof(UwVtx));
+    if (v) {
+        v[0].color = tint; v[0].x = 0;            v[0].y = 0;             v[0].z = 0;
+        v[1].color = tint; v[1].x = GU_SCR_WIDTH; v[1].y = GU_SCR_HEIGHT; v[1].z = 0;
+        sceGuDrawArray(GU_SPRITES,
+                       GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_2D,
+                       2, 0, v);
+    }
+
+    sceGuDepthMask(GU_FALSE);
+    sceGuEnable(GU_DEPTH_TEST);
+    sceGuEnable(GU_ALPHA_TEST);
+    sceGuEnable(GU_TEXTURE_2D);
+}
+
+static void renderWeather(float ex, float ey, float ez, float alpha) {
+    float intensity = g_weather.prevRainLevel + (g_weather.rainLevel - g_weather.prevRainLevel) * alpha;
+    if (intensity <= 0.02f) return;
+
+    const int camBx = (int)floorf(ex);
+    const int camBz = (int)floorf(ez);
+    const long sd = worldSeed();
+    const float t = (float)g_cloudTicks + alpha;
+
+    // Compact 9x9 column ring around camera (max 80 columns * 2 strips * 6 verts = 960 verts)
+    static const int R = 4;
+    const int maxVerts = (2 * R + 1) * (2 * R + 1) * 12;
+    ColorVertex* verts = (ColorVertex*)guFrameAlloc((size_t)maxVerts * sizeof(ColorVertex));
+    if (!verts) return;
+
+    int nv = 0;
+    for (int dz = -R; dz <= R; dz++) {
+        for (int dx = -R; dx <= R; dx++) {
+            if (dx == 0 && dz == 0) continue;
+            int bx = camBx + dx;
+            int bz = camBz + dz;
+            if (!worldChunkReady(&g_world, bx >> 4, bz >> 4)) continue;
+
+            BiomeId b = biomeAtWorld(sd, bx, bz);
+            if (biomeIsDesert(b)) continue;
+            const bool snowy = biomeIsSnowy(b);
+
+            int topY = g_world.heightmap ? (int)g_world.heightmap[worldColumn(&g_world, bx, bz)] : 64;
+            float yLo = ey - 5.5f;
+            if ((float)topY > yLo) yLo = (float)topY;
+            float yHi = ey + 8.5f;
+            if (yLo >= yHi) continue;
+
+            // Deterministic per-column phase & sub-block jitter
+            unsigned int h = (unsigned int)(bx * 73856093 ^ bz * 19349663);
+            h ^= h >> 13; h *= 0x5bd1e995u;
+            float jx = (float)(h & 255u) / 255.0f;
+            float jz = (float)((h >> 8) & 255u) / 255.0f;
+            float phase = (float)((h >> 16) & 255u) / 255.0f;
+
+            float distFade = 1.0f - (float)(dx * dx + dz * dz) / (float)((R + 1) * (R + 1) * 2);
+            if (distFade < 0.2f) distFade = 0.2f;
+
+            // Emit 2 lightweight falling streaks / snowflakes per column
+            for (int k = 0; k < 2 && nv + 6 <= maxVerts; k++) {
+                float p = phase + (float)k * 0.5f;
+                float speed = snowy ? 0.08f : 0.65f;
+                float frac = fmodf(t * speed + p * 8.0f, 1.0f);
+                float py = yHi - frac * (yHi - yLo);
+                float segH = snowy ? 0.16f : 1.15f;
+                float segW = snowy ? 0.14f : 0.035f;
+                if (py - segH < (float)topY) continue;
+
+                float sway = snowy ? sinf(t * 0.09f + p * 6.28f) * 0.35f : 0.0f;
+                float cx = (float)bx + jx + sway + (k ? 0.3f : -0.2f);
+                float cz = (float)bz + jz + (k ? -0.25f : 0.25f);
+
+                // Alternate orientation between X and Z ribbons for full 360° visibility
+                float ox = (k == 0) ? segW : 0.0f;
+                float oz = (k == 0) ? 0.0f : segW;
+
+                unsigned int aTop = (unsigned int)(intensity * distFade * (snowy ? 190.0f : 115.0f));
+                if (aTop > 220u) aTop = 220u;
+                unsigned int aBot = snowy ? aTop : (aTop / 3u);
+                unsigned int cTop = snowy ? ((aTop << 24) | 0x00F4F4FFu) : ((aTop << 24) | 0x00E8C8A0u);
+                unsigned int cBot = snowy ? ((aBot << 24) | 0x00E8E8F8u) : ((aBot << 24) | 0x00D8B890u);
+
+                ColorVertex v0 = { cTop, cx - ox, py,        cz - oz };
+                ColorVertex v1 = { cTop, cx + ox, py,        cz + oz };
+                ColorVertex v2 = { cBot, cx + ox, py - segH, cz + oz };
+                ColorVertex v3 = { cBot, cx - ox, py - segH, cz - oz };
+                verts[nv++] = v0; verts[nv++] = v1; verts[nv++] = v2;
+                verts[nv++] = v2; verts[nv++] = v3; verts[nv++] = v0;
+            }
+        }
+    }
+
+    if (nv <= 0) return;
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDisable(GU_CULL_FACE);
+    sceGuDisable(GU_ALPHA_TEST);
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    sceGuDepthMask(GU_TRUE);
+
+    sceGumMatrixMode(GU_MODEL);
+    sceGumPushMatrix();
+    sceGumLoadIdentity();
+    extern float g_relBaseX, g_relBaseY, g_relBaseZ;
+    ScePspFVector3 tr = { -g_relBaseX, -g_relBaseY, -g_relBaseZ };
+    sceGumTranslate(&tr);
+    sceGumDrawArray(GU_TRIANGLES,
+                    GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D,
+                    nv, 0, verts);
+    sceGumPopMatrix();
+
+    sceGuDepthMask(GU_FALSE);
+    sceGuEnable(GU_ALPHA_TEST);
+    sceGuEnable(GU_CULL_FACE);
+    sceGuEnable(GU_TEXTURE_2D);
+}
+
 static void renderCrack(float ex, float ey, float ez, int bx, int by, int bz, float progress) {
     if (progress <= 0.0f || !g_haveTerrain) return;
     unsigned char id   = worldBlock(&g_world, bx, by, bz);
@@ -1086,7 +1236,7 @@ static void renderCrack(float ex, float ey, float ez, int bx, int by, int bz, fl
             for (int t = 0; t < 6; t++) {
                 const unsigned char* c = FQ[f][TRI[t]];
                 ChunkVertex& v = mesh[total++];
-                v.color = 0xFFFFFFFFu;
+                v.color = 0xCCFFFFFFu;
                 v.x = c[0] ? hi[0] : lo[0];
                 v.y = c[1] ? hi[1] : lo[1];
                 v.z = c[2] ? hi[2] : lo[2];
@@ -1112,13 +1262,14 @@ static void renderCrack(float ex, float ey, float ez, int bx, int by, int bz, fl
     textureBind(&g_terrain);
 
     if (g_terrain.mipCount && !g_noMipmap) sceGuTexLevelMode(GU_TEXTURE_CONST, 0.0f);
+    sceGuEnable(GU_ALPHA_TEST);
+    sceGuAlphaFunc(GU_GREATER, 16, 0xff);
     sceGuEnable(GU_BLEND);
-
-    sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
     sceGuDisable(GU_CULL_FACE);
     sceGuDepthMask(GU_TRUE);
 
-    sceGuDepthOffset(80);
+    sceGuDepthOffset(120);
     sceGumMatrixMode(GU_MODEL);
     sceGumPushMatrix();
     sceGumLoadIdentity();
@@ -1132,6 +1283,7 @@ static void renderCrack(float ex, float ey, float ez, int bx, int by, int bz, fl
     if (g_terrain.mipCount && !g_noMipmap) textureMipAuto();
     sceGuDepthOffset(0);
 
+    sceGuAlphaFunc(GU_GREATER, 0, 0xff);
     sceGuDepthMask(GU_FALSE);
     sceGuEnable(GU_CULL_FACE);
     sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
@@ -1754,7 +1906,14 @@ void gameRender(MenuState& s) {
             eyeBlk = worldBlock(&g_world, camBx, camBy + 1, camBz);
     }
 
-    float fov = isWaterId(eyeBlk) ? 60.0f : 70.0f;
+    static float s_smoothFov = 70.0f;
+    const bool pSprinting = (g_level.player && g_level.player->isSprinting());
+    const bool pFlyingFast = (g_level.player && g_level.player->flying &&
+                              (g_level.player->xd * g_level.player->xd + g_level.player->zd * g_level.player->zd) > 0.04f);
+    const bool pBowDraw = (g_level.player && g_level.player->isUsingItem() &&
+                           g_level.player->getUseItem() && g_level.player->getUseItem()->id == ITEM_BOW);
+    s_smoothFov = dynamicFovStep(s_smoothFov, isWaterId(eyeBlk), pSprinting, pFlyingFast, pBowDraw);
+    float fov = s_smoothFov;
 
     s_eyeBlk = eyeBlk;
 
@@ -1970,9 +2129,16 @@ void gameRender(MenuState& s) {
             sceGuDisable(GU_BLEND);
             SET_WORLD_FOG(lodFar * 0.56f, lodFar * 0.96f, g_skyColorNow);
         } else {
-            /* Java EntityRenderer.setupFog(): glFogStart(farPlaneDistance * 0.75F),
-             * glFogEnd(farPlaneDistance). */
-            SET_WORLD_FOG(fogDist * 0.75f, fogDist, g_skyColorNow);
+            /* Blend fog smoothly toward dark stone slate when deep underground,
+             * and tighten fog start smoothly during rainstorms. */
+            unsigned int effFogCol = g_skyColorNow;
+            int eyeSky = lightSkyGet(&g_world, (int)floorf(ix), (int)floorf(iy), (int)floorf(iz));
+            if (eyeSky < 8 && iy < 58.0f) {
+                float caveT = (float)(8 - eyeSky) / 8.0f;
+                effFogCol = weatherBlendABGR(effFogCol, 0xFF1A1614u, caveT * 0.75f);
+            }
+            float rainPull = 0.75f - 0.18f * g_weather.rainLevel;
+            SET_WORLD_FOG(fogDist * rainPull, fogDist, effFogCol);
         }
 
         if (fogDist < vdEff) g_fogCullDist = fogDist + 24.0f;
@@ -2019,17 +2185,21 @@ void gameRender(MenuState& s) {
     profEnd(PROF_WATER);
     if (isWaterId(eyeBlk)) sceGuFrontFace(GU_CCW);
 
+    if (g_weather.rainLevel > 0.02f && !isWaterId(eyeBlk) && !isLavaId(eyeBlk))
+        renderWeather(px0, py0, pz0, a);
+
     profBegin(PROF_PART);
     if (g_haveParticles)
         particlesRender(&g_world, iyaw, ipitch, a,
                         g_haveTerrain ? &g_terrain : 0, &g_particlesTex,
                         g_haveGuiBlocks ? &g_guiBlocks : 0);
+    xpOrbsRender(iyaw, ipitch, a);
     profEnd(PROF_PART);
 
     extern int g_thirdPerson;
     extern bool g_deadScreen;
     const bool anyScreenOpen = g_invOpen || g_craftOpen || g_armorOpen ||
-                               g_furnaceOpen || g_chestOpen || g_deadScreen;
+                               g_furnaceOpen || g_chestOpen || g_enchantOpen || g_deadScreen;
     sceGuDepthMask(GU_FALSE);
     if (!anyScreenOpen && !g_paused && !g_optionsOpen)
         renderSelectionOutline(px0, py0, pz0);
@@ -2042,7 +2212,10 @@ void gameRender(MenuState& s) {
         itemHandDraw(a, bs, bc);
     }
 
-    if (g_worldBuilt) fireScreenEffect();
+    if (g_worldBuilt) {
+        fireScreenEffect();
+        underwaterScreenEffect();
+    }
 
     profBegin(PROF_HUD);
 

@@ -11,8 +11,20 @@ static void normalizePlane(int side) {
     if (mag > 0.0f) { p[0] /= mag; p[1] /= mag; p[2] /= mag; p[3] /= mag; }
 }
 
-void worldSetFrustumCamera(float, float, float, float, float, float,
+float g_camFwdX = 0.0f;
+float g_camFwdZ = 1.0f;
+
+extern void worldSetStreamForward(float fx, float fz);
+
+void worldSetFrustumCamera(float, float, float, float fx, float, float fz,
                            float, float, float, float, float) {
+    float fl2 = fx * fx + fz * fz;
+    if (fl2 > 1e-4f) {
+        float inv = 1.0f / sqrtf(fl2);
+        g_camFwdX = fx * inv;
+        g_camFwdZ = fz * inv;
+        worldSetStreamForward(g_camFwdX, g_camFwdZ);
+    }
     ScePspFMatrix4 proj, view, clip;
     sceGumMatrixMode(GU_PROJECTION); sceGumStoreMatrix(&proj);
     sceGumMatrixMode(GU_VIEW);       sceGumStoreMatrix(&view);

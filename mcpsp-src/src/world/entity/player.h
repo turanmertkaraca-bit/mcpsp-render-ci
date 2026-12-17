@@ -132,7 +132,11 @@ public:
 
     virtual float getRidingHeight() { return heightOffset - 0.5f; }
 
-    virtual float getBaseSpeed() { return 0.1f; }
+    bool sprinting;
+    bool isSprinting() const { return sprinting; }
+    void setSprinting(bool s) { sprinting = s; }
+
+    virtual float getBaseSpeed() { return sprinting ? 0.13f : 0.1f; }
     virtual int  getEntityTypeId() const;
     virtual int  getMaxHealth() { return 20; }
 
@@ -166,6 +170,7 @@ public:
     // Mob::actuallyHurt() unconditionally applies getDamageAfterArmorAbsorb(),
     // which also calls hurtArmor(). starve() needs the subtraction without
     // either of those.
+    int getEnchantProtection() const;
     virtual void actuallyHurt(int dmg);
 
     // Set while starve() is inside Mob::hurt(), consumed by actuallyHurt().
@@ -203,6 +208,12 @@ public:
     int score;
     int getScore() const { return score; }
     virtual void awardKillScore(Entity* victim, int amount) { score += amount; }
+
+    int   xpLevel;
+    float xpProgress;
+    int   xpTotal;
+    void  addExperience(int amount);
+    void  resetExperience() { xpLevel = 0; xpProgress = 0.0f; xpTotal = 0; }
 
     enum { BED_OK = 0, BED_NOT_POSSIBLE_HERE = 1, BED_NOT_POSSIBLE_NOW = 2,
            BED_TOO_FAR_AWAY = 3, BED_OTHER_PROBLEM = 4, BED_NOT_SAFE = 5 };
