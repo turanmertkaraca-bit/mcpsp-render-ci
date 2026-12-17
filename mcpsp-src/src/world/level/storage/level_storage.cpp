@@ -177,6 +177,9 @@ static CompoundTag* buildPlayerTag(World* w) {
     p->put("Motion",   floatList(0.0f, 0.0f, 0.0f));
     p->put("Rotation", floatList(g_level.player->yRot, g_level.player->xRot));
     p->putShort("Health", (short)g_level.player->health);
+    p->putInt("XpLevel", g_level.player->xpLevel);
+    p->putFloat("XpP", g_level.player->xpProgress);
+    p->putInt("XpTotal", g_level.player->xpTotal);
 
     // Hunger. 1.7.10 EntityPlayer.writeEntityToNBT() calls foodStats.writeNBT(),
     // which emits foodLevel / foodTickTimer / foodSaturationLevel /
@@ -203,6 +206,7 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it->id);
             slot->putByte("Count", (char)it->count);
             slot->putShort("Damage", it->data);
+            if (it->ench) slot->putShort("Ench", (short)it->ench);
             inv->add(slot);
         }
     } else {
@@ -238,6 +242,7 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it.id);
             slot->putByte("Count", (char)it.count);
             slot->putShort("Damage", it.data);
+            if (it.ench) slot->putShort("Ench", (short)it.ench);
             ar->add(slot);
         }
         p->put("Armor", ar);
@@ -272,7 +277,7 @@ static bool saveLevelDat(World* w, const char* absDir, long seed, int gameType, 
     return writeDatFile(absDir, "level.dat", head, 8, mw);
 }
 
-struct SavedSlot { short id; short damage; short count; bool used; };
+struct SavedSlot { short id; short damage; short count; unsigned short ench; bool used; };
 static SavedSlot g_loadedHotbar[Inventory::HOTBAR];
 static SavedSlot g_loadedStorage[Inventory::SURVIVAL_SLOTS];
 static int       g_loadedLinks[Inventory::HOTBAR];
@@ -313,6 +318,9 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
             }
             if (rot->size() >= 2) { g_level.player->yRot = rot->getFloat(0); g_level.player->xRot = rot->getFloat(1); }
             if (p->contains("Health")) g_level.player->health = p->getShort("Health");
+            if (p->contains("XpLevel")) g_level.player->xpLevel = p->getInt("XpLevel");
+            if (p->contains("XpP"))     g_level.player->xpProgress = p->getFloat("XpP");
+            if (p->contains("XpTotal")) g_level.player->xpTotal = p->getInt("XpTotal");
 
             // Hunger. readNBT() itself no-ops when "foodLevel" is absent, so a
             // world saved before this feature existed comes back at the
@@ -357,6 +365,7 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                     g_loadedStorage[si].id     = id;
                     g_loadedStorage[si].damage = slot->getShort("Damage");
                     g_loadedStorage[si].count  = cnt;
+                    g_loadedStorage[si].ench   = slot->contains("Ench") ? (unsigned short)slot->getShort("Ench") : 0;
                     g_loadedStorage[si].used   = true;
                 } else {
                     if (si < 0 || si >= Inventory::HOTBAR) continue;
@@ -364,6 +373,7 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                     g_loadedHotbar[si].damage = slot->getShort("Damage");
 
                     g_loadedHotbar[si].count  = (unsigned char)slot->getByte("Count");
+                    g_loadedHotbar[si].ench   = slot->contains("Ench") ? (unsigned short)slot->getShort("Ench") : 0;
                     g_loadedHotbar[si].used   = true;
                 }
             }
@@ -378,7 +388,8 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                     g_level.player->armor[i] = ItemInstance(
                         slot->getShort("id"),
                         (short)(unsigned char)slot->getByte("Count"),
-                        slot->getShort("Damage"));
+                        slot->getShort("Damage"),
+                        slot->contains("Ench") ? (unsigned short)slot->getShort("Ench") : 0);
                 }
             }
         }
@@ -515,7 +526,8 @@ void applyLoadedHotbar() {
 
             ItemInstance stack(g_loadedStorage[s].id,
                                g_loadedStorage[s].count,
-                               g_loadedStorage[s].damage);
+                               g_loadedStorage[s].damage,
+                               g_loadedStorage[s].ench);
             g_level.player->inventory->setItem(
                 s + g_level.player->inventory->firstGridSlot(), &stack);
         }
@@ -543,7 +555,7 @@ void applyLoadedHotbar() {
                  + g_level.player->inventory->firstGridSlot();
         int n = g_loadedHotbar[i].count;
         if (n <= 0) n = 1;
-        ItemInstance stack(g_loadedHotbar[i].id, (short)n, g_loadedHotbar[i].damage);
+        ItemInstance stack(g_loadedHotbar[i].id, (short)n, g_loadedHotbar[i].damage, g_loadedHotbar[i].ench);
         g_level.player->inventory->setItem(slot, &stack);
         g_level.player->inventory->linkSlot(i, slot);
     }

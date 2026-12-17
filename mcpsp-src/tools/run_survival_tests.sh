@@ -48,4 +48,9 @@ echo "=== world limits, cave occlusion, far TEs & animals ==="
 if [ -x "$HERE/world_limits_test_run.sh" ]; then bash "$HERE/world_limits_test_run.sh" | grep -E "RESULT|  ok|FAIL" || rc=1
 else echo "  (world_limits_test_run.sh not present)"; fi
 
+echo
+echo "=== v2.0 proximity culling, streaming, sprint/FOV, weather, XP & enchanting ==="
+if [ -f "$HERE/v2_polish_test_run.sh" ]; then bash "$HERE/v2_polish_test_run.sh" | grep -E "v2_polish_test|RESULT|FAIL" || rc=1
+else echo "  (v2_polish_test_run.sh not present)"; fi
+
 exit $rc

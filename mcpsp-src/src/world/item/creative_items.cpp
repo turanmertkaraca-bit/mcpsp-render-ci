@@ -100,6 +100,7 @@ const CreativeEntry kItems[] = {
     { BLOCK_BOOKSHELF,          1, 0 },
     { ITEM_PAINTING,            1, 0 },
     { BLOCK_CRAFTING_TABLE,     1, 0 },
+    { BLOCK_ENCHANTING_TABLE,   1, 0 },
     { BLOCK_STONECUTTER,        1, 0 },
     { BLOCK_CHEST,              1, 0 },
     { BLOCK_FURNACE,            1, 0 },

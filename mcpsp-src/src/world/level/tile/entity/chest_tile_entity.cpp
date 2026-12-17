@@ -195,6 +195,7 @@ bool ChestTileEntity::save(CompoundTag* tag) {
             c->putShort("id", it->id);
             c->putByte("Count", (char)it->count);
             c->putShort("Damage", it->data);
+            if (it->ench != 0) c->putShort("Ench", (short)it->ench);
             items->add(c);
         }
     }
@@ -219,6 +220,7 @@ void ChestTileEntity::load(CompoundTag* tag) {
         ItemInstance stack(c->getShort("id"),
                            (unsigned char)c->getByte("Count"),
                            c->getShort("Damage"));
+        if (c->contains("Ench")) stack.ench = (unsigned short)c->getShort("Ench");
         container.setItem(slot, &stack);
     }
 

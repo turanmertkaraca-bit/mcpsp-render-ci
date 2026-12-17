@@ -1,4 +1,5 @@
 #include "world/level/chunk/chunk_cache.h"
+#include "client/renderer/level/stream_cull.h"
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/levelgen/mcpegen.h"
@@ -351,16 +352,29 @@ int worldStreamRadius(const World* w) {
     return r > cap ? cap : r;
 }
 
+static float s_streamFwdX = 0.0f;
+static float s_streamFwdZ = 1.0f;
+
+void worldSetStreamForward(float fx, float fz) {
+    float l2 = fx * fx + fz * fz;
+    if (l2 > 1e-4f) {
+        float inv = 1.0f / sqrtf(l2);
+        s_streamFwdX = fx * inv;
+        s_streamFwdZ = fz * inv;
+    }
+}
+
 int worldStream(World* w, float px, float pz, int budgetMs) {
 
     if (worldFitsInWindow(w)) return 0;
     const int pcx = (int)floorf(px) >> 4, pcz = (int)floorf(pz) >> 4;
     const int R = worldStreamRadius(w);
-    const int E = R + 1;
+    const int E = streamEvictRadius(R, w->slotN);
     const unsigned int tStart = sceKernelGetSystemTimeLow();
+    const unsigned int budgetUs = (unsigned int)(budgetMs > 0 ? budgetMs : 1) * 1000u;
     int brought = 0;
 
-    const unsigned int EVICT_BUDGET_US = 800;
+    const unsigned int EVICT_BUDGET_US = 600;
     int dirtySaved = 0;
     for (int i = 0; i < w->slotN * w->slotN; i++) {
         LevelChunk* c = &w->slots[i];
@@ -392,15 +406,23 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
         else c->generating = false;
     }
 
-    bool stepped = finishStep(w);
-    if (stepped && !s_pend) brought++;
+    // Drain multiple quick finalization stages within the frame budget so
+    // chunks become meshable in 1-2 frames without hitching.
+    bool stepped = false;
+    for (int sub = 0; sub < 3 && s_pend; sub++) {
+        if (!finishStep(w)) break;
+        stepped = true;
+        if (!s_pend) { brought++; break; }
+        if ((unsigned int)(sceKernelGetSystemTimeLow() - tStart) >= budgetUs) break;
+    }
     if (s_workerThid < 0 && stepped) return brought;
     if (g_jobPending || g_jobDone) return brought;
 
     {
-        if ((unsigned int)(sceKernelGetSystemTimeLow() - tStart) > (unsigned int)budgetMs * 1000u)
+        if ((unsigned int)(sceKernelGetSystemTimeLow() - tStart) > budgetUs)
             return brought;
-        int bestX = 0, bestZ = 0, bestD = 0x7FFFFFFF;
+        int bestX = 0, bestZ = 0;
+        float bestScore = 1e30f;
         for (int dz = -R; dz <= R; dz++)
             for (int dx = -R; dx <= R; dx++) {
                 int cx = pcx + dx, cz = pcz + dz;
@@ -411,10 +433,11 @@ int worldStream(World* w, float px, float pz, int budgetMs) {
                 }
                 if (!worldChunkInBounds(cx, cz)) continue;
                 if (worldChunkReady(w, cx, cz)) continue;
-                int d = dx * dx + dz * dz;
-                if (d < bestD) { bestD = d; bestX = cx; bestZ = cz; }
+                // Keep 2-chunk safety ring (d2 <= 4.5) isotropic, then favor forward cone
+                float score = streamForwardScore((float)dx, (float)dz, s_streamFwdX, s_streamFwdZ, 4.5f);
+                if (score < bestScore) { bestScore = score; bestX = cx; bestZ = cz; }
             }
-        if (bestD == 0x7FFFFFFF) return brought;
+        if (bestScore >= 1e29f) return brought;
 
         if (chunkStorageUnreachable()) return brought;
         claim(w, bestX, bestZ);

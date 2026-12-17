@@ -162,7 +162,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
         s->vertexCount = s->waterCount = s->leavesCount = s->noMipCount = 0;
         s->noMipLavaStart = 0;
         s->skyLit = false;
-        if (s->visMask != 0x7FFF) { s->visMask = 0x7FFF; g_caveVisDirty = 1; }
+        s->visMask = 0x7FFF;
         s->dirty = false;
 
         s->by0 = s->by1 = s->lby0 = s->lby1 = s->wby0 = s->wby1 = (float)y0;
@@ -226,9 +226,8 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
         unsigned int t0 = sceKernelGetSystemTimeLow();
 #endif
 
-        unsigned short builtVisMask = 0x7FFF;
         profBegin(PROF_MEMIT);
-        int rc = meshSectionSink(w, ox, oz, y0, y1, &sk, &nLava, leavesOpaque, leavesCull, &builtVisMask);
+        int rc = meshSectionSink(w, ox, oz, y0, y1, &sk, &nLava, leavesOpaque, leavesCull, 0);
         profEnd(PROF_MEMIT);
 #if MESH_PROFILE
         unsigned int t1 = sceKernelGetSystemTimeLow(); g_tEmit += t1 - t0;
@@ -246,7 +245,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
             for (int L = 0; L < 4; L++)
                 if (qhi[L] >= qlo[L]) { plo[L] = chunkPackDecodeY(qlo[L], y0); phi[L] = chunkPackDecodeY(qhi[L], y0); }
 
-            if (s->visMask != builtVisMask) { s->visMask = builtVisMask; g_caveVisDirty = 1; }
+            s->visMask = 0x7FFF;
             oom = (n0 && !s->mesh) || (n1 && !s->water) || (n2 && !s->leaves) || (n3 && !s->noMip);
 #if MESH_PROFILE
             g_tPack += sceKernelGetSystemTimeLow() - t1;
@@ -263,8 +262,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
 
         buildLayer(w, ox, oz, y0, y1, 3, &s->noMip,  &s->noMipCount,  leavesOpaque, leavesCull, &oom,
                    &s->noMipLavaStart, plo+3, phi+3);
-        unsigned short builtVisMask = chunkComputeVisMask(w, ox, oz, y0);
-        if (s->visMask != builtVisMask) { s->visMask = builtVisMask; g_caveVisDirty = 1; }
+        s->visMask = 0x7FFF;
     }
     s->leavesOpaqueBand = leavesOpaque;
     s->leavesCullBand = leavesCull;
@@ -319,5 +317,4 @@ void chunkInitLazy(ChunkMesh* c, int ox, int oz) {
         s->caveVis = true;
         s->dirty = true;
     }
-    g_caveVisDirty = 1;
 }

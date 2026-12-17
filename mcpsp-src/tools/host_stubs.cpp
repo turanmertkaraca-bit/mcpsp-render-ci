@@ -24,6 +24,7 @@ void Level::playSound(float, float, float, const char*, float, float) const {}
 void guiOpenChest(ChestTileEntity*) {}
 void guiOpenFurnace(FurnaceTileEntity*) {}
 void guiOpenSignEditor(SignTileEntity*) {}
+void guiOpenEnchant(int, int, int) {}
 bool chestGuiSuppressed() { return true; }
 
 // Tables FurnaceTileEntity::getBurnDuration() indexes into.

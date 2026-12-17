@@ -25,7 +25,9 @@ RES_BASE = "https://resources.download.minecraft.net"
 
 # Map MCPSP sound names (<=23 chars) -> Mojang 1.7.10 asset keys (without "minecraft/sounds/")
 SFX_MAP = {
+    "ambient.weather.rain": ["ambient/weather/rain1.ogg", "ambient/weather/rain2.ogg", "ambient/weather/rain3.ogg", "ambient/weather/rain4.ogg"],
     "damage.fallbig":   ["damage/fallbig.ogg"],
+    "damage.hit":       ["damage/hit1.ogg", "damage/hit2.ogg", "damage/hit3.ogg"],
     "damage.fallsmall": ["damage/fallsmall.ogg"],
     "fire.fire":        ["fire/fire.ogg"],
     "fire.ignite":      ["fire/ignite.ogg"],
@@ -55,6 +57,8 @@ SFX_MAP = {
     "random.fuse":        ["random/fuse.ogg"],
     "random.glass":       ["random/glass1.ogg", "random/glass2.ogg", "random/glass3.ogg"],
     "random.hurt":        ["damage/hit1.ogg", "damage/hit2.ogg", "damage/hit3.ogg"],
+    "random.levelup":     ["random/levelup.ogg"],
+    "random.orb":         ["random/orb.ogg"],
     "random.pop":         ["random/pop.ogg"],
     "random.pop2":        ["random/pop.ogg"],
     "random.splash":      ["random/splash.ogg", "liquid/splash.ogg"],

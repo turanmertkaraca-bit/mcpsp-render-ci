@@ -294,6 +294,7 @@ void Item::initItems() {
             { BLOCK_TORCH, 3 }, { BLOCK_FIRE, 1 }, { BLOCK_STAIRS_PLANKS, 1 }, { BLOCK_CHEST, 2 },
             { BLOCK_STAIRS_SPRUCE, 1 }, { BLOCK_STAIRS_BIRCH, 1 }, { BLOCK_STAIRS_JUNGLE, 1 },
             { BLOCK_ORE_DIAMOND, 1 }, { BLOCK_DIAMOND_BLOCK, 2 }, { BLOCK_CRAFTING_TABLE, 2 },
+            { BLOCK_ENCHANTING_TABLE, 2 },
             { BLOCK_WHEAT, 4 }, { BLOCK_FARMLAND, 1 }, { BLOCK_FURNACE, 2 }, { BLOCK_FURNACE_LIT, 2 },
 
             { BLOCK_CARROTS, 4 }, { BLOCK_POTATOES, 4 }, { BLOCK_BEETROOT, 4 },

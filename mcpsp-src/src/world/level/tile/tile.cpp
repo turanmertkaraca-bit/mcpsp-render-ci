@@ -456,6 +456,11 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
             break;
         case BLOCK_OBSIDIAN:     *col = 5; *row = 2;  break;
         case BLOCK_GLOWING_OBSIDIAN: *col = 12; *row = 8;  break;
+        case BLOCK_ENCHANTING_TABLE:
+            if (f == F_TOP)       { *col = 1;  *row = 8; }
+            else if (f == F_DOWN) { *col = 5;  *row = 2; }
+            else                  { *col = 12; *row = 8; }
+            break;
         case BLOCK_GOLD_BLOCK:   *col = 7; *row = 1;  break;
         case BLOCK_IRON_BLOCK:   *col = 6; *row = 1;  break;
         case BLOCK_COAL_BLOCK:   *col = 13; *row = 10; break;
@@ -957,6 +962,11 @@ struct WorkbenchTile : Tile { WorkbenchTile(unsigned char i) : Tile(i) {}
         if (g_gameMode && !g_gameMode->isCreative()) guiOpenCrafting(id == BLOCK_STONECUTTER);
         return true;
     } };
+struct EnchantTableTile : Tile { EnchantTableTile(unsigned char i) : Tile(i) {}
+    bool use(World*, int x, int y, int z, Player*) {
+        guiOpenEnchant(x, y, z);
+        return true;
+    } };
 
 struct ReactorTile : EntityTile { ReactorTile(unsigned char i) : EntityTile(i) {}
     int getTileEntityType() { return TE_REACTOR; }
@@ -1429,6 +1439,7 @@ static float rawDestroySpeed(int id) {
         case BLOCK_IRON_BLOCK: case BLOCK_DIAMOND_BLOCK: case BLOCK_DOOR_IRON:
         case BLOCK_COAL_BLOCK:
         case BLOCK_IRON_BARS:
+        case BLOCK_ENCHANTING_TABLE:
             return 5.0f;
         case BLOCK_OBSIDIAN: case BLOCK_GLOWING_OBSIDIAN:
             return 10.0f;
@@ -1495,6 +1506,7 @@ static float rawExplosionResistance(int id) {
             return 3.0f;
 
         case BLOCK_OBSIDIAN: case BLOCK_GLOWING_OBSIDIAN:
+        case BLOCK_ENCHANTING_TABLE:
             return 1200.0f;
 
         case BLOCK_BEDROCK: case BLOCK_INVISIBLE_BEDROCK:
@@ -1593,6 +1605,8 @@ static Tile* makeTile(unsigned char id) {
             return new FurnaceTile(id);
         case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER:
             return new WorkbenchTile(id);
+        case BLOCK_ENCHANTING_TABLE:
+            return new EnchantTableTile(id);
         case BLOCK_NETHER_REACTOR:
             return new ReactorTile(id);
         case BLOCK_LAVA: case BLOCK_CALM_LAVA:

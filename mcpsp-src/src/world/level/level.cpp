@@ -1,4 +1,7 @@
 #include "world/level/level.h"
+#include "world/level/weather.h"
+
+WeatherState g_weather;
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/tile/material.h"
@@ -580,7 +583,6 @@ void Level::tickCaveMood() {
     if (!player) return;
 
     const int   kExtent    = 8;
-    const float kTickDelay = 6000.0f;
     const float kPosOffset = 2.0f;
 
     int bx = Mth::floor(player->x) + (rand() % (2 * kExtent + 1)) - kExtent;
@@ -590,8 +592,15 @@ void Level::tickCaveMood() {
     if (!hasChunksAt(bx, by, bz, bx, by, bz)) return;
 
     int sky = lightSkyGet(w, bx, by, bz);
-    if (sky > 0) caveMood -= (sky / 15.0f) * 0.001f;
-    else         caveMood -= (lightBlockGet(w, bx, by, bz) - 1) / kTickDelay;
+    int blk = lightBlockGet(w, bx, by, bz);
+    if (sky >= 12) {
+        caveMood -= (sky / 15.0f) * 0.002f;
+    } else if (sky == 0 && blk <= 5) {
+        // Reliably builds eerie cave ambience over ~45-90s in dark or dimly lit caves
+        caveMood += (float)(6 - blk) / 3600.0f;
+    } else if (sky == 0 && blk <= 8) {
+        caveMood += 1.0f / 7200.0f;
+    }
 
     if (caveMood < 1.0f) {
         if (caveMood < 0.0f) caveMood = 0.0f;

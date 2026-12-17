@@ -552,15 +552,19 @@ bool McpeGen::postProcessPhase(World* w, int chunkX, int chunkZ, int phase) {
     case 3: {
     BiomeId biome = (BiomeId)mPhaseBiome;
     if (!biomeIsDesert(biome) && !biomeIsWatery(biome)) {
-        int flCount = (biome == B_PLAINS || biome == B_FOREST) ? 3 : 2;
-        for (int i = 0; i < flCount; i++) { int x = xo + random.nextInt(16) + 8, y = random.nextInt(128), z = zo + random.nextInt(16) + 8; flowerFeature(w, random, x, y, z, BLOCK_FLOWER); }
-        if (random.nextInt(2) == 0) { int x = xo + random.nextInt(16) + 8, y = random.nextInt(128), z = zo + random.nextInt(16) + 8; flowerFeature(w, random, x, y, z, BLOCK_ROSE); }
+        int flCount = (biome == B_PLAINS || biome == B_FOREST || biome == B_BIRCH_FOREST) ? 3 : 2;
+        for (int i = 0; i < flCount; i++) { int x = xo + random.nextInt(16) + 8, y = 120, z = zo + random.nextInt(16) + 8; flowerFeature(w, random, x, y, z, BLOCK_FLOWER); }
+        int roseCount = (biome == B_PLAINS || biome == B_FOREST || biome == B_ROOFED_FOREST) ? 2 : 1;
+        for (int i = 0; i < roseCount; i++) { if (random.nextInt(2) == 0) { int x = xo + random.nextInt(16) + 8, y = 120, z = zo + random.nextInt(16) + 8; flowerFeature(w, random, x, y, z, BLOCK_ROSE); } }
     }
 
     const bool extraVeg = genFeatureEnabled(g_genMask, GEN_FEATURE_VEGETATION);
     int grasses = 0;
     if (extraVeg && !biomeIsDesert(biome) && !biomeIsWatery(biome) && !biomeIsSnowy(biome)) {
-        grasses = (biome == B_PLAINS || biome == B_SAVANNA) ? 10 : (biome == B_JUNGLE) ? 14 : (biome == B_FOREST) ? 2 : 2;
+        grasses = (biome == B_PLAINS || biome == B_SAVANNA) ? 12
+                : (biome == B_JUNGLE) ? 16
+                : (biome == B_FOREST || biome == B_BIRCH_FOREST || biome == B_ROOFED_FOREST) ? 6
+                : (biome == B_TAIGA) ? 5 : 4;
     }
     for (int i = 0; i < grasses; i++) {
         int x = xo + random.nextInt(16) + 8, y = random.nextInt(128), z = zo + random.nextInt(16) + 8;

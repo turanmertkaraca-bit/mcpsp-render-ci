@@ -8,6 +8,7 @@ void worldGetChunk(World* w, int cx, int cz);
 void worldEnsureArea(World* w, int cx, int cz, int r);
 
 int worldStream(World* w, float px, float pz, int budgetMs);
+void worldSetStreamForward(float fx, float fz);
 
 // Radius (in chunks) the streaming system keeps resident around the player.
 // Shared by the render loop and the initial preload so both agree.

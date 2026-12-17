@@ -13,7 +13,12 @@ static std::vector<PendingFlower> g_pendingFlowers;
 unsigned int g_pendingFlowerDrops = 0;
 
 void flowerFeature(World* w, Random& random, int x, int y, int z, unsigned char tile) {
-    for (int i = 0; i < 64; i++) {
+    unsigned char t;
+    while (y > 0 && ((t = worldBlock(w, x, y, z)) == BLOCK_AIR || t == BLOCK_LEAVES))
+        y--;
+    if (y <= 1) return;
+    y++;
+    for (int i = 0; i < 48; i++) {
         int x2 = x + random.nextInt(8) - random.nextInt(8);
         int y2 = y + random.nextInt(4) - random.nextInt(4);
         int z2 = z + random.nextInt(8) - random.nextInt(8);

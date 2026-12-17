@@ -803,6 +803,7 @@ public:
     int useItemDuration = 0;
     Inventory* inventory = 0;
     int healCalls = 0, hurtCalls = 0;
+    int getEnchantProtection() const { return 0; }
     bool sleeping = false;
     bool piercingArmor = false;
 
