@@ -399,6 +399,10 @@ void worldRelightBox(World* w, int x0, int y0, int z0, int x1, int y1, int z1) {
             for (int y = WORLD_H - 1; y >= 0; y--)
                 if (lightOpacity(worldBlock(w, x, y, z)) > 0) { newH = y + 1; break; }
             w->heightmap[col] = (unsigned char)newH;
+            if (newH != oldH) {
+                worldMesh(w, x >> 4, z >> 4)->minSurfValid = false;
+                g_caveVisDirty = 1;
+            }
 
             const int lo = oldH < newH ? oldH : newH;
             const int hi = oldH < newH ? newH : oldH;
@@ -418,6 +422,10 @@ void lightOnBlockChanged(World* w, int x, int y, int z) {
         if (lightOpacity(worldBlock(w, x, yy, z)) > 0) { newH = yy + 1; break; }
     }
     w->heightmap[worldColumn(w, x, z)] = (unsigned char)newH;
+    if (newH != oldH) {
+        worldMesh(w, x >> 4, z >> 4)->minSurfValid = false;
+        g_caveVisDirty = 1;
+    }
 
     int lo = y, hi = y + 1;
     if (oldH < lo) lo = oldH;

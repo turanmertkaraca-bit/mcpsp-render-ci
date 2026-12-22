@@ -74,23 +74,23 @@ static inline void javaDrawButton(float px, float py, float pw, float ph,
     guiFill(px, py, pw, ph, JAVA_COL_BLACK);
 
     if (!active) {
-        guiFill(px + 1.0f, py + 1.0f, pw - 2.0f, ph - 2.0f, JAVA_RGB(46, 46, 46));
+        guiFillGradient(px + 1.0f, py + 1.0f, pw - 2.0f, ph - 2.0f,
+                        JAVA_RGB(52, 52, 52), JAVA_RGB(40, 40, 40));
         return;
     }
 
-    const unsigned int faceTop = hovered ? JAVA_RGB(130, 141, 198) : JAVA_RGB(116, 116, 116);
-    const unsigned int faceBot = hovered ? JAVA_RGB(115, 125, 179) : JAVA_RGB(102, 102, 102);
-    const unsigned int hiCol   = hovered ? JAVA_RGB(186, 198, 255) : JAVA_RGB(170, 170, 170);
-    const unsigned int shCol   = hovered ? JAVA_RGB(78,  86,  134) : JAVA_RGB(84,  84,  84);
-    const unsigned int grain   = hovered ? JAVA_RGB(139, 150, 208) : JAVA_RGB(124, 124, 124);
+    const unsigned int faceTop = hovered ? JAVA_RGB(132, 143, 202) : JAVA_RGB(124, 124, 124);
+    const unsigned int faceBot = hovered ? JAVA_RGB(106, 117, 174) : JAVA_RGB(100, 100, 100);
+    const unsigned int hiCol   = hovered ? JAVA_RGB(190, 202, 255) : JAVA_RGB(178, 178, 178);
+    const unsigned int hiSoft  = hovered ? JAVA_RGB(152, 163, 222) : JAVA_RGB(140, 140, 140);
+    const unsigned int shCol   = hovered ? JAVA_RGB(72,  80,  128) : JAVA_RGB(78,  78,  78);
 
-    // Main stone face with subtle vertical shading
+    // Main stone face with smooth Java vertical shading
     guiFillGradient(px + 1.0f, py + 1.0f, pw - 2.0f, ph - 2.0f, faceTop, faceBot);
 
-    // Subtle stone texture bands (authentic widgets.png feel without noisy scaling)
-    if (ph >= 12.0f) {
-        guiFill(px + 2.0f, py + 3.0f, pw - 4.0f, 1.0f, grain);
-        guiFill(px + 2.0f, py + floorf(ph * 0.5f), pw - 4.0f, 1.0f, grain);
+    // Subtle upper highlight sheen for crisp Java 1.7.10 widgets.png depth
+    if (ph >= 10.0f) {
+        guiFill(px + 2.0f, py + 2.0f, pw - 4.0f, 1.0f, hiSoft);
     }
 
     // Top & left 1px highlight bevel

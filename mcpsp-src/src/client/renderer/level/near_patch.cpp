@@ -507,6 +507,7 @@ static void computeDrawMask(void) {
         for (int k = 0; k < ps.nKeys; k++) {
             const int slot = r * MAX_KEYS + k;
             if (s_pieces.end[slot] <= s_pieces.beg[slot]) { s_drawSlot[slot] = false; continue; }
+            if (ps.keys[k].s && ps.keys[k].s->gen != ps.keys[k].gen) { s_drawSlot[slot] = false; continue; }
 
             if (r == NEAR_PATCH_WATER) { s_drawSlot[slot] = true; s_drawnSlots++; continue; }
 
@@ -560,9 +561,7 @@ bool nearPatchUpdate(const World* w, float ex, float ey, float ez, float fov) {
         } else if (liveExpired) {
             pickNow(w, ex, ey, ez);
         } else if (setStale(s_set[s_live])) {
-
-            stageStart(w, ex, ey, ez);
-            stageRun(PICK_BUDGET_US);
+            pickNow(w, ex, ey, ez);
         }
     }
     s_state = coversFrame() ? 0 : 1;
@@ -574,16 +573,22 @@ void nearPatchRefresh(const World* w) {
     s_frameOpen = false;
     if (!s_pieces.buf[0]) return;
 
-    if (s_built && s_stageActive) {
-
-        if (setStale(s_set[1 - s_live])) s_stageActive = false;
-        else                             stageRun(PICK_BUDGET_US);
-    }
-    if (s_built && !s_stageActive && !s_swappedThisFrame &&
-        dist2Eye(s_set[s_live], s_curEx, s_curEy, s_curEz) > REBUILD_MOVE * REBUILD_MOVE) {
-
-        stageStart(w, s_curEx, s_curEy, s_curEz);
-        stageRun(PICK_BUDGET_US);
+    // A block break/place during worldRebuildStep() increments s->gen on nearby
+    // sections right before nearPatchRefresh(). Rebuild synchronously into the
+    // back piece buffer so stale pre-edit triangles NEVER ghost or occlude
+    // behind broken/placed blocks.
+    if (s_built && setStale(s_set[s_live])) {
+        pickNow(w, s_curEx, s_curEy, s_curEz);
+    } else {
+        if (s_built && s_stageActive) {
+            if (setStale(s_set[1 - s_live])) s_stageActive = false;
+            else                             stageRun(PICK_BUDGET_US);
+        }
+        if (s_built && !s_stageActive && !s_swappedThisFrame &&
+            dist2Eye(s_set[s_live], s_curEx, s_curEy, s_curEz) > REBUILD_MOVE * REBUILD_MOVE) {
+            stageStart(w, s_curEx, s_curEy, s_curEz);
+            stageRun(PICK_BUDGET_US);
+        }
     }
     computeDrawMask();
     s_state = coversFrame() ? 0 : 1;
@@ -591,8 +596,14 @@ void nearPatchRefresh(const World* w) {
 
 bool nearPatchOwnsWater(const ChunkSection* sec, int ox, int oz) {
     if (!s_pieces.valid || !s_built) return false;
-    for (int i = 0; i < s_nOwnWater; i++)
-        if (s_ownWater[i] == sec && s_ownWaterO[i][0] == ox && s_ownWaterO[i][1] == oz) return true;
+    const PickSet& ps = s_set[s_live];
+    for (int i = 0; i < s_nOwnWater; i++) {
+        if (s_ownWater[i] == sec && s_ownWaterO[i][0] == ox && s_ownWaterO[i][1] == oz) {
+            for (int k = 0; k < ps.nKeys; k++)
+                if (ps.keys[k].s == sec && ps.keys[k].s->gen != ps.keys[k].gen) return false;
+            return true;
+        }
+    }
     return false;
 }
 

@@ -1,6 +1,7 @@
 
 #include "world/level/world.h"
 #include "client/renderer/level/lod_horizon.h"
+#include "client/renderer/level/stream_cull.h"
 #include "world/level/storage/chunk_storage.h"
 #include "world/level/chunk/chunk_cache.h"
 #include "world/level/level.h"
@@ -113,6 +114,7 @@ bool worldAllocArrays(World* w) {
     lightQueuesReserve(w);
     w->preservedTileEntities.clear();
     w->lightReady = false;
+    g_caveVisDirty = 1;
     chunkInitBrightRamp();
     g_meshBuildCursor = 0;
     return true;
@@ -152,26 +154,90 @@ bool worldInitTerrain(World* w, long seed, int worldType) {
     return true;
 }
 
+static int spawnChunkMinSurfaceY(const World* w, int slot) {
+    if (!w->heightmap) return 0;
+    const unsigned char* hm = w->heightmap + (slot << 8);
+    int minY = WORLD_H;
+    for (int i = 0; i < 256; i++) {
+        int h = (int)hm[i];
+        if (h < minY) minY = h;
+    }
+    return minY;
+}
+
+static int spawnNbrMinSurfaceY(const World* w, int slot, int cx, int cz) {
+    int m = spawnChunkMinSurfaceY(w, slot);
+    static const int kD[4][2] = { {-1,0}, {1,0}, {0,-1}, {0,1} };
+    for (int k = 0; k < 4; k++) {
+        int nx = cx + kD[k][0], nz = cz + kD[k][1];
+        const LevelChunk* nsl = worldSlot(w, nx, nz);
+        if (!nsl->isAt(nx, nz) || worldSlotBusy(nsl)) return 0;
+        int nm = spawnChunkMinSurfaceY(w, worldSlotIndex(w, nx, nz));
+        if (nm < m) m = nm;
+    }
+    return m;
+}
+
 int worldBuildMeshesStep(World* w, int maxChunks) {
 
     extern float g_viewDist;
     const float buildR = g_viewDist + 16.0f;
     const float maxD2 = buildR * buildR;
     const float px = g_level.player ? g_level.player->x : 0.0f;
+    const float py = g_level.player ? g_level.player->y : 64.0f;
     const float pz = g_level.player ? g_level.player->z : 0.0f;
     const int total = w->slotN * w->slotN;
 
+    const int pbx = (int)floorf(px);
+    int pby = (int)floorf(py);
+    const int pbz = (int)floorf(pz);
+    if (pby < 0) pby = 0;
+    if (pby >= WORLD_H) pby = WORLD_H - 1;
+    int pSurfY = 64, pSky = 15;
+    if (worldChunkReady(w, pbx >> 4, pbz >> 4)) {
+        if (w->heightmap) pSurfY = (int)w->heightmap[worldColumn(w, pbx, pbz)];
+        pSky = lightSkyGet(w, pbx, pby, pbz);
+    }
+    const bool spawnOutdoors = (py >= (float)(pSurfY - CAVE_UNDERGROUND_DEPTH)) &&
+                               (pSky >= CAVE_UNDERGROUND_SKYLIGHT);
+
     int budget = maxChunks;
     while (g_meshBuildCursor < total && budget > 0) {
-        LevelChunk* lc = &w->slots[g_meshBuildCursor];
-        ChunkMesh* c = &w->chunks[g_meshBuildCursor];
+        int slotIdx = g_meshBuildCursor;
+        LevelChunk* lc = &w->slots[slotIdx];
+        ChunkMesh* c = &w->chunks[slotIdx];
         g_meshBuildCursor++;
         if (!lc->resident) continue;
         int ox = lc->x * CHUNK_SX, oz = lc->z * CHUNK_SZ;
         float dx = (ox + CHUNK_SX * 0.5f) - px, dz = (oz + CHUNK_SZ * 0.5f) - pz;
+        float d2 = dx * dx + dz * dz;
 
-        if (dx * dx + dz * dz <= maxD2) {
-            chunkBuildMesh(c, w, ox, oz);
+        if (d2 <= maxD2) {
+            if (spawnOutdoors && d2 > CAVE_SAFE_RADIUS_D2) {
+                chunkInitLazy(c, ox, oz);
+                chunkMeshHeapProbe();
+                int nbrMinY = spawnNbrMinSurfaceY(w, slotIdx, lc->x, lc->z);
+                for (int si = 0; si < N_SECTIONS; si++) {
+                    int y0 = si * SECTION_SY;
+                    int y1 = y0 + SECTION_SY;
+                    if (nbrMinY > 0 && y1 <= nbrMinY - CAVE_SMART_MARGIN) {
+                        int sy0 = (y0 > 0) ? (y0 - 1) : 0;
+                        int sy1 = (y1 < WORLD_H) ? y1 : (WORLD_H - 1);
+                        bool skyLit = false;
+                        for (int yy = sy0; yy <= sy1; yy++) {
+                            if (!lightPlaneAllDark(w, 0, ox, yy, oz)) { skyLit = true; break; }
+                        }
+                        if (!skyLit) {
+                            c->sec[si].caveVis = false;
+                            c->sec[si].dirty = true;
+                            continue;
+                        }
+                    }
+                    chunkBuildSection(c, w, si);
+                }
+            } else {
+                chunkBuildMesh(c, w, ox, oz);
+            }
             budget--;
         } else {
             chunkInitLazy(c, ox, oz);

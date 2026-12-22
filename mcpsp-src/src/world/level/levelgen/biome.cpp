@@ -422,12 +422,35 @@ void terrainBiomeParabolic(long seed, int wx, int wz, float* outRoot, float* out
     *outRoot = (totalRoot / totalW) * 0.5f - 0.125f;
 }
 
+static unsigned int biomeBlendColorAt(long seed, int wx, int wz, bool foliage) {
+    const BiomeId c = biomeAtWorld(seed, wx, wz);
+    const BiomeId b00 = biomeAtWorld(seed, wx - 2, wz - 2);
+    const BiomeId b10 = biomeAtWorld(seed, wx + 2, wz - 2);
+    const BiomeId b01 = biomeAtWorld(seed, wx - 2, wz + 2);
+    const BiomeId b11 = biomeAtWorld(seed, wx + 2, wz + 2);
+    if (b00 == c && b10 == c && b01 == c && b11 == c) {
+        const BiomeProps& cp = biomeProps(c);
+        return foliage ? cp.foliageColor : cp.grassColor;
+    }
+    unsigned int sr = 0, sg = 0, sb = 0;
+    for (int dz = -2; dz <= 2; dz += 2) {
+        for (int dx = -2; dx <= 2; dx += 2) {
+            const BiomeProps& p = biomeProps(biomeAtWorld(seed, wx + dx, wz + dz));
+            const unsigned int col = foliage ? p.foliageColor : p.grassColor;
+            sr += col & 0xFFu;
+            sg += (col >> 8) & 0xFFu;
+            sb += (col >> 16) & 0xFFu;
+        }
+    }
+    return 0xFF000000u | (((sb + 4u) / 9u) << 16) | (((sg + 4u) / 9u) << 8) | ((sr + 4u) / 9u);
+}
+
 unsigned int biomeGrassColorAt(long seed, int wx, int wz) {
-    return biomeProps(biomeAtWorld(seed, wx, wz)).grassColor;
+    return biomeBlendColorAt(seed, wx, wz, false);
 }
 
 unsigned int biomeFoliageColorAt(long seed, int wx, int wz) {
-    return biomeProps(biomeAtWorld(seed, wx, wz)).foliageColor;
+    return biomeBlendColorAt(seed, wx, wz, true);
 }
 
 unsigned int biomeWaterColorAt(long seed, int wx, int wz) {

@@ -241,7 +241,15 @@ static bool isTransparent(const Texture* tex, int tx, int ty) {
     if (tx < 0 || tx >= tex->texW || ty < 0 || ty >= tex->texH) return true;
 
     if (tex->psm != GU_PSM_8888) {
-        unsigned short px = ((const unsigned short*)tex->data)[ty * tex->texW + tx];
+        const unsigned short* pixels16 = (const unsigned short*)tex->data;
+        unsigned short px;
+        if (tex->swizzled) {
+            int wBlocks = tex->texW / 8;
+            int blockIdx = (ty / 8) * wBlocks + (tx / 8);
+            px = pixels16[blockIdx * 64 + (ty & 7) * 8 + (tx & 7)];
+        } else {
+            px = pixels16[ty * tex->texW + tx];
+        }
         if (tex->psm == GU_PSM_4444) return (px >> 12) < 8;
         if (tex->psm == GU_PSM_5551) return (px & 0x8000u) == 0;
         return false;

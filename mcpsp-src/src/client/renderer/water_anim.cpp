@@ -141,25 +141,39 @@ static void stepFluidAndFire() {
     }
 }
 
+static inline int swizIdx32(int x, int y, int w) {
+    return (((y >> 3) * (w >> 2) + (x >> 2)) << 5) + ((y & 7) << 2) + (x & 3);
+}
+
 static void downsampleTileRect(const unsigned int* src, int srcW,
                                unsigned int* dst, int dstW,
-                               int dstX0, int dstY0, int rectW, int rectH) {
+                               int dstX0, int dstY0, int rectW, int rectH,
+                               bool swizzled) {
     for (int y = 0; y < rectH; y++) {
         int dy = dstY0 + y;
         int sy = dy * 2;
-        const unsigned int* s0 = &src[sy * srcW];
-        const unsigned int* s1 = &src[(sy + 1) * srcW];
-        unsigned int* d = &dst[dy * dstW];
         for (int x = 0; x < rectW; x++) {
             int dx = dstX0 + x;
             int sx = dx * 2;
-            unsigned int p00 = s0[sx], p01 = s0[sx + 1];
-            unsigned int p10 = s1[sx], p11 = s1[sx + 1];
+            unsigned int p00, p01, p10, p11;
+            if (swizzled) {
+                p00 = src[swizIdx32(sx,     sy,     srcW)];
+                p01 = src[swizIdx32(sx + 1, sy,     srcW)];
+                p10 = src[swizIdx32(sx,     sy + 1, srcW)];
+                p11 = src[swizIdx32(sx + 1, sy + 1, srcW)];
+            } else {
+                p00 = src[sy * srcW + sx];
+                p01 = src[sy * srcW + sx + 1];
+                p10 = src[(sy + 1) * srcW + sx];
+                p11 = src[(sy + 1) * srcW + sx + 1];
+            }
             unsigned int r = (((p00 & 0xFFu) + (p01 & 0xFFu) + (p10 & 0xFFu) + (p11 & 0xFFu)) >> 2) & 0xFFu;
             unsigned int g = ((((p00 >> 8) & 0xFFu) + ((p01 >> 8) & 0xFFu) + ((p10 >> 8) & 0xFFu) + ((p11 >> 8) & 0xFFu)) >> 2) & 0xFFu;
             unsigned int b = ((((p00 >> 16) & 0xFFu) + ((p01 >> 16) & 0xFFu) + ((p10 >> 16) & 0xFFu) + ((p11 >> 16) & 0xFFu)) >> 2) & 0xFFu;
             unsigned int a = ((((p00 >> 24) & 0xFFu) + ((p01 >> 24) & 0xFFu) + ((p10 >> 24) & 0xFFu) + ((p11 >> 24) & 0xFFu)) >> 2) & 0xFFu;
-            d[dx] = (a << 24) | (b << 16) | (g << 8) | r;
+            unsigned int out = (a << 24) | (b << 16) | (g << 8) | r;
+            if (swizzled) dst[swizIdx32(dx, dy, dstW)] = out;
+            else          dst[dy * dstW + dx] = out;
         }
     }
 }
@@ -181,25 +195,35 @@ void animateWaterTexture() {
     stepFluidAndFire();
 
     unsigned int* texPixels = (unsigned int*)g_terrain.data;
-    int texW = g_terrain.texW;
+    const int texW = g_terrain.texW;
+    const bool swiz = g_terrain.swizzled;
+
+    auto putBase = [&](int px, int py, unsigned int col) {
+        if (swiz) texPixels[swizIdx32(px, py, texW)] = col;
+        else      texPixels[py * texW + px] = col;
+    };
 
     for (int i = 0; i < 256; i++) {
-        int x = i % 16;
-        int y = i / 16;
+        int x = i & 15;
+        int y = i >> 4;
 
         float wpow = waterCurrent[i];
         if (wpow > 1) wpow = 1;
         if (wpow < 0) wpow = 0;
         float wpp = wpow * wpow;
-        unsigned int waterCol = ((unsigned)(146 + wpp * 50) << 24) | (255u << 16) |
-                                ((unsigned)(50 + wpp * 64) << 8) | (unsigned)(32 + wpp * 32);
+        unsigned int waterCol = ((unsigned)(138 + wpp * 46) << 24) |
+                                ((unsigned)(214 + wpp * 38) << 16) |
+                                ((unsigned)(72  + wpp * 66) << 8)  |
+                                 (unsigned)(36  + wpp * 34);
 
         float spow = sideCurrent[(i - sideTickCount * 16) & 255];
         if (spow > 1) spow = 1;
         if (spow < 0) spow = 0;
         float spp = spow * spow;
-        unsigned int sideCol = ((unsigned)(146 + spp * 50) << 24) | (255u << 16) |
-                               ((unsigned)(50 + spp * 64) << 8) | (unsigned)(32 + spp * 32);
+        unsigned int sideCol = ((unsigned)(138 + spp * 46) << 24) |
+                               ((unsigned)(214 + spp * 38) << 16) |
+                               ((unsigned)(72  + spp * 66) << 8)  |
+                                (unsigned)(36  + spp * 34);
 
         float lpow = lavaCurrent[i] * 2.0f;
         if (lpow > 1) lpow = 1;
@@ -210,24 +234,24 @@ void animateWaterTexture() {
         int lb = (int)(lpp * lpp * 128.0f);
         unsigned int lavaCol = (255u << 24) | (lb << 16) | (lg << 8) | lr;
 
-        texPixels[(12 * 16 + y) * texW + (13 * 16 + x)] = waterCol;
+        putBase(13 * 16 + x, 12 * 16 + y, waterCol);
 
-        texPixels[(12 * 16 + y) * texW + (14 * 16 + x)] = sideCol;
-        texPixels[(12 * 16 + y) * texW + (15 * 16 + x)] = sideCol;
-        texPixels[(13 * 16 + y) * texW + (14 * 16 + x)] = sideCol;
-        texPixels[(13 * 16 + y) * texW + (15 * 16 + x)] = sideCol;
-        texPixels[(14 * 16 + y) * texW + (13 * 16 + x)] = lavaCol;
+        putBase(14 * 16 + x, 12 * 16 + y, sideCol);
+        putBase(15 * 16 + x, 12 * 16 + y, sideCol);
+        putBase(14 * 16 + x, 13 * 16 + y, sideCol);
+        putBase(15 * 16 + x, 13 * 16 + y, sideCol);
+        putBase(13 * 16 + x, 14 * 16 + y, lavaCol);
 
-        texPixels[(14 * 16 + y) * texW + (14 * 16 + x)] = lavaCol;
-        texPixels[(14 * 16 + y) * texW + (15 * 16 + x)] = lavaCol;
-        texPixels[(15 * 16 + y) * texW + (14 * 16 + x)] = lavaCol;
-        texPixels[(15 * 16 + y) * texW + (15 * 16 + x)] = lavaCol;
+        putBase(14 * 16 + x, 14 * 16 + y, lavaCol);
+        putBase(15 * 16 + x, 14 * 16 + y, lavaCol);
+        putBase(14 * 16 + x, 15 * 16 + y, lavaCol);
+        putBase(15 * 16 + x, 15 * 16 + y, lavaCol);
     }
 
     for (int f = 0; f < 2; f++) {
         float* cur = fireCurrent[f];
         for (int i = 0; i < 256; i++) {
-            int x = i % 16, y = i / 16;
+            int x = i & 15, y = i >> 4;
             float fpow = cur[i] * 1.8f;
             if (fpow > 1.0f) fpow = 1.0f;
             if (fpow < 0.0f) fpow = 0.0f;
@@ -236,31 +260,38 @@ void animateWaterTexture() {
             int fb = (int)(fpow * fpow * fpow * fpow * fpow * fpow * fpow * fpow * fpow * fpow * 255.0f);
             int fa = (fpow < 0.5f) ? 0 : 255;
             unsigned int fireCol = ((unsigned)fa << 24) | ((unsigned)fb << 16) | ((unsigned)fg << 8) | (unsigned)fr;
-            texPixels[((1 + f) * 16 + y) * texW + (15 * 16 + x)] = fireCol;
+            putBase(15 * 16 + x, (1 + f) * 16 + y, fireCol);
         }
     }
 
+    // Both 16..47 and 192..255 are exact multiples of 8 rows, so band byte offsets
+    // are identical in linear and swizzled 32-bit layouts.
     dcacheFlush(&texPixels[16 * texW], 32 * texW * sizeof(unsigned int));
     dcacheFlush(&texPixels[192 * texW], (256 - 192) * texW * sizeof(unsigned int));
 
-    if (!g_terrain.swizzled && g_terrain.mipCount > 0) {
+    if (g_terrain.mipCount > 0) {
         const unsigned int* srcPixels = texPixels;
         int srcW = texW;
         for (int m = 0; m < g_terrain.mipCount; m++) {
             unsigned int* dstPixels = (unsigned int*)g_terrain.mip[m];
             int dstW = texW >> (m + 1);
+            int dstH = g_terrain.texH >> (m + 1);
             int tileSz = 16 >> (m + 1);
             if (!dstPixels || dstW <= 0 || tileSz < 1) break;
 
             /* Fire tiles: col 15, rows 1..2 */
             downsampleTileRect(srcPixels, srcW, dstPixels, dstW,
-                               15 * tileSz, 1 * tileSz, tileSz, 2 * tileSz);
+                               15 * tileSz, 1 * tileSz, tileSz, 2 * tileSz, swiz);
             /* Water + Lava tiles: cols 13..15, rows 12..15 */
             downsampleTileRect(srcPixels, srcW, dstPixels, dstW,
-                               13 * tileSz, 12 * tileSz, 3 * tileSz, 4 * tileSz);
+                               13 * tileSz, 12 * tileSz, 3 * tileSz, 4 * tileSz, swiz);
 
-            dcacheFlush(&dstPixels[(1 * tileSz) * dstW], (size_t)(2 * tileSz) * dstW * sizeof(unsigned int));
-            dcacheFlush(&dstPixels[(12 * tileSz) * dstW], (size_t)(4 * tileSz) * dstW * sizeof(unsigned int));
+            if (swiz) {
+                dcacheFlush(dstPixels, (size_t)dstW * dstH * sizeof(unsigned int));
+            } else {
+                dcacheFlush(&dstPixels[(1 * tileSz) * dstW], (size_t)(2 * tileSz) * dstW * sizeof(unsigned int));
+                dcacheFlush(&dstPixels[(12 * tileSz) * dstW], (size_t)(4 * tileSz) * dstW * sizeof(unsigned int));
+            }
 
             srcPixels = dstPixels;
             srcW = dstW;

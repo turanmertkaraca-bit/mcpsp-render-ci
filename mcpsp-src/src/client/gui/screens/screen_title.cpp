@@ -87,6 +87,8 @@ void TitleScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int) 
         s.statusMsg[0] = '\0';
         switch (selected) {
             case BTN_SINGLEPLAYER:
+                s.uiRow = (s.worlds.count > 0) ? 0 : 1;
+                s.topSelected = (s.worlds.count > 0) ? 0 : 1;
                 s.screen = SCREEN_WORLDS;
                 break;
             case BTN_MULTIPLAYER:
@@ -114,33 +116,30 @@ void TitleScreen::renderContent(MenuState& s) {
     Font& font = s.font;
     sceGuDisable(GU_DEPTH_TEST);
 
-    // Subtle Java panorama vignette gradient
-    guiFillGradient(0.0f, 0.0f, 480.0f, 272.0f,
-                    JAVA_RGBA(255, 255, 255, 32), JAVA_RGBA(0, 0, 0, 96));
-
-    // Centered Minecraft logo
+    // Centered 1:1 pixel-crisp Java 1.7.10 Minecraft logo
+    // (panoramaRender() already draws the Java top-to-bottom vignette)
     float logoW = 274.0f, logoH = 44.0f;
     if (s.haveLogo && s.logo.realW > 0 && s.logo.realH > 0) {
         float scale = 1.0f;
-        if ((float)s.logo.realW > 300.0f) scale = 280.0f / (float)s.logo.realW;
-        logoW = (float)s.logo.realW * scale;
-        logoH = (float)s.logo.realH * scale;
+        if ((float)s.logo.realW > 300.0f) scale = 274.0f / (float)s.logo.realW;
+        logoW = floorf((float)s.logo.realW * scale + 0.5f);
+        logoH = floorf((float)s.logo.realH * scale + 0.5f);
         float lx = floorf((480.0f - logoW) * 0.5f);
-        float ly = 24.0f;
+        float ly = 26.0f;
         textureBind(&s.logo);
         spriteDraw(&s.logo, lx, ly, logoW, logoH,
                    0, 0, (float)s.logo.realW, (float)s.logo.realH, WHITE);
 
-        // Classic Java bouncing yellow splash text (-20 deg)
+        // Classic Java bouncing yellow splash text (-20 deg) anchored to logo corner
         if (s.haveFont) {
             if (!s_splashPicked)
                 pickSplash((unsigned)time(0) * 2654435761u + sceKernelGetSystemTimeLow());
             float t = (float)sceKernelGetSystemTimeLow() * 1e-6f;
-            float pulse = 1.8f - fabsf(sinf(t * 3.14159265f * 2.0f) * 0.1f);
+            float pulse = 1.25f - fabsf(sinf(t * 3.14159265f * 2.0f) * 0.08f);
             float rawLen = (float)fontTextWidth(&font, s_splash);
-            float fit = (rawLen > 0.0f) ? (140.0f / (rawLen * pulse)) : 1.0f;
+            float fit = (rawLen > 0.0f) ? (134.0f / (rawLen * pulse)) : 1.0f;
             if (fit > 1.0f) fit = 1.0f;
-            fontDrawTransformed(&font, lx + logoW - 22.0f, ly + logoH - 4.0f,
+            fontDrawTransformed(&font, lx + logoW - 28.0f, ly + logoH - 2.0f,
                                 s_splash, JAVA_RGB(255, 255, 0),
                                 -20.0f, pulse * fit, true);
         }

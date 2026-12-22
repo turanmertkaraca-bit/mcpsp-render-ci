@@ -81,7 +81,7 @@ extern int g_barOnTop;
 // smaller; keep that relationship, but relative to g_guiScale.
 #define HUD_SMALL_S (g_guiScale * HUD_SMALL_SCALE_FRAC)
 #define HUD_S       g_guiScale
-#define HUD_NAME_S  (g_barOnTop ? HUD_SMALL_S : g_guiScale)
+#define HUD_NAME_S  g_guiScale
 #define HUD_N   HOTBAR_SLOTS
 
 void hudChatMessage(const char* msg) {
@@ -1205,13 +1205,42 @@ const FoodRect kFoodHalf[13] = {
     { 7, 7, 1, 1, 10 },
 };
 
-// Fill one 9x9 run-rect list scaled to `px` at (x, y).
-void foodSpriteDraw(const FoodRect* rects, int n, float x, float y, float px) {
-    const float u = px / 9.0f;
-    for (int i = 0; i < n; i++) {
-        const FoodRect& r = rects[i];
-        guiFill(x + r.x * u, y + r.y * u, r.w * u, r.h * u, kFoodPalette[r.color]);
+// Batch all 10 drumsticks (up to 380 run-rects) into a single GU_SPRITES draw call.
+void foodBarDraw(int foodLevel, float foodRight, float hy, float hs, float step) {
+    struct CV { unsigned int color; float x, y, z; };
+    int totalRects = 0;
+    for (int i = 0; i < 10; i++) {
+        totalRects += (int)(sizeof(kFoodBg) / sizeof(kFoodBg[0]));
+        if (foodLevel >= i * 2 + 2)
+            totalRects += (int)(sizeof(kFoodFull) / sizeof(kFoodFull[0]));
+        else if (foodLevel == i * 2 + 1)
+            totalRects += (int)(sizeof(kFoodHalf) / sizeof(kFoodHalf[0]));
     }
+    if (totalRects <= 0) return;
+    CV* v = (CV*)guFrameAllocPriority((size_t)(totalRects * 2) * sizeof(CV));
+    if (!v) return;
+    const float u = hs / 9.0f;
+    int nv = 0;
+    auto pushList = [&](const FoodRect* rects, int n, float x, float y) {
+        for (int k = 0; k < n; k++) {
+            const FoodRect& r = rects[k];
+            const unsigned int c = uiAlphaApply(kFoodPalette[r.color]);
+            const float x0 = x + r.x * u, y0 = y + r.y * u;
+            v[nv].color = c; v[nv].x = x0;          v[nv].y = y0;          v[nv].z = 0.0f; nv++;
+            v[nv].color = c; v[nv].x = x0 + r.w * u; v[nv].y = y0 + r.h * u; v[nv].z = 0.0f; nv++;
+        }
+    };
+    for (int i = 0; i < 10; i++) {
+        const float fx = foodRight - hs - i * step;
+        pushList(kFoodBg, (int)(sizeof(kFoodBg) / sizeof(kFoodBg[0])), fx, hy);
+        if (foodLevel >= i * 2 + 2)
+            pushList(kFoodFull, (int)(sizeof(kFoodFull) / sizeof(kFoodFull[0])), fx, hy);
+        else if (foodLevel == i * 2 + 1)
+            pushList(kFoodHalf, (int)(sizeof(kFoodHalf) / sizeof(kFoodHalf[0])), fx, hy);
+    }
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDrawArray(GU_SPRITES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, nv, 0, v);
+    sceGuEnable(GU_TEXTURE_2D);
 }
 
 }  // namespace
@@ -1336,27 +1365,48 @@ void hotbarDraw(MenuState& s) {
             const float barX = HOTBAR_X;
             const float xpH  = 5.0f * sts;
             const float xpY  = HUD_HOTBAR_TOP - xpH - 2.0f * sts;
-            // Java 1.7.10 experience bar (182x5) directly above the hotbar
-            guiFill(barX, xpY, barW, xpH, JAVA_RGB(20, 31, 10));
-            guiFill(barX + 1.0f, xpY + 1.0f, barW - 2.0f, xpH - 2.0f, JAVA_RGB(40, 56, 22));
+            // Java 1.7.10 notched experience bar (182x5) directly above the hotbar
+            guiFill(barX, xpY, barW, xpH, JAVA_RGB(16, 24, 8));
+            guiFill(barX + 1.0f, xpY + 1.0f, barW - 2.0f, xpH - 2.0f, JAVA_RGB(42, 62, 24));
+            guiFill(barX + 1.0f, xpY + 1.0f, barW - 2.0f, 1.0f, JAVA_RGB(28, 42, 16));
             const int xpLevel = g_level.player->xpLevel;
             float xpFrac = g_level.player->xpProgress;
             if (xpFrac < 0.0f) xpFrac = 0.0f;
             if (xpFrac > 1.0f) xpFrac = 1.0f;
             if (xpFrac > 0.0f) {
-                guiFill(barX + 1.0f, xpY + 1.0f, (barW - 2.0f) * xpFrac, xpH - 2.0f, JAVA_RGB(128, 255, 32));
+                float fillW = (barW - 2.0f) * xpFrac;
+                guiFill(barX + 1.0f, xpY + 1.0f, fillW, xpH - 2.0f, JAVA_RGB(112, 224, 32));
+                guiFill(barX + 1.0f, xpY + 1.0f, fillW, 1.0f, JAVA_RGB(164, 255, 86));
+            }
+            // Subtle 18-segment vertical tick marks (matches vanilla icons.png XP bar)
+            {
+                struct CV { unsigned int color; float x, y, z; };
+                CV* tv = (CV*)guFrameAllocPriority(17 * 2 * sizeof(CV));
+                if (tv) {
+                    const unsigned int tickC = uiAlphaApply(JAVA_RGBA(0, 0, 0, 96));
+                    int nt = 0;
+                    for (int seg = 1; seg <= 17; seg++) {
+                        float tx = floorf(barX + (barW * (float)seg) / 18.0f);
+                        tv[nt].color = tickC; tv[nt].x = tx;        tv[nt].y = xpY + 1.0f;       tv[nt].z = 0.0f; nt++;
+                        tv[nt].color = tickC; tv[nt].x = tx + 1.0f; tv[nt].y = xpY + xpH - 1.0f; tv[nt].z = 0.0f; nt++;
+                    }
+                    sceGuDisable(GU_TEXTURE_2D);
+                    sceGuDrawArray(GU_SPRITES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, nt, 0, tv);
+                    sceGuEnable(GU_TEXTURE_2D);
+                }
             }
             if (xpLevel > 0 && s.haveFont) {
                 char lvlBuf[16];
                 snprintf(lvlBuf, sizeof(lvlBuf), "%d", xpLevel);
-                float lw = (float)fontTextWidth(&s.font, lvlBuf) * sts;
+                float lvlS = (sts >= 1.75f) ? 2.0f : 1.0f;
+                float lw = (float)fontTextWidth(&s.font, lvlBuf) * lvlS;
                 float lx = floorf(barX + (barW - lw) * 0.5f);
-                float ly = floorf(xpY - 6.0f * sts);
-                fontDrawText(&s.font, lx - 1.0f, ly, lvlBuf, JAVA_COL_BLACK, sts);
-                fontDrawText(&s.font, lx + 1.0f, ly, lvlBuf, JAVA_COL_BLACK, sts);
-                fontDrawText(&s.font, lx, ly - 1.0f, lvlBuf, JAVA_COL_BLACK, sts);
-                fontDrawText(&s.font, lx, ly + 1.0f, lvlBuf, JAVA_COL_BLACK, sts);
-                fontDrawText(&s.font, lx, ly, lvlBuf, JAVA_RGB(128, 255, 32), sts);
+                float ly = floorf(xpY - 6.0f * lvlS);
+                fontDrawText(&s.font, lx - 1.0f, ly, lvlBuf, JAVA_COL_BLACK, lvlS);
+                fontDrawText(&s.font, lx + 1.0f, ly, lvlBuf, JAVA_COL_BLACK, lvlS);
+                fontDrawText(&s.font, lx, ly - 1.0f, lvlBuf, JAVA_COL_BLACK, lvlS);
+                fontDrawText(&s.font, lx, ly + 1.0f, lvlBuf, JAVA_COL_BLACK, lvlS);
+                fontDrawText(&s.font, lx, ly, lvlBuf, JAVA_RGB(128, 255, 32), lvlS);
             }
             const float gap  = 2.0f * sts;
             float row1 = xpY - hs - gap;
@@ -1415,20 +1465,7 @@ void hotbarDraw(MenuState& s) {
         // (creative has no hunger in 1.7.10 either), plus riding: Java hides
         // the food bar while mounted and draws the mount's health instead.
         if (!g_level.player->riding) {
-            const int foodLevel = g_level.player->foodStats.getFoodLevel();
-            for (int i = 0; i < 10; i++) {
-                float fx = foodRight - hs - i * step;
-                int   ip2 = i * 2 + 1;
-
-                foodSpriteDraw(kFoodBg,   (int)(sizeof(kFoodBg)   / sizeof(kFoodBg[0])),
-                               fx, hy, hs);
-                if (foodLevel >= i * 2 + 2)
-                    foodSpriteDraw(kFoodFull, (int)(sizeof(kFoodFull) / sizeof(kFoodFull[0])),
-                                   fx, hy, hs);
-                else if (foodLevel == ip2)
-                    foodSpriteDraw(kFoodHalf, (int)(sizeof(kFoodHalf) / sizeof(kFoodHalf[0])),
-                                   fx, hy, hs);
-            }
+            foodBarDraw(g_level.player->foodStats.getFoodLevel(), foodRight, hy, hs, step);
         }
     }
 
@@ -1479,8 +1516,8 @@ void hotbarDraw(MenuState& s) {
 
             float scale = HUD_NAME_S;
             int tw = fontTextWidth(&s.font, name);
-            float textX = 240.0f - (tw * scale) * 0.5f;
-            float textY = barY - (g_level.player && g_level.player->inventory->isCreative() ? 18.0f : 34.0f) * HB_S;
+            float textX = floorf(240.0f - (tw * scale) * 0.5f);
+            float textY = floorf(barY - (g_level.player && g_level.player->inventory->isCreative() ? 14.0f : 36.0f) * HB_S);
             int alpha = 255;
             if (since > 1.5f) {
                 alpha = (int)(255.0f * (2.0f - since) / 0.5f);

@@ -48,6 +48,39 @@ static void testCaveProximityCulling() {
     bool a = sectionCaveProximityVisible(30.0f * 30.0f, 2, 16, 68, 70.0f, 68, 15);
     bool b = sectionCaveProximityVisible(30.0f * 30.0f, 2, 16, 68, 70.0f, 68, 15);
     check(a && b, "proximity cave visibility is deterministic");
+
+    // 5. Hybrid Smart Cave Culling: 6-face neighbor seal + 24m safety bubble + exact depth band
+    unsigned char allOpaque[6] = { 0x3Fu, 0x3Fu, 0x3Fu, 0x3Fu, 0x3Fu, 0x3Fu };
+    check(sectionAllSixNeighborsSealed(1, allOpaque),
+          "section surrounded by 6 opaque neighbors is provably sealed");
+    unsigned char bedrockFloor[6] = { 0x3Fu, 0x3Fu, 0x00u, 0x3Fu, 0x3Fu, 0x3Fu };
+    check(sectionAllSixNeighborsSealed(0, bedrockFloor),
+          "section 0 above bedrock seals bottom face automatically");
+    // Breaking 1 block on neighbor above clears F_DOWN (bit 2) of top neighbor -> immediately unseals!
+    unsigned char brokenCeiling[6] = { 0x3Fu, 0x3Fu, 0x3Fu, (unsigned char)(0x3Fu & ~(1u << 2)), 0x3Fu, 0x3Fu };
+    check(!sectionAllSixNeighborsSealed(1, brokenCeiling),
+          "breaking a block on neighbor ceiling immediately unseals section below");
+
+    // Camera's own section is NEVER culled even if surrounded by 6 opaque walls
+    check(sectionCaveSmartVisible(0.0f, 1, 16, 70, 20.0f, 70, 0, false, true, true),
+          "camera section never culls even if neighbors are sealed");
+    // Sealed underground section culls even at close range when camera is outside it
+    check(!sectionCaveSmartVisible(16.0f * 16.0f, 1, 16, 70, 72.0f, 70, 15, false, true, false),
+          "sealed buried section culls cleanly");
+    // Non-sealed section within 24m safety bubble ALWAYS stays visible (breaking/placing blocks never derenders behind)
+    check(sectionCaveSmartVisible(10.0f * 10.0f, 1, 16, 70, 72.0f, 70, 15, false, false, false),
+          "unsealed section within 24m safety bubble always visible");
+    // At 32m (inside Short 48m view distance!), dark buried section below nbrMinSurfY-8 is culled on surface
+    check(!sectionCaveSmartVisible(32.0f * 32.0f, 1, 16, 70, 72.0f, 70, 15, false, false, false),
+          "buried dark cave at 32m (within Short 48m) culled on surface");
+    // Skylit ravine/cave mouth at 32m stays visible
+    check(sectionCaveSmartVisible(32.0f * 32.0f, 1, 16, 70, 72.0f, 70, 15, true, false, false),
+          "skylit cave mouth/ravine at 32m stays visible");
+    // Underground player sees unsealed distant caves, while sealed pockets still cull
+    check(sectionCaveSmartVisible(40.0f * 40.0f, 1, 16, 70, 24.0f, 70, 0, false, false, false),
+          "underground player sees unsealed distant caves");
+    check(!sectionCaveSmartVisible(40.0f * 40.0f, 1, 16, 70, 24.0f, 70, 0, false, true, false),
+          "underground player still culls 6-face sealed stone pockets");
 }
 
 static void testLookAheadStreaming() {

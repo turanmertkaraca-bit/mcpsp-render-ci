@@ -214,6 +214,8 @@ static bool finishStep(World* w) {
         worldScheduleChunkTicks(w, cx, cz);
         profEnd(PROF_SMISC);
         c->stage = ST_DONE;
+        worldMesh(w, cx, cz)->minSurfValid = false;
+        g_caveVisDirty = 1;
         s_pend = false;
         g_streamIn++;
         return true;

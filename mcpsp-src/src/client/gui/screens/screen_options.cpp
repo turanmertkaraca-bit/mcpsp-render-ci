@@ -84,13 +84,13 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
 
         { 0,          "Clouds",          {"Off", "Fast", "Fancy"}, 3, 1 },
 
-        { 0,          "Leaves",          {"Off", "Fast", "Fancy"}, 3, 0 },
+        { 0,          "Leaves",          {"Off", "Fast", "Fancy"}, 3, 1 },
         { 0,          "View Bobbing",    {"Off", "On", 0, 0}, 2, 1 },
 
         { 0,          "Animate Textures",{"Off", "On", 0, 0}, 2, 1 },
 
         { 0,          "Particles",       {"Off", "On", 0, 0}, 2, 1 },
-        { 0,          "Smooth Lighting", {"Off", "On", 0, 0}, 2, 0 },
+        { 0,          "Smooth Lighting", {"Off", "On", 0, 0}, 2, 1 },
 
         { 0,          "Brightness",      {0, 0, 0, 0}, 11, 5, true, 0, 10 },
 

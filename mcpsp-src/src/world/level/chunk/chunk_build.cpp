@@ -148,7 +148,6 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
     ChunkSection* s = &c->sec[si];
 
     if (!meshHeapReserveOk()) { g_meshOOM = 1; s->dirty = true; return; }
-    s->gen++;
 
     int y0 = si * SECTION_SY, y1 = y0 + SECTION_SY;
     int ox = c->ox, oz = c->oz;
@@ -161,40 +160,37 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
         if (s->noMip)  { guDeferFree(s->noMip);  s->noMip = 0; }
         s->vertexCount = s->waterCount = s->leavesCount = s->noMipCount = 0;
         s->noMipLavaStart = 0;
+        if (s->opaqueFaceMask != 0 || s->skyLit) g_caveVisDirty = 1;
         s->skyLit = false;
+        s->opaqueFaceMask = 0;
         s->visMask = 0x7FFF;
+        s->gen++;
         s->dirty = false;
 
         s->by0 = s->by1 = s->lby0 = s->lby1 = s->wby0 = s->wby1 = (float)y0;
         return;
     }
 
-    s->skyLit = false;
+    bool newSkyLit = false;
     {
         int sy0 = y0 - 1, sy1 = y1;
         if (sy0 < 0) sy0 = 0;
         if (sy1 > WORLD_H - 1) sy1 = WORLD_H - 1;
 
-        for (int yy = sy0; yy <= sy1 && !s->skyLit; yy++)
-            if (!lightPlaneAllDark(w, 0, ox, yy, oz)) s->skyLit = true;
+        for (int yy = sy0; yy <= sy1 && !newSkyLit; yy++)
+            if (!lightPlaneAllDark(w, 0, ox, yy, oz)) newSkyLit = true;
 
-        for (int gx = ox - 1; gx <= ox + CHUNK_SX && !s->skyLit; gx++) {
-            for (int gz = oz - 1; gz <= oz + CHUNK_SZ && !s->skyLit; gz++) {
+        for (int gx = ox - 1; gx <= ox + CHUNK_SX && !newSkyLit; gx++) {
+            for (int gz = oz - 1; gz <= oz + CHUNK_SZ && !newSkyLit; gz++) {
 
                 if (!worldReady(w, gx, gz)) continue;
                 if (gx >= ox && gx < ox + CHUNK_SX &&
                     gz >= oz && gz < oz + CHUNK_SZ) continue;
                 for (int yy = sy0; yy <= sy1; yy++)
-                    if (lightSkyGet(w, gx, yy, gz)) { s->skyLit = true; break; }
+                    if (lightSkyGet(w, gx, yy, gz)) { newSkyLit = true; break; }
             }
         }
     }
-
-    if (s->mesh)   { guDeferFree(s->mesh);   s->mesh = 0; }
-    if (s->water)  { guDeferFree(s->water);  s->water = 0; }
-    if (s->leaves) { guDeferFree(s->leaves); s->leaves = 0; }
-    if (s->noMip)  { guDeferFree(s->noMip);  s->noMip = 0; }
-    s->noMipLavaStart = 0;
 
     bool leavesOpaque = leafOpaqueBand(c, y0, y1, g_camX, g_camY, g_camZ, g_fancyGraphics != 0);
     bool leavesCull   = leafCullBand(c, y0, y1, g_camX, g_camY, g_camZ, g_fancyGraphics != 0);
@@ -204,6 +200,12 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
     }
 
     bool oom = false;
+    DrawVertex* newMesh   = 0; int newVertexCount = 0;
+    DrawVertex* newWater  = 0; int newWaterCount  = 0;
+    DrawVertex* newLeaves = 0; int newLeavesCount = 0;
+    DrawVertex* newNoMip  = 0; int newNoMipCount  = 0;
+    int newNoMipLavaStart = 0;
+    unsigned char newOpaqueMask = 0;
 
     int qlo[4] = { 32767, 32767, 32767, 32767 }, qhi[4] = { -32768, -32768, -32768, -32768 };
     float plo[4] = { 1e9f, 1e9f, 1e9f, 1e9f }, phi[4] = { -1e9f, -1e9f, -1e9f, -1e9f };
@@ -227,7 +229,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
 #endif
 
         profBegin(PROF_MEMIT);
-        int rc = meshSectionSink(w, ox, oz, y0, y1, &sk, &nLava, leavesOpaque, leavesCull, 0);
+        int rc = meshSectionSink(w, ox, oz, y0, y1, &sk, &nLava, leavesOpaque, leavesCull, 0, &newOpaqueMask);
         profEnd(PROF_MEMIT);
 #if MESH_PROFILE
         unsigned int t1 = sceKernelGetSystemTimeLow(); g_tEmit += t1 - t0;
@@ -236,17 +238,16 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
             int n0 = sinkCount(&sk, 0), n1 = sinkCount(&sk, 1);
             int n2 = sinkCount(&sk, 2), n3 = sinkCount(&sk, 3);
             profBegin(PROF_MPACK);
-            s->mesh   = n0 ? chunkPackFinish(g_stage[0], n0) : 0; s->vertexCount = s->mesh   ? n0 : 0;
-            s->water  = n1 ? chunkPackFinish(g_stage[1], n1) : 0; s->waterCount  = s->water  ? n1 : 0;
-            s->leaves = n2 ? chunkPackFinish(g_stage[2], n2) : 0; s->leavesCount = s->leaves ? n2 : 0;
-            s->noMip  = n3 ? chunkPackFinish(g_stage[3], n3) : 0; s->noMipCount  = s->noMip  ? n3 : 0;
-            s->noMipLavaStart = s->noMip ? nLava : 0;
+            newMesh   = n0 ? chunkPackFinish(g_stage[0], n0) : 0; newVertexCount = newMesh   ? n0 : 0;
+            newWater  = n1 ? chunkPackFinish(g_stage[1], n1) : 0; newWaterCount  = newWater  ? n1 : 0;
+            newLeaves = n2 ? chunkPackFinish(g_stage[2], n2) : 0; newLeavesCount = newLeaves ? n2 : 0;
+            newNoMip  = n3 ? chunkPackFinish(g_stage[3], n3) : 0; newNoMipCount  = newNoMip  ? n3 : 0;
+            newNoMipLavaStart = newNoMip ? nLava : 0;
             profEnd(PROF_MPACK);
             for (int L = 0; L < 4; L++)
                 if (qhi[L] >= qlo[L]) { plo[L] = chunkPackDecodeY(qlo[L], y0); phi[L] = chunkPackDecodeY(qhi[L], y0); }
 
-            s->visMask = 0x7FFF;
-            oom = (n0 && !s->mesh) || (n1 && !s->water) || (n2 && !s->leaves) || (n3 && !s->noMip);
+            oom = (n0 && !newMesh) || (n1 && !newWater) || (n2 && !newLeaves) || (n3 && !newNoMip);
 #if MESH_PROFILE
             g_tPack += sceKernelGetSystemTimeLow() - t1;
 #endif
@@ -256,14 +257,47 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
         }
     }
     if (!fast) {
-        buildLayer(w, ox, oz, y0, y1, 0, &s->mesh,   &s->vertexCount, leavesOpaque, leavesCull, &oom, 0, plo+0, phi+0);
-        buildLayer(w, ox, oz, y0, y1, 1, &s->water,  &s->waterCount,  leavesOpaque, leavesCull, &oom, 0, plo+1, phi+1);
-        buildLayer(w, ox, oz, y0, y1, 2, &s->leaves, &s->leavesCount, leavesOpaque, leavesCull, &oom, 0, plo+2, phi+2);
+        buildLayer(w, ox, oz, y0, y1, 0, &newMesh,   &newVertexCount, leavesOpaque, leavesCull, &oom, 0, plo+0, phi+0);
+        buildLayer(w, ox, oz, y0, y1, 1, &newWater,  &newWaterCount,  leavesOpaque, leavesCull, &oom, 0, plo+1, phi+1);
+        buildLayer(w, ox, oz, y0, y1, 2, &newLeaves, &newLeavesCount, leavesOpaque, leavesCull, &oom, 0, plo+2, phi+2);
 
-        buildLayer(w, ox, oz, y0, y1, 3, &s->noMip,  &s->noMipCount,  leavesOpaque, leavesCull, &oom,
-                   &s->noMipLavaStart, plo+3, phi+3);
-        s->visMask = 0x7FFF;
+        buildLayer(w, ox, oz, y0, y1, 3, &newNoMip,  &newNoMipCount,  leavesOpaque, leavesCull, &oom,
+                   &newNoMipLavaStart, plo+3, phi+3);
+        newOpaqueMask = chunkComputeOpaqueFaceMask(w, ox, oz, y0);
     }
+
+    // Transactional commit: if any layer hit OOM, discard partial new buffers and
+    // preserve the section's previous mesh so block edits NEVER blank out chunks!
+    if (oom) {
+        if (newMesh)   guDeferFree(newMesh);
+        if (newWater)  guDeferFree(newWater);
+        if (newLeaves) guDeferFree(newLeaves);
+        if (newNoMip)  guDeferFree(newNoMip);
+        g_meshOOM = 1;
+        s->dirty = true;
+        return;
+    }
+
+    if (s->mesh)   guDeferFree(s->mesh);
+    if (s->water)  guDeferFree(s->water);
+    if (s->leaves) guDeferFree(s->leaves);
+    if (s->noMip)  guDeferFree(s->noMip);
+
+    s->mesh           = newMesh;
+    s->vertexCount    = newVertexCount;
+    s->water          = newWater;
+    s->waterCount     = newWaterCount;
+    s->leaves         = newLeaves;
+    s->leavesCount    = newLeavesCount;
+    s->noMip          = newNoMip;
+    s->noMipCount     = newNoMipCount;
+    s->noMipLavaStart = newNoMipLavaStart;
+    s->visMask        = 0x7FFF;
+    if (s->opaqueFaceMask != newOpaqueMask || s->skyLit != newSkyLit)
+        g_caveVisDirty = 1;
+    s->opaqueFaceMask = newOpaqueMask;
+    s->skyLit         = newSkyLit;
+    s->gen++;
     s->leavesOpaqueBand = leavesOpaque;
     s->leavesCullBand = leavesCull;
 
@@ -272,8 +306,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
         s->by0 = s->by1 = (float)y0;
         s->lby0 = s->lby1 = (float)y0;
         s->wby0 = s->wby1 = (float)y0;
-        if (oom) { g_meshOOM = 1; s->dirty = true; }
-        else       s->dirty = false;
+        s->dirty = false;
         return;
     }
 
@@ -290,8 +323,7 @@ void chunkBuildSection(ChunkMesh* c, const World* w, int si) {
     if (wylo > wyhi) { wylo = (float)y0; wyhi = (float)y0; }
     s->wby0 = wylo; s->wby1 = wyhi;
 
-    if (oom) { g_meshOOM = 1; s->dirty = true; }
-    else       s->dirty = false;
+    s->dirty = false;
 }
 
 void chunkBuildMesh(ChunkMesh* c, const World* w, int ox, int oz) {
@@ -299,6 +331,7 @@ void chunkBuildMesh(ChunkMesh* c, const World* w, int ox, int oz) {
     c->ox = ox; c->oz = oz;
     c->cx = ox + CHUNK_SX * 0.5f;
     c->cz = oz + CHUNK_SZ * 0.5f;
+    c->minSurfValid = false;
     for (int si = 0; si < N_SECTIONS; si++) {
 
         chunkBuildSection(c, w, si);
@@ -309,11 +342,14 @@ void chunkInitLazy(ChunkMesh* c, int ox, int oz) {
     c->ox = ox; c->oz = oz;
     c->cx = ox + CHUNK_SX * 0.5f;
     c->cz = oz + CHUNK_SZ * 0.5f;
+    c->minSurfY = 0;
+    c->minSurfValid = false;
     for (int si = 0; si < N_SECTIONS; si++) {
         ChunkSection* s = &c->sec[si];
         s->by0 = s->lby0 = s->wby0 = (float)(si * SECTION_SY);
         s->by1 = s->lby1 = s->wby1 = s->by0;
         s->visMask = 0x7FFF;
+        s->opaqueFaceMask = 0;
         s->caveVis = true;
         s->dirty = true;
     }

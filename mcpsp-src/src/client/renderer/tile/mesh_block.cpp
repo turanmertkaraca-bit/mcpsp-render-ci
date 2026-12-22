@@ -408,6 +408,114 @@ unsigned short chunkComputeVisMask(const World* w, int ox, int oz, int y0) {
     return computeVisMaskFromState(state, openCount);
 }
 
+static unsigned char chunkComputeOpaqueFaceMaskFromLc(const unsigned char* lc) {
+    unsigned char mask = 0;
+    // F_LEFT (0): lx == 0 -> dx = 1
+    {
+        bool ok = true;
+        for (int lz = 1; lz <= 16 && ok; lz++) {
+            const unsigned char* col = lc + (1 * 18 + lz) * 18 + 1;
+            for (int ly = 0; ly < 16; ly++) if (!isOpaque(col[ly])) { ok = false; break; }
+        }
+        if (ok) mask |= (1u << F_LEFT);
+    }
+    // F_RIGHT (1): lx == 15 -> dx = 16
+    {
+        bool ok = true;
+        for (int lz = 1; lz <= 16 && ok; lz++) {
+            const unsigned char* col = lc + (16 * 18 + lz) * 18 + 1;
+            for (int ly = 0; ly < 16; ly++) if (!isOpaque(col[ly])) { ok = false; break; }
+        }
+        if (ok) mask |= (1u << F_RIGHT);
+    }
+    // F_DOWN (2): ly == 0 -> dy = 1
+    {
+        bool ok = true;
+        for (int lx = 1; lx <= 16 && ok; lx++)
+            for (int lz = 1; lz <= 16; lz++)
+                if (!isOpaque(lc[(lx * 18 + lz) * 18 + 1])) { ok = false; break; }
+        if (ok) mask |= (1u << F_DOWN);
+    }
+    // F_TOP (3): ly == 15 -> dy = 16
+    {
+        bool ok = true;
+        for (int lx = 1; lx <= 16 && ok; lx++)
+            for (int lz = 1; lz <= 16; lz++)
+                if (!isOpaque(lc[(lx * 18 + lz) * 18 + 16])) { ok = false; break; }
+        if (ok) mask |= (1u << F_TOP);
+    }
+    // F_BACK (4): lz == 0 -> dz = 1
+    {
+        bool ok = true;
+        for (int lx = 1; lx <= 16 && ok; lx++) {
+            const unsigned char* col = lc + (lx * 18 + 1) * 18 + 1;
+            for (int ly = 0; ly < 16; ly++) if (!isOpaque(col[ly])) { ok = false; break; }
+        }
+        if (ok) mask |= (1u << F_BACK);
+    }
+    // F_FORWARD (5): lz == 15 -> dz = 16
+    {
+        bool ok = true;
+        for (int lx = 1; lx <= 16 && ok; lx++) {
+            const unsigned char* col = lc + (lx * 18 + 16) * 18 + 1;
+            for (int ly = 0; ly < 16; ly++) if (!isOpaque(col[ly])) { ok = false; break; }
+        }
+        if (ok) mask |= (1u << F_FORWARD);
+    }
+    return mask;
+}
+
+unsigned char chunkComputeOpaqueFaceMask(const World* w, int ox, int oz, int y0) {
+    if (!worldReady(w, ox, oz)) return 0;
+    unsigned char uid = 0;
+    if (blockSectionUniform(w, ox, y0, oz, &uid))
+        return isOpaque(uid) ? 0x3Fu : 0u;
+    unsigned char mask = 0;
+    {
+        bool ok = true;
+        for (int lz = 0; lz < 16 && ok; lz++)
+            for (int ly = 0; ly < 16; ly++)
+                if (!isOpaque(worldBlock(w, ox, y0 + ly, oz + lz))) { ok = false; break; }
+        if (ok) mask |= (1u << F_LEFT);
+    }
+    {
+        bool ok = true;
+        for (int lz = 0; lz < 16 && ok; lz++)
+            for (int ly = 0; ly < 16; ly++)
+                if (!isOpaque(worldBlock(w, ox + 15, y0 + ly, oz + lz))) { ok = false; break; }
+        if (ok) mask |= (1u << F_RIGHT);
+    }
+    {
+        bool ok = true;
+        for (int lx = 0; lx < 16 && ok; lx++)
+            for (int lz = 0; lz < 16; lz++)
+                if (!isOpaque(worldBlock(w, ox + lx, y0, oz + lz))) { ok = false; break; }
+        if (ok) mask |= (1u << F_DOWN);
+    }
+    {
+        bool ok = true;
+        for (int lx = 0; lx < 16 && ok; lx++)
+            for (int lz = 0; lz < 16; lz++)
+                if (!isOpaque(worldBlock(w, ox + lx, y0 + 15, oz + lz))) { ok = false; break; }
+        if (ok) mask |= (1u << F_TOP);
+    }
+    {
+        bool ok = true;
+        for (int lx = 0; lx < 16 && ok; lx++)
+            for (int ly = 0; ly < 16; ly++)
+                if (!isOpaque(worldBlock(w, ox + lx, y0 + ly, oz))) { ok = false; break; }
+        if (ok) mask |= (1u << F_BACK);
+    }
+    {
+        bool ok = true;
+        for (int lx = 0; lx < 16 && ok; lx++)
+            for (int ly = 0; ly < 16; ly++)
+                if (!isOpaque(worldBlock(w, ox + lx, y0 + ly, oz + 15))) { ok = false; break; }
+        if (ok) mask |= (1u << F_FORWARD);
+    }
+    return mask;
+}
+
 unsigned char chunkSectionFacesFromPoint(const World* w, int ox, int oz, int y0, int slx, int sly, int slz) {
     if (!worldReady(w, ox, oz)) return 0x3F;
     if (slx < 0) slx = 0; else if (slx > 15) slx = 15;
@@ -740,7 +848,12 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
                     else if (f == F_FORWARD) iz = -0.0625f;
                 }
 
-                static const int tri[6] = { 0, 1, 2, 2, 3, 0 };
+                const signed char* fc0 = kFaceCorner[f][0], *fc1 = kFaceCorner[f][1],
+                                 * fc2 = kFaceCorner[f][2], *fc3 = kFaceCorner[f][3];
+                const int* tri = g_smoothLighting
+                    ? faceQuadTri(cc[fc0[ca1]][fc0[ca2]], cc[fc1[ca1]][fc1[ca2]],
+                                  cc[fc2[ca1]][fc2[ca2]], cc[fc3[ca1]][fc3[ca2]])
+                    : kFaceTriFlat;
 
                 int fr = pillarFaceRotation(id, (unsigned char)blockData, f);
                 if (fr == 0) fr = faceRotation(rotFaceMask(id), f, gx, y, gz);
@@ -798,9 +911,76 @@ int g_sinkStart[4]    = { 0, 0, 0, 0 };
 unsigned int g_sinkOverruns = 0;
 #endif
 
+static void fillLcCache(const World* w, int ox, int oz, int y0, unsigned char lc[18 * 18 * 18]) {
+    if (!worldReady(w, ox, oz) || y0 < 0 || y0 + SECTION_SY > WORLD_H) {
+        int li = 0;
+        for (int dx = 0; dx < 18; dx++)
+        for (int dz = 0; dz < 18; dz++)
+        for (int dy = 0; dy < 18; dy++)
+            lc[li++] = worldBlock(w, ox - 1 + dx, y0 - 1 + dy, oz - 1 + dz);
+        return;
+    }
+
+    // Fast bulk unpack of the 16x16x16 interior directly from BlockSection
+    const BlockSection* bs = &w->bsec[bsSection(w, ox, y0, oz)];
+    if (!bs->page) {
+        const unsigned char u = bs->uniform;
+        for (int lx = 0; lx < 16; lx++)
+            for (int lz = 0; lz < 16; lz++)
+                memset(lc + ((lx + 1) * 18 + (lz + 1)) * 18 + 1, u, 16);
+    } else if (!bs->palN) {
+        for (int lx = 0; lx < 16; lx++)
+            for (int lz = 0; lz < 16; lz++)
+                memcpy(lc + ((lx + 1) * 18 + (lz + 1)) * 18 + 1,
+                       bs->page + (((lx << 4) | lz) << 4), 16);
+    } else {
+        const unsigned char* pal = bs->pal;
+        for (int lx = 0; lx < 16; lx++) {
+            for (int lz = 0; lz < 16; lz++) {
+                const unsigned char* src = bs->page + (((lx << 4) | lz) << 3);
+                unsigned char* dst = lc + ((lx + 1) * 18 + (lz + 1)) * 18 + 1;
+                for (int k = 0; k < 8; k++) {
+                    unsigned char b = src[k];
+                    dst[k * 2]     = pal[b & 0x0F];
+                    dst[k * 2 + 1] = pal[b >> 4];
+                }
+            }
+        }
+    }
+
+    // 1-block exterior shell (1,736 boundary cells)
+    for (int side = 0; side < 2; side++) {
+        const int dx = side ? 17 : 0;
+        const int wx = ox - 1 + dx;
+        for (int dz = 0; dz < 18; dz++) {
+            const int wz = oz - 1 + dz;
+            unsigned char* col = lc + (dx * 18 + dz) * 18;
+            for (int dy = 0; dy < 18; dy++)
+                col[dy] = worldBlock(w, wx, y0 - 1 + dy, wz);
+        }
+    }
+    for (int dx = 1; dx <= 16; dx++) {
+        const int wx = ox - 1 + dx;
+        for (int side = 0; side < 2; side++) {
+            const int dz = side ? 17 : 0;
+            const int wz = oz - 1 + dz;
+            unsigned char* col = lc + (dx * 18 + dz) * 18;
+            for (int dy = 0; dy < 18; dy++)
+                col[dy] = worldBlock(w, wx, y0 - 1 + dy, wz);
+        }
+        for (int dz = 1; dz <= 16; dz++) {
+            const int wz = oz - 1 + dz;
+            unsigned char* col = lc + (dx * 18 + dz) * 18;
+            col[0]  = worldBlock(w, wx, y0 - 1, wz);
+            col[17] = worldBlock(w, wx, y0 + 16, wz);
+        }
+    }
+}
+
 int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                     MeshSink* skp, int* nLava, bool leavesOpaque, bool leavesCull,
-                    unsigned short* outVisMask) {
+                    unsigned short* outVisMask,
+                    unsigned char* outOpaqueFaceMask) {
     MeshSink& sk = *skp;
 
     int& no = sk.n[0]; int& nw = sk.n[1]; int& nn = sk.n[3];
@@ -809,11 +989,7 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
     unsigned char lc[18 * 18 * 18];
     unsigned char llc[18 * 18 * 18];
 
-    int li = 0;
-    for (int dx = 0; dx < 18; dx++)
-    for (int dz = 0; dz < 18; dz++)
-    for (int dy = 0; dy < 18; dy++)
-        lc[li++] = worldBlock(w, ox - 1 + dx, y0 - 1 + dy, oz - 1 + dz);
+    fillLcCache(w, ox, oz, y0, lc);
     memset(llc, 0xFF, sizeof llc);
     #define LCB(X, Y, Z) lc[((((X) - ox + 1) * 18 + ((Z) - oz + 1)) * 18) + ((Y) - y0 + 1)]
     #define LLB(X, Y, Z) lightPackedLazy(w, llc, \
@@ -1026,7 +1202,12 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                 else if (f == F_FORWARD) iz = -0.0625f;
             }
 
-            static const int tri[6] = { 0, 1, 2, 2, 3, 0 };
+            const signed char* fc0 = kFaceCorner[f][0], *fc1 = kFaceCorner[f][1],
+                             * fc2 = kFaceCorner[f][2], *fc3 = kFaceCorner[f][3];
+            const int* tri = g_smoothLighting
+                ? faceQuadTri(cc[fc0[ca1]][fc0[ca2]], cc[fc1[ca1]][fc1[ca2]],
+                              cc[fc2[ca1]][fc2[ca2]], cc[fc3[ca1]][fc3[ca2]])
+                : kFaceTriFlat;
 
             float cTE = TE, cInner = TILE_INNER;
 
@@ -1092,6 +1273,7 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
         for (int L = 0; L < 4; L++)
             if (sk.n[L] && !sk.flush(&sk, L)) return -1;
     if (outVisMask) *outVisMask = chunkComputeVisMaskFromLc(lc);
+    if (outOpaqueFaceMask) *outOpaqueFaceMask = chunkComputeOpaqueFaceMaskFromLc(lc);
     *nLava = nLavaStart;
     return 0;
 }

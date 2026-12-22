@@ -304,24 +304,49 @@ static void swizzleBlock(void* dst, const void* src, int rowBytes, int height) {
     }
 }
 
-static void swizzleLevelInPlace(void** dataPtr, int w, int h) {
-    int rowBytes = w * 4;
+static int texBpp(unsigned int psm) {
+    switch (psm) {
+        case GU_PSM_8888: return 4;
+        case GU_PSM_5650:
+        case GU_PSM_5551:
+        case GU_PSM_4444: return 2;
+        default:          return 0;
+    }
+}
+
+static bool swizzleLevelValid(int w, int h, int bpp) {
+    int rowBytes = w * bpp;
+    return bpp > 0 && rowBytes >= 16 && (rowBytes & 15) == 0 && h >= 8 && (h & 7) == 0;
+}
+
+static bool swizzleLevelInPlace(void** dataPtr, int w, int h, int bpp) {
+    int rowBytes = w * bpp;
     size_t size = (size_t)rowBytes * h;
     void* tmp = memalign(16, size);
-    if (!tmp) return;
+    if (!tmp) return false;
     swizzleBlock(tmp, *dataPtr, rowBytes, h);
     memcpy(*dataPtr, tmp, size);
     free(tmp);
     dcacheFlush(*dataPtr, size);
+    return true;
 }
 
 void textureSwizzle(Texture* tex) {
-    if (tex->swizzled) return;
-    swizzleLevelInPlace(&tex->data, tex->texW, tex->texH);
+    if (!tex || !tex->data || tex->swizzled) return;
+    const int bpp = texBpp(tex->psm);
+    if (!swizzleLevelValid(tex->texW, tex->texH, bpp)) return;
+    {
+        int w = tex->texW, h = tex->texH;
+        for (int i = 0; i < tex->mipCount; i++) {
+            w /= 2; h /= 2;
+            if (tex->mip[i] && !swizzleLevelValid(w, h, bpp)) return;
+        }
+    }
+    if (!swizzleLevelInPlace(&tex->data, tex->texW, tex->texH, bpp)) return;
     int w = tex->texW, h = tex->texH;
     for (int i = 0; i < tex->mipCount; i++) {
         w /= 2; h /= 2;
-        if (tex->mip[i]) swizzleLevelInPlace(&tex->mip[i], w, h);
+        if (tex->mip[i]) swizzleLevelInPlace(&tex->mip[i], w, h, bpp);
     }
     tex->swizzled = true;
 }
@@ -354,30 +379,31 @@ void textureBind(const Texture* tex) {
         return;
     }
 
-    if (tex != s_lastBound) {
-    s_lastBound = tex;
+    const bool changed = (tex != s_lastBound);
+    if (changed) {
+        s_lastBound = tex;
 
-    sceGuTexMode(tex->psm, tex->mipCount, 0, tex->swizzled ? 1 : 0);
-    sceGuTexImage(0, tex->texW, tex->texH, tex->texW, tex->data);
-    int w = tex->texW, h = tex->texH;
-    for (int i = 0; i < tex->mipCount; i++) {
-        w /= 2; h /= 2;
-        sceGuTexImage(i + 1, w, h, w, tex->mip[i]);
-    }
+        sceGuTexMode(tex->psm, tex->mipCount, 0, tex->swizzled ? 1 : 0);
+        sceGuTexImage(0, tex->texW, tex->texH, tex->texW, tex->data);
+        int w = tex->texW, h = tex->texH;
+        for (int i = 0; i < tex->mipCount; i++) {
+            w /= 2; h /= 2;
+            sceGuTexImage(i + 1, w, h, w, tex->mip[i]);
+        }
     }
 
     {
-    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+        sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
 
-    sceGuTexFilter(tex->mipCount ? GU_NEAREST_MIPMAP_NEAREST : GU_NEAREST, GU_NEAREST);
+        sceGuTexFilter(tex->mipCount ? GU_NEAREST_MIPMAP_NEAREST : GU_NEAREST, GU_NEAREST);
 
-    if (tex->mipCount) sceGuTexLevelMode(GU_TEXTURE_AUTO, s_mipBias);
-    else               sceGuTexLevelMode(GU_TEXTURE_CONST, 0.0f);
-    sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+        if (tex->mipCount) sceGuTexLevelMode(GU_TEXTURE_AUTO, s_mipBias);
+        else               sceGuTexLevelMode(GU_TEXTURE_CONST, 0.0f);
+        sceGuTexWrap(GU_CLAMP, GU_CLAMP);
     }
     sceGuEnable(GU_TEXTURE_2D);
 
-    sceGuTexFlush();
+    if (changed) sceGuTexFlush();
 }
 
 void textureBindNoMip(const Texture* tex) {

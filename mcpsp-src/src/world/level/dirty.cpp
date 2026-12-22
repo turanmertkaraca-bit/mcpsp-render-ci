@@ -44,7 +44,10 @@ static inline void markSecDirty(World* w, int cx, int cz, int y) {
     int si = y / SECTION_SY;
 
     ChunkSection* csec = &worldMesh(w, cx, cz)->sec[si];
-    if (!csec->dirty) profAdd(PROFC_MARKED, 1);
+    if (!csec->dirty) {
+        profAdd(PROFC_MARKED, 1);
+        g_caveVisDirty = 1;
+    }
     csec->dirty = true;
 
     if (!w->lightReady) return;
@@ -61,7 +64,7 @@ static inline void markSecDirty(World* w, int cx, int cz, int y) {
     g_inEditQueue[ci][si] = true;
 }
 
-bool g_smoothLighting = false;
+bool g_smoothLighting = true;
 
 void worldMarkAllDirty(World* w) {
     for (int ci = 0; ci < WORLD_SLOT_N; ci++)

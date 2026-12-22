@@ -610,14 +610,19 @@ int main(int argc, char* argv[]) {
     s.haveFont         = loadFnt(&s.font, "data/images/font/default8.png");
 
     s.haveGui          = loadTexVram(&s.guiAtlas, "data/images/gui/gui_game.png", GU_PSM_4444);
+    if (s.haveGui) textureSwizzle(&s.guiAtlas);
     s.havePcInv        = loadTexVram(&s.pcInv, "data/images/gui/pc_inventory.png", GU_PSM_4444);
+    if (s.havePcInv) textureSwizzle(&s.pcInv);
 
     g_btnIconsHave     = loadTexVram(&g_btnIcons, "data/images/gui/tooltips.png", GU_PSM_5551);
+    if (g_btnIconsHave) textureSwizzle(&g_btnIcons);
 
     extern bool g_haveGuiBlocks;
     extern Texture g_guiBlocks;
-    if (!g_haveGuiBlocks)
+    if (!g_haveGuiBlocks) {
         g_haveGuiBlocks = loadTexVram(&g_guiBlocks, "data/images/gui/gui_blocks.png", GU_PSM_5551);
+        if (g_haveGuiBlocks) textureSwizzle(&g_guiBlocks);
+    }
     s.haveLogo         = loadTex16(&s.logo, "data/images/gui/title.png", GU_PSM_5551);
     s.haveBg           = loadTex(&s.dirtBg, "data/images/gui/background.png");
     s.haveTouch        = loadTex(&s.touchGui, "data/images/gui/touchgui.png");

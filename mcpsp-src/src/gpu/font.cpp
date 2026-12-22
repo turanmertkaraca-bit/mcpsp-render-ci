@@ -55,6 +55,7 @@ bool fontLoad(const char* path, Font* out) {
         }
         out->charBottom[i] = (unsigned char)(b + 1);
     }
+    textureSwizzle(&out->tex);
     return true;
 }
 
@@ -72,44 +73,81 @@ void fontFree(Font* f) {
     memset(f, 0, sizeof(*f));
 }
 
-static void drawGlyphs(const Font* f, float x, float y, const char* text, unsigned int color, float scale) {
+namespace {
+struct FontSpriteVertex {
+    float u, v;
+    unsigned int color;
+    float x, y, z;
+};
+}
+
+static void drawGlyphsBatched(const Font* f, float x, float y, const char* text,
+                              unsigned int color, float scale, bool withShadow) {
+    if (!text || !text[0]) return;
+    int nGlyphs = 0;
+    for (const unsigned char* p = (const unsigned char*)text; *p; p++) {
+        if (*p != '\n' && *p != ' ') nGlyphs++;
+    }
+    if (nGlyphs == 0) return;
+
+    const int passes = withShadow ? 2 : 1;
+    FontSpriteVertex* v = (FontSpriteVertex*)guFrameAllocPriority(
+        (size_t)(nGlyphs * 2 * passes) * sizeof(FontSpriteVertex));
+    if (!v) return;
 
     const int ditherPrev = guDitherWanted();
     guSetDither(0);
-
     textureBind(&f->tex);
 
-    float cursorX = x, cursorY = y;
-    for (const unsigned char* p = (const unsigned char*)text; *p; p++) {
-        unsigned char ch = *p;
-        if (ch == '\n') {
-            cursorX = x;
-            cursorY += f->lineHeight * scale;
-            continue;
-        }
-        int xt = ch % COLS;
-        int yt = ch / COLS;
+    const float gw = CELL * scale;
+    const float gh = CELL * scale;
+    const float off = withShadow ? (floorf(scale) < 1.0f ? 1.0f : floorf(scale)) : 0.0f;
+    const unsigned int fgCol = uiAlphaApply(color);
+    const unsigned int shRaw = ((color & 0x00FCFCFCu) >> 2) | (color & 0xFF000000u);
+    const unsigned int shCol = uiAlphaApply(shRaw);
 
-        spriteDraw(&f->tex, floorf(cursorX + 0.5f), floorf(cursorY + 0.5f),
-                   CELL * scale, CELL * scale,
-                  (float)(xt * CELL), (float)(yt * CELL), (float)CELL, (float)CELL,
-                  color);
-        cursorX += f->charWidth[ch] * scale;
+    int nv = 0;
+    for (int pass = 0; pass < passes; pass++) {
+        const bool isSh = withShadow && (pass == 0);
+        const float ox = isSh ? off : 0.0f;
+        const float oy = isSh ? off : 0.0f;
+        const unsigned int c = isSh ? shCol : fgCol;
+        float cursorX = x + ox, cursorY = y + oy;
+        for (const unsigned char* p = (const unsigned char*)text; *p; p++) {
+            unsigned char ch = *p;
+            if (ch == '\n') {
+                cursorX = x + ox;
+                cursorY += f->lineHeight * scale;
+                continue;
+            }
+            if (ch != ' ') {
+                const float sx = (float)((ch & 15) * CELL);
+                const float sy = (float)((ch >> 4) * CELL);
+                const float dx = floorf(cursorX + 0.5f);
+                const float dy = floorf(cursorY + 0.5f);
+                v[nv].u = sx + 0.015625f;         v[nv].v = sy + 0.015625f;
+                v[nv].color = c; v[nv].x = dx;      v[nv].y = dy;      v[nv].z = 0.0f; nv++;
+                v[nv].u = sx + CELL - 0.015625f;  v[nv].v = sy + CELL - 0.015625f;
+                v[nv].color = c; v[nv].x = dx + gw; v[nv].y = dy + gh; v[nv].z = 0.0f; nv++;
+            }
+            cursorX += f->charWidth[ch] * scale;
+        }
+    }
+
+    if (nv > 0) {
+        sceGuDrawArray(GU_SPRITES,
+                       GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D,
+                       nv, 0, v);
     }
     guSetDither(ditherPrev);
 }
 
 void fontDrawText(const Font* f, float x, float y, const char* text, unsigned int color, float scale) {
-    drawGlyphs(f, x, y, text, color, scale);
+    drawGlyphsBatched(f, x, y, text, color, scale, false);
 }
 
 void fontDrawTextShadow(const Font* f, float x, float y, const char* text, unsigned int color, float scale) {
-    unsigned int alphaByte = color & 0xFF000000u;
-    unsigned int shadow = ((color & 0x00FCFCFCu) >> 2) | alphaByte;
-
-    float off = floorf(scale); if (off < 1.0f) off = 1.0f;
-    drawGlyphs(f, x + off, y + off, text, shadow, scale);
-    drawGlyphs(f, x, y, text, color, scale);
+    drawGlyphsBatched(f, x, y, text, color, scale, true);
 }
 
 void fontDrawTransformed(const Font* f, float x, float y, const char* text,

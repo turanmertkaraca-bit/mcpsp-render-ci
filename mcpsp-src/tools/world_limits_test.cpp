@@ -218,6 +218,16 @@ static void testCaveOcclusionGraph() {
     check((mShaft & topBotBit) != 0,
           "piercing ceiling with a vertical shaft opens top-to-bottom cave visibility");
 
+    // Verify 6-face opaque boundary mask (provable sealed-box cave culling)
+    check(chunkComputeOpaqueFaceMask(w, ox, oz, 0) == 0x3Fu,
+          "100% solid stone section has all 6 opaque face bits set (0x3F)");
+    check(chunkComputeOpaqueFaceMask(w, ox, oz, 32) == 0x00u,
+          "open air section has opaqueFaceMask == 0");
+    // Break a single stone block on top face (y=15) of section 0 -> clears ONLY F_TOP bit
+    blockPut(w, ox + 4, 15, oz + 4, BLOCK_AIR);
+    check(chunkComputeOpaqueFaceMask(w, ox, oz, 0) == (unsigned char)(0x3Fu & ~(1u << F_TOP)),
+          "breaking 1 block on top face clears only F_TOP bit (immediate unseal)");
+
     blockFree(w);
     lightFree(w);
     delete w;

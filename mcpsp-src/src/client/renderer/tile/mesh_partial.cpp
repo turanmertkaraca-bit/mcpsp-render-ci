@@ -97,7 +97,18 @@ int emitPartialBox(const World* w, int gx, int y, int gz, unsigned char id, unsi
                 faceCornerColors(w, 0, 0, 0, sx, sy, sz, f, id, tint, shade, cc);
             const int ca = f >> 1, ca1 = (ca + 1) % 3, ca2 = (ca + 2) % 3;
 
-            static const int tri[6] = { 0, 1, 2, 2, 3, 0 };
+            const int* tri;
+            if (smooth) {
+                const float* f0 = kFaceCornerF[f][0], *f1 = kFaceCornerF[f][1],
+                           * f2 = kFaceCornerF[f][2], *f3 = kFaceCornerF[f][3];
+                tri = faceQuadTri(cc[f0[ca1] > 0.5f][f0[ca2] > 0.5f],
+                                  cc[f1[ca1] > 0.5f][f1[ca2] > 0.5f],
+                                  cc[f2[ca1] > 0.5f][f2[ca2] > 0.5f],
+                                  cc[f3[ca1] > 0.5f][f3[ca2] > 0.5f]);
+            } else {
+                static const int kTriFlat[6] = { 0, 1, 2, 2, 3, 0 };
+                tri = kTriFlat;
+            }
             for (int t = 0; t < 6; t++) {
                 int k = tri[t];
 

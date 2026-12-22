@@ -38,6 +38,62 @@ static inline bool sectionCaveProximityVisible(
     return secTopY >= (chunkMinSurfaceY - CAVE_DEEP_CULL_MARGIN);
 }
 
+// Hybrid zero-glitch cave occlusion constants:
+//  - 24m safety bubble (~5x block reach) ensures breaking/placing blocks near
+//    the player can NEVER hide geometry behind them.
+//  - Exact 256-column min surface across the chunk + 4 cardinal neighbors with
+//    8-block margin + !secSkyLit lets Short (48m) view distance cull deeply
+//    buried dark caves in the 24m..48m outer ring without culling ravines or
+//    cave mouths.
+//  - Provable 6-face neighbor-opaque seal culls completely buried underground
+//    sections at any distance (both surface and underground) and unseals on the
+//    very same frame any neighbor face is marked dirty or broken.
+static const float CAVE_SAFE_RADIUS_M  = 24.0f;
+static const float CAVE_SAFE_RADIUS_D2 = CAVE_SAFE_RADIUS_M * CAVE_SAFE_RADIUS_M;
+static const int   CAVE_SMART_MARGIN   = 8;
+
+// Returns true iff all 6 adjacent neighbor sections exist, are non-dirty, and
+// each presents a 100% opaque boundary face facing this section.
+// neighborOpaqueMasks[f] is the opaqueFaceMask of the neighbor in direction f
+// (F_LEFT=0, F_RIGHT=1, F_DOWN=2, F_TOP=3, F_BACK=4, F_FORWARD=5);
+// pass 0 for any unloaded/busy/dirty neighbor so it never falsely seals.
+// For sectionIndex == 0 (bedrock floor), F_DOWN is inherently sealed.
+static inline bool sectionAllSixNeighborsSealed(
+    int sectionIndex,
+    const unsigned char neighborOpaqueMasks[6])
+{
+    for (int f = 0; f < 6; f++) {
+        if (f == 2 && sectionIndex == 0) continue; // bedrock bottom
+        unsigned char oppBit = (unsigned char)(1u << (f ^ 1));
+        if ((neighborOpaqueMasks[f] & oppBit) == 0) return false;
+    }
+    return true;
+}
+
+static inline bool sectionCaveSmartVisible(
+    float horizDist2,
+    int sectionIndex,
+    int sectionSy,
+    int nbrMinSurfaceY,
+    float camY,
+    int camSurfaceY,
+    int camSkyLight,
+    bool secSkyLit,
+    bool sealed6,
+    bool isCamSection)
+{
+    if (isCamSection) return true;
+    if (sealed6) return false;
+    if (horizDist2 <= CAVE_SAFE_RADIUS_D2) return true;
+    if (camY < (float)(camSurfaceY - CAVE_UNDERGROUND_DEPTH) ||
+        camSkyLight < CAVE_UNDERGROUND_SKYLIGHT) {
+        return true;
+    }
+    if (secSkyLit) return true;
+    int secTopY = (sectionIndex + 1) * sectionSy;
+    return secTopY > (nbrMinSurfaceY - CAVE_SMART_MARGIN);
+}
+
 // Look-ahead directional priority scorer for chunk streaming & section meshing.
 // Lower score = higher priority.
 //  - Safety ring (d2 <= innerRingD2): isotropic distance so immediate chunks

@@ -277,20 +277,22 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
     {
         unsigned int afterStream = sceKernelGetSystemTimeLow() - stepStart;
         unsigned int lightBudget = (afterStream < 2200u) ? (2200u - afterStream) : 250u;
-        if (lightBudget > 1100u) lightBudget = 1100u;
+        const unsigned int lightCap = (worldEditQueueDepth() > 0) ? 1600u : 1100u;
+        if (lightBudget > lightCap) lightBudget = lightCap;
         worldUpdateLightsBudget(w, lightBudget);
     }
     profEnd(PROF_LIGHT);
     profBegin(PROF_REBUILD);
 
-    // Only briefly defer meshing during heavy light floods (max 2 frames) so chunks never freeze
+    // Only briefly defer background meshing during heavy light floods (max 2 frames),
+    // but NEVER hold back direct player block-edit rebuilds.
     static const int MAX_HELD_FRAMES = 2;
     static int s_heldFrames = 0;
     bool lightSettling = (w->lightQueue.size() > 64) && s_heldFrames < MAX_HELD_FRAMES;
     s_heldFrames = lightSettling ? s_heldFrames + 1 : 0;
 
     // Immediate player block-edit batching (up to 8 neighboring sections)
-    worldDrainPlayerEdits(w, lightSettling ? 0 : 8);
+    worldDrainPlayerEdits(w, 8);
 
     lightCompactStep(w);
 
@@ -319,7 +321,7 @@ void worldRebuildStep(const World* cw, float camX, float camY, float camZ, float
         if (nc == MAX_CAND && dirD2 >= worst) continue;
         for (int si = 0; si < N_SECTIONS; si++) {
             if (!c->sec[si].dirty) continue;
-            if (!c->sec[si].caveVis && hd > CAVE_PROX_RADIUS_D2) continue;
+            if (!c->sec[si].caveVis && hd > CAVE_SAFE_RADIUS_D2) continue;
             float dy = (float)(si * SECTION_SY + SECTION_SY / 2) - camY;
             float wd = dirD2 + dy * dy * 2.5f;
             if (nc < MAX_CAND) {
@@ -361,7 +363,7 @@ static void worldEmergencyFreeMeshes(World* w, float camX, float camZ) {
     for (int i = 0; i < WORLD_SLOT_N; i++) {
         if (!w->slots[i].resident) continue;
         ChunkMesh* c = &w->chunks[i];
-        if (chunkHorizDist2(c, camX, camZ) <= CAVE_PROX_RADIUS_D2) continue;
+        if (chunkHorizDist2(c, camX, camZ) <= CAVE_SAFE_RADIUS_D2) continue;
         bool freedAny = false;
         for (int si = 0; si < N_SECTIONS; si++) {
             ChunkSection* s = &c->sec[si];
@@ -410,24 +412,45 @@ static void worldEmergencyFreeMeshes(World* w, float camX, float camZ) {
     }
 }
 
-static inline int chunkSampleMinSurfaceY(const World* w, int slot) {
+static inline int chunkExactMinSurfaceY(World* w, int slot) {
+    ChunkMesh* c = &w->chunks[slot];
+    if (c->minSurfValid) return (int)c->minSurfY;
     if (!w->heightmap) return 0;
     const unsigned char* hm = w->heightmap + (slot << 8);
     int minY = WORLD_H;
-    // Fast 16-point stratified sample across the 16x16 chunk column
-    for (int lz = 1; lz < 16; lz += 4) {
-        const unsigned char* row = hm + (lz << 4);
-        for (int lx = 1; lx < 16; lx += 4) {
-            int h = (int)row[lx];
-            if (h < minY) minY = h;
-        }
+    for (int i = 0; i < 256; i++) {
+        int h = (int)hm[i];
+        if (h < minY) minY = h;
     }
+    c->minSurfY = (unsigned char)minY;
+    c->minSurfValid = true;
     return minY;
+}
+
+static inline int chunkNbrMinSurfaceY(World* w, int slot, int cx, int cz) {
+    int m = chunkExactMinSurfaceY(w, slot);
+    static const int kD[4][2] = { {-1,0}, {1,0}, {0,-1}, {0,1} };
+    for (int k = 0; k < 4; k++) {
+        int nx = cx + kD[k][0], nz = cz + kD[k][1];
+        const LevelChunk* nsl = worldSlot(w, nx, nz);
+        if (!nsl->isAt(nx, nz) || worldSlotBusy(nsl)) return 0;
+        int nm = chunkExactMinSurfaceY(w, worldSlotIndex(w, nx, nz));
+        if (nm < m) m = nm;
+    }
+    return m;
+}
+
+static inline unsigned char sectionNeighborOpaqueMask(const World* w, int cx, int cz, int si) {
+    if (si < 0 || si >= N_SECTIONS) return 0;
+    const LevelChunk* sl = worldSlot(w, cx, cz);
+    if (!sl->isAt(cx, cz) || worldSlotBusy(sl)) return 0;
+    const ChunkSection* ns = &w->chunks[worldSlotIndex(w, cx, cz)].sec[si];
+    if (ns->dirty) return 0;
+    return ns->opaqueFaceMask;
 }
 
 static void worldUpdateCaveVisibility(World* w, float camX, float camY, float camZ, float keepD2) {
     (void)keepD2;
-    g_caveVisDirty = 0;
 
     int camBx = (int)floorf(camX);
     int camBy = (int)floorf(camY);
@@ -435,9 +458,13 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
     if (camBy < 0) camBy = 0;
     if (camBy >= WORLD_H) camBy = WORLD_H - 1;
 
+    const int camCx = camBx >> 4;
+    const int camCz = camBz >> 4;
+    const int camSi = camBy / SECTION_SY;
+
     int camSurfY = 64;
     int camSky = 15;
-    if (worldChunkReady(w, camBx >> 4, camBz >> 4)) {
+    if (worldChunkReady(w, camCx, camCz)) {
         if (w->heightmap) {
             int col = worldColumn(w, camBx, camBz);
             camSurfY = (int)w->heightmap[col];
@@ -445,14 +472,52 @@ static void worldUpdateCaveVisibility(World* w, float camX, float camY, float ca
         camSky = lightSkyGet(w, camBx, camBy, camBz);
     }
 
+    // Skip full 8,192-section rescan when camera stayed in the same 4x4x4 cell
+    // and no chunk/section/heightmap state changed.
+    static int s_lastCellX = 0x7fffffff, s_lastCellY = -1, s_lastCellZ = 0x7fffffff;
+    static int s_lastCamSky = -1, s_lastCamSurfY = -1;
+    const int cellX = camBx >> 2, cellY = camBy >> 2, cellZ = camBz >> 2;
+    if (!g_caveVisDirty &&
+        cellX == s_lastCellX && cellY == s_lastCellY && cellZ == s_lastCellZ &&
+        camSky == s_lastCamSky && camSurfY == s_lastCamSurfY) {
+        return;
+    }
+    s_lastCellX = cellX; s_lastCellY = cellY; s_lastCellZ = cellZ;
+    s_lastCamSky = camSky; s_lastCamSurfY = camSurfY;
+    g_caveVisDirty = 0;
+
+    const bool camOutdoors = (camY >= (float)(camSurfY - CAVE_UNDERGROUND_DEPTH)) &&
+                             (camSky >= CAVE_UNDERGROUND_SKYLIGHT);
+
     for (int i = 0; i < WORLD_SLOT_N; i++) {
-        if (!w->slots[i].resident || worldSlotBusy(&w->slots[i])) continue;
+        const LevelChunk* sl = &w->slots[i];
+        if (!sl->resident || worldSlotBusy(sl)) continue;
+        const int cx = sl->x, cz = sl->z;
         ChunkMesh* c = &w->chunks[i];
         float hd2 = chunkHorizDist2(c, camX, camZ);
-        int minSurfY = (hd2 <= CAVE_PROX_RADIUS_D2) ? 0 : chunkSampleMinSurfaceY(w, i);
+        int nbrMinY = (camOutdoors && hd2 > CAVE_SAFE_RADIUS_D2) ? chunkNbrMinSurfaceY(w, i, cx, cz) : 0;
+
         for (int si = 0; si < N_SECTIONS; si++) {
-            c->sec[si].caveVis = sectionCaveProximityVisible(
-                hd2, si, SECTION_SY, minSurfY, camY, camSurfY, camSky);
+            ChunkSection* s = &c->sec[si];
+            const bool isCamSec = (cx == camCx && cz == camCz && si == camSi);
+            bool sealed6 = false;
+            if (!isCamSec) {
+                // Quick reject: if section above is open sky or dirty, skip 5 other lookups
+                unsigned char mTop = sectionNeighborOpaqueMask(w, cx, cz, si + 1);
+                if (mTop & (1u << F_DOWN)) {
+                    unsigned char nMasks[6];
+                    nMasks[F_LEFT]    = sectionNeighborOpaqueMask(w, cx - 1, cz, si);
+                    nMasks[F_RIGHT]   = sectionNeighborOpaqueMask(w, cx + 1, cz, si);
+                    nMasks[F_DOWN]    = (si > 0) ? sectionNeighborOpaqueMask(w, cx, cz, si - 1) : 0x3Fu;
+                    nMasks[F_TOP]     = mTop;
+                    nMasks[F_BACK]    = sectionNeighborOpaqueMask(w, cx, cz - 1, si);
+                    nMasks[F_FORWARD] = sectionNeighborOpaqueMask(w, cx, cz + 1, si);
+                    sealed6 = sectionAllSixNeighborsSealed(si, nMasks);
+                }
+            }
+            s->caveVis = sectionCaveSmartVisible(
+                hd2, si, SECTION_SY, nbrMinY, camY, camSurfY, camSky,
+                s->skyLit, sealed6, isCamSec);
         }
     }
 }
@@ -484,18 +549,27 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
         }
     }
 
+    // Single-pass distance eviction + frustum visibility culling (Wave 1/2 cache & CPU optimization)
+    const float keepBase = (viewDist > 48.0f) ? viewDist : 48.0f;
+    const float keepD2 = (keepBase + 36.0f) * (keepBase + 36.0f);
+    const float maxD2 = drawCull(viewDist) * drawCull(viewDist);
+
+    // Update cave visibility BEFORE worldRebuildStep so newly streamed buried
+    // caves beyond 24m are never meshed on the CPU or allocated on the heap.
+    worldUpdateCaveVisibility(w, camX, camY, camZ, keepD2);
+
     if (!gameFrozen()) worldRebuildStep(w, camX, camY, camZ, viewDist);
 
     nearPatchRefresh(w);
 
     profBegin(PROF_CULL);
 
-    // Single-pass distance eviction + frustum visibility culling (Wave 1/2 cache & CPU optimization)
-    const float keepBase = (viewDist > 48.0f) ? viewDist : 48.0f;
-    const float keepD2 = (keepBase + 36.0f) * (keepBase + 36.0f);
-    const float maxD2 = drawCull(viewDist) * drawCull(viewDist);
-
+    // Fast O(1) cache check: only rescans if a player edit or newly built
+    // section flipped g_caveVisDirty during worldRebuildStep above.
     worldUpdateCaveVisibility(w, camX, camY, camZ, keepD2);
+
+    static const float CAVE_RECLAIM_D2 = (CAVE_SAFE_RADIUS_M + 8.0f) * (CAVE_SAFE_RADIUS_M + 8.0f);
+    int caveReclaimed = 0;
 
     g_nVisChunks = 0;
     for (int i = 0; i < WORLD_SLOT_N; i++) {
@@ -521,6 +595,14 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
         const bool off = (!c->drawn || !columnVisible(c));
         for (int si = 0; si < N_SECTIONS; si++) {
             ChunkSection* s = &c->sec[si];
+            if (!s->caveVis && d2 > CAVE_RECLAIM_D2 && caveReclaimed < 8 &&
+                (s->mesh || s->water || s->leaves || s->noMip)) {
+                s->visible = false;
+                streamFreeSection(s);
+                s->dirty = true;
+                caveReclaimed++;
+                continue;
+            }
             if (off || !s->caveVis || !(s->vertexCount | s->waterCount | s->leavesCount | s->noMipCount)) {
                 s->visible = false;
             } else {
@@ -624,14 +706,19 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
         for (int i = 0; i < g_nVisChunks; i++) {
             const ChunkMesh* c = g_visChunks[i];
             float dx = c->cx - camX, dz = c->cz - camZ;
+            float h2 = dx * dx + dz * dz;
             for (int si = 0; si < N_SECTIONS; si++) {
                 const ChunkSection* s = &c->sec[si];
                 if (s->noMipCount == 0 || !s->visible) continue;
                 bindCutout();
                 if (distMip) {
                     float dy = (float)(si * SECTION_SY + SECTION_SY / 2) - camY;
-                    float lvl = (sqrtf(dx * dx + dy * dy + dz * dz) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
-                    if (lvl < 0.0f) lvl = 0.0f; else if (lvl > maxLvl) lvl = maxLvl;
+                    float d2 = h2 + dy * dy;
+                    float lvl = 0.0f;
+                    if (d2 > crispD2) {
+                        lvl = (sqrtf(d2) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
+                        if (lvl > maxLvl) lvl = maxLvl;
+                    }
                     int q = (int)(lvl * 4.0f + 0.5f);
                     if (q != lastCutQ) { lastCutQ = q; sceGuTexLevelMode(GU_TEXTURE_CONST, q * 0.25f); }
                 }
@@ -690,13 +777,18 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
     for (int i = 0; i < g_nVisChunks; i++) {
         const ChunkMesh* c = g_visChunks[i];
         float dx = c->cx - camX, dz = c->cz - camZ;
+        float h2 = dx * dx + dz * dz;
         for (int si = 0; si < N_SECTIONS; si++) {
             const ChunkSection* s = &c->sec[si];
             if (s->leavesCount == 0 || !s->visible) continue;
             if (distMip) {
                 float dy = (float)(si * SECTION_SY + SECTION_SY / 2) - camY;
-                float lvl = (sqrtf(dx * dx + dy * dy + dz * dz) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
-                if (lvl < 0.0f) lvl = 0.0f; else if (lvl > maxLvl) lvl = maxLvl;
+                float d2 = h2 + dy * dy;
+                float lvl = 0.0f;
+                if (d2 > crispD2) {
+                    lvl = (sqrtf(d2) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
+                    if (lvl > maxLvl) lvl = maxLvl;
+                }
                 int q = (int)(lvl * 4.0f + 0.5f);
                 if (q != lastLeafQ) { lastLeafQ = q; sceGuTexLevelMode(GU_TEXTURE_CONST, q * 0.25f); }
             }
@@ -720,6 +812,7 @@ void worldDraw(const World* cw, float camX, float camY, float camZ, float viewDi
 
 struct WaterSec { float d2; const ChunkSection* s; };
 static WaterSec g_waterList[WORLD_SLOT_N * N_SECTIONS];
+static WaterSec s_sortedWater[WORLD_SLOT_N * N_SECTIONS];
 
 static int cmpWaterDesc(const void* a, const void* b) {
     float da = ((const WaterSec*)a)->d2, db = ((const WaterSec*)b)->d2;
@@ -747,11 +840,30 @@ void worldDrawWater(const World* w, float camX, float camY, float camZ, float vi
         }
     }
 
-    qsort(g_waterList, cnt, sizeof(WaterSec), cmpWaterDesc);
+    /* O(N) 32-bucket back-to-front sort (avoids qsort callback overhead on MIPS) */
+    (void)cmpWaterDesc;
+    static const int WBUCKETS = 32;
+    int wbCount[WBUCKETS];
+    memset(wbCount, 0, sizeof(wbCount));
+    const float invMaxD2 = (float)(WBUCKETS - 1) / (maxD2 + 256.0f);
+    for (int i = 0; i < cnt; i++) {
+        int b = (int)(g_waterList[i].d2 * invMaxD2);
+        if (b < 0) b = 0; else if (b >= WBUCKETS) b = WBUCKETS - 1;
+        wbCount[WBUCKETS - 1 - b]++;
+    }
+    int wbOff[WBUCKETS];
+    int acc = 0;
+    for (int b = 0; b < WBUCKETS; b++) { wbOff[b] = acc; acc += wbCount[b]; }
+    for (int i = 0; i < cnt; i++) {
+        int b = (int)(g_waterList[i].d2 * invMaxD2);
+        if (b < 0) b = 0; else if (b >= WBUCKETS) b = WBUCKETS - 1;
+        s_sortedWater[wbOff[WBUCKETS - 1 - b]++] = g_waterList[i];
+    }
 
     extern int g_noMipmap;
     bool distMip = !g_noMipmap && s_terrainMipCount > 0;
     float maxLvl = (float)s_terrainMipCount;
+    const float crispD2 = MIP_CRISP_RADIUS * MIP_CRISP_RADIUS;
 #if WORLD_SIZE_CHUNKS
 
     seaDraw(true, distMip, maxLvl);
@@ -759,12 +871,16 @@ void worldDrawWater(const World* w, float camX, float camY, float camZ, float vi
     int lastWaterQ = -1;
     for (int i = 0; i < cnt; i++) {
         if (distMip) {
-            float lvl = (sqrtf(g_waterList[i].d2) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
-            if (lvl < 0.0f) lvl = 0.0f; else if (lvl > maxLvl) lvl = maxLvl;
+            float d2 = s_sortedWater[i].d2;
+            float lvl = 0.0f;
+            if (d2 > crispD2) {
+                lvl = (sqrtf(d2) - MIP_CRISP_RADIUS) * (1.0f / MIP_BLOCKS_PER_LEVEL);
+                if (lvl > maxLvl) lvl = maxLvl;
+            }
             int q = (int)(lvl * 4.0f + 0.5f);
             if (q != lastWaterQ) { lastWaterQ = q; sceGuTexLevelMode(GU_TEXTURE_CONST, q * 0.25f); }
         }
-        chunkDrawWaterSection(g_waterList[i].s);
+        chunkDrawWaterSection(s_sortedWater[i].s);
     }
 
     if (nearPatchHas(NEAR_PATCH_WATER)) {

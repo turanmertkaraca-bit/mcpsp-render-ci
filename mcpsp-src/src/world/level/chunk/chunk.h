@@ -435,17 +435,20 @@ struct ChunkSection {
 
     bool          skyLit;
     bool          caveVis;
+    unsigned char opaqueFaceMask;
 
     unsigned short visMask;
     unsigned short gen;
 };
 
 struct ChunkMesh {
-    ChunkSection sec[N_SECTIONS];
-    int          ox, oz;
-    float        cx, cz;
+    ChunkSection  sec[N_SECTIONS];
+    int           ox, oz;
+    float         cx, cz;
 
-    bool         drawn;
+    bool          drawn;
+    unsigned char minSurfY;
+    bool          minSurfValid;
 };
 
 bool worldColumnDrawn(const World* w, float x, float z);
@@ -489,6 +492,7 @@ static inline unsigned short sectionVisPairBit(int a, int b) {
 }
 
 unsigned short chunkComputeVisMask(const World* w, int ox, int oz, int y0);
+unsigned char  chunkComputeOpaqueFaceMask(const World* w, int ox, int oz, int y0);
 unsigned char  chunkSectionFacesFromPoint(const World* w, int ox, int oz, int y0, int lx, int ly, int lz);
 
 #define SEAM_OVERSCALE_OPAQUE (32768.0f / 32753.0f)
