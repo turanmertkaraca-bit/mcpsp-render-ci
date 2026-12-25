@@ -2,12 +2,12 @@
 
 | metric | value |
 | --- | --- |
-| telemetry rows | 36 |
-| run duration | 132s |
-| game frames | 1 -> 8104 |
-| peak heap | 20.44 MB |
-| leak slope (settled, gated) | +10440 bytes/min (settled, t>=96s) |
-| leak slope (all rows incl. worldgen, info only) | +1613148 bytes/min |
+| telemetry rows | 49 |
+| run duration | 256s |
+| game frames | 1 -> 15904 |
+| peak heap | 15.51 MB |
+| leak slope (settled, gated) | +7488 bytes/min (settled, t>=95s) |
+| leak slope (all rows incl. worldgen, info only) | +172132 bytes/min |
 | min free system mem | 604 KB |
 | hang verdict | OK |
 | captured frames | 75 (75 distinct) |

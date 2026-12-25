@@ -1,371 +1,371 @@
-53:23:663 Vulkan/VulkanLoader.cpp:462 I[G3D]: VulkanMayBeAvailable: Device allowed ('SDL:Linux')
-53:23:663 Vulkan/VulkanLoader.cpp:401 I[G3D]: Vulkan library loaded ('libvulkan.so')
-53:23:663 Vulkan/VulkanLoader.cpp:511 I[G3D]: VulkanMayBeAvailable: Enumerating instance extensions
-53:23:669 Vulkan/VulkanLoader.cpp:522 I[G3D]: VulkanMayBeAvailable: Instance extension count: 25
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_device_group_creation (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_display (00000017)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_fence_capabilities (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_memory_capabilities (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_semaphore_capabilities (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_display_properties2 (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_physical_device_properties2 (00000002)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_surface_capabilities2 (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface (00000019)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_maintenance1 (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_protected_capabilities (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_wayland_surface (00000006)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xcb_surface (00000006)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xlib_surface (00000006)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_drm_display (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_xlib_display (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_report (0000000a)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_utils (00000002)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_direct_mode_display (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_display_surface_counter (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_headless_surface (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_surface_maintenance1 (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_swapchain_colorspace (00000005)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_portability_enumeration (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_LUNARG_direct_driver_loading (00000001)
-53:23:669 Vulkan/VulkanLoader.cpp:568 I[G3D]: VulkanMayBeAvailable: Calling vkCreateInstance
-53:23:672 Vulkan/VulkanLoader.cpp:575 I[G3D]: VulkanMayBeAvailable: Vulkan test instance created successfully.
-53:23:672 Vulkan/VulkanLoader.cpp:578 E[G3D]: VulkanMayBeAvailable: Failed to count physical devices (VK_ERROR_INITIALIZATION_FAILED)
-53:23:672 Vulkan/VulkanLoader.cpp:642 I[G3D]: VulkanMayBeAvailable: Destroying instance
-53:23:672 Vulkan/VulkanLoader.cpp:649 W[G3D]: Vulkan with working device not detected.
+11:55:013 Vulkan/VulkanLoader.cpp:462 I[G3D]: VulkanMayBeAvailable: Device allowed ('SDL:Linux')
+11:55:013 Vulkan/VulkanLoader.cpp:401 I[G3D]: Vulkan library loaded ('libvulkan.so')
+11:55:013 Vulkan/VulkanLoader.cpp:511 I[G3D]: VulkanMayBeAvailable: Enumerating instance extensions
+11:55:019 Vulkan/VulkanLoader.cpp:522 I[G3D]: VulkanMayBeAvailable: Instance extension count: 25
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_device_group_creation (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_display (00000017)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_fence_capabilities (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_memory_capabilities (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_external_semaphore_capabilities (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_display_properties2 (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_physical_device_properties2 (00000002)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_get_surface_capabilities2 (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface (00000019)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_maintenance1 (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_surface_protected_capabilities (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_wayland_surface (00000006)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xcb_surface (00000006)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_xlib_surface (00000006)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_drm_display (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_acquire_xlib_display (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_report (0000000a)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_debug_utils (00000002)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_direct_mode_display (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_display_surface_counter (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_headless_surface (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_surface_maintenance1 (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_EXT_swapchain_colorspace (00000005)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_KHR_portability_enumeration (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:530 I[G3D]: VulkanMaybeAvailable: Instance extension found: VK_LUNARG_direct_driver_loading (00000001)
+11:55:019 Vulkan/VulkanLoader.cpp:568 I[G3D]: VulkanMayBeAvailable: Calling vkCreateInstance
+11:55:021 Vulkan/VulkanLoader.cpp:575 I[G3D]: VulkanMayBeAvailable: Vulkan test instance created successfully.
+11:55:021 Vulkan/VulkanLoader.cpp:578 E[G3D]: VulkanMayBeAvailable: Failed to count physical devices (VK_ERROR_INITIALIZATION_FAILED)
+11:55:021 Vulkan/VulkanLoader.cpp:642 I[G3D]: VulkanMayBeAvailable: Destroying instance
+11:55:022 Vulkan/VulkanLoader.cpp:649 W[G3D]: Vulkan with working device not detected.
 DEBUG: Vulkan is not available, not using Vulkan.
 Info: We compiled against SDL version 2.32.8 and we are linking against SDL version 2.32.8. :)
-53:23:732 Thread/ThreadManager.cpp:227 I[SYSTEM]: ThreadManager::Init(compute threads: 4, all: 8)
-53:23:732 Util/PortManager.cpp:475 I[SCENET]: UPnPService: Begin of UPnPService Thread
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin/assets
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/games/ppsspp/assets
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/ppsspp/assets
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/games/ppsspp/assets
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : assets
-53:23:732 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner
-53:23:732 Core/Config.cpp:424 I[G3D]: Longest display side: 480 pixels. Choosing scale 1
+11:55:072 Thread/ThreadManager.cpp:227 I[SYSTEM]: ThreadManager::Init(compute threads: 4, all: 8)
+11:55:072 Util/PortManager.cpp:475 I[SCENET]: UPnPService: Begin of UPnPService Thread
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin/assets
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner/work/_temp/AppDir/bin
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/ppsspp/assets
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /usr/local/share/games/ppsspp/assets
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/ppsspp/assets
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /tmp/NjN1Q/games/ppsspp/assets
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : assets
+11:55:072 VFS/VFS.cpp:14 D[IO]: Registered VFS for prefix : /home/runner
+11:55:072 Core/Config.cpp:424 I[G3D]: Longest display side: 480 pixels. Choosing scale 1
 OpenGL 2.0 or higher.
-53:24:207 Core/System.cpp:634 N[BOOT]: PPSSPP v1.20.4
-53:24:207 FileSystems/ISOFileSystem.cpp:176 E[FILESYS]: ISO looks bogus, expected CD001 signature not present? Giving up...
-53:24:248 ELF/ElfReader.cpp:608 E[LOADER]: Trying to relocate non-loaded section (null)
-53:24:306 idle0        N[BOOT]: UI/EmuScreen.cpp:391 Booted /home/runner/.config/ppsspp/PSP/GAME/MCPSP/EBOOT.PBP...
-53:57:078 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-53:57:078 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:436 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:436 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:436 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:522 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:522 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:523 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:523 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:551 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:551 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:552 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:552 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:580 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:580 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:581 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:581 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:668 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:668 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:668 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:669 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:697 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:697 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:698 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:698 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:727 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:727 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:728 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:728 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:756 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:756 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:757 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:757 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:786 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:786 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:787 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:787 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:815 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:815 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:816 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:816 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:845 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:845 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:845 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:845 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:874 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:874 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:903 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:903 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:903 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:903 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:932 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:932 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:933 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:933 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:961 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:961 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:962 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:962 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:991 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:991 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:20:992 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:20:992 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:020 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:020 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:021 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:021 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:049 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:049 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:050 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:050 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:079 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:079 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:080 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:080 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:108 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:108 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:109 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:109 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:137 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:137 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:139 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:139 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:168 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:168 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:196 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:196 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:197 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:197 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:226 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:226 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:227 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:227 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:256 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:256 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:256 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:256 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:285 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:285 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:286 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:286 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:314 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:314 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:315 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:315 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:344 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:344 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:402 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:402 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:430 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:430 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:489 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:489 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:518 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:518 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:519 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:519 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:548 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:548 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:548 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:549 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:577 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:577 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:578 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:578 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:606 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:606 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:635 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:635 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:665 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:665 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:723 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:723 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:752 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:752 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:782 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:782 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:870 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:870 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:871 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:871 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:901 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:901 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:902 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:902 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:931 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:931 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:21:960 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:21:960 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:018 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:018 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:048 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:048 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:049 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:049 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:078 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:078 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:079 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:079 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:107 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:107 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:108 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:108 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:137 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:137 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:138 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:138 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:166 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:166 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:167 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:167 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:195 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:195 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:224 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:224 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:224 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:224 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:253 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:253 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:254 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:254 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:282 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:282 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:283 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:283 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:311 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:311 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:312 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:312 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:341 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:341 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:341 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:341 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:370 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:370 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:398 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:398 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:400 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:400 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:428 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:428 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:430 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:430 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:459 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:459 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:488 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:488 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:489 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:489 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:518 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:518 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:519 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:519 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:547 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:547 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:548 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:548 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:576 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:576 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:577 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:577 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:606 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:606 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:635 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:635 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:636 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:636 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:664 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:664 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:665 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:665 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:693 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:693 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:694 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:694 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:722 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:722 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:723 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:723 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:752 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:752 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:753 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:753 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:782 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:782 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:810 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:811 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:839 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:22:840 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:22:898 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:23:542 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:23:542 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:23:641 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:23:641 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:25:888 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:25:888 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:27:753 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:27:753 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:30:558 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:30:558 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:32:663 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:32:663 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:34:527 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:34:527 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:36:873 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:36:873 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:39:923 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:39:923 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:41:800 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:41:800 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-54:44:607 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-54:44:607 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-02:50:420 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-02:50:420 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-02:51:101 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-02:51:101 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-02:52:057 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-02:52:057 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-02:53:197 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-02:53:197 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-02:55:539 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-02:55:539 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-02:56:941 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-02:56:941 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-02:58:995 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-02:58:995 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-03:01:298 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-03:01:298 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-03:03:041 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-03:03:041 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-03:05:385 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-03:05:385 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-03:06:389 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-03:06:389 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:28:983 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:28:983 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:29:820 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:29:820 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:30:978 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:30:978 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:32:131 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:32:131 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:34:722 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:34:722 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:36:567 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:36:567 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:37:574 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:37:574 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:39:104 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:39:104 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:40:464 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:40:464 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:41:877 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:41:877 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-09:43:749 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
-09:43:749 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
-18:30:228 Core/Config.cpp:1544 E[LOADER]: Error saving controller config - can't read ini first '/home/runner/.config/ppsspp/PSP/SYSTEM/controls.ini'
+11:55:502 Core/System.cpp:634 N[BOOT]: PPSSPP v1.20.4
+11:55:503 FileSystems/ISOFileSystem.cpp:176 E[FILESYS]: ISO looks bogus, expected CD001 signature not present? Giving up...
+11:55:555 ELF/ElfReader.cpp:608 E[LOADER]: Trying to relocate non-loaded section (null)
+11:55:621 idle0        N[BOOT]: UI/EmuScreen.cpp:391 Booted /home/runner/.config/ppsspp/PSP/GAME/MCPSP/EBOOT.PBP...
+12:27:943 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:27:943 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:50:852 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:50:852 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:50:852 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:50:937 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:50:937 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:50:966 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:50:966 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:024 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:024 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:053 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:053 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:082 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:082 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:140 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:140 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:198 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:198 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:227 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:227 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:228 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:228 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:256 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:256 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:257 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:257 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:284 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:284 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:342 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:342 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:371 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:371 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:400 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:400 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:429 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:429 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:487 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:487 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:488 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:488 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:516 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:516 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:517 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:517 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:545 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:545 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:546 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:546 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:574 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:574 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:631 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:631 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:659 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:659 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:688 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:688 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:746 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:746 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:775 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:775 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:776 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:776 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:805 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:805 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:862 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:862 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:890 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:890 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:919 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:919 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:51:977 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:51:977 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:006 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:006 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:036 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:036 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:066 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:066 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:123 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:123 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:152 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:152 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:180 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:180 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:238 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:238 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:266 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:266 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:295 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:295 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:324 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:324 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:381 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:381 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:410 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:410 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:439 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:439 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:468 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:468 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:525 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:525 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:554 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:554 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:583 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:583 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:612 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:612 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:670 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:670 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:699 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:699 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:728 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:728 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:757 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:757 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:786 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:786 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:843 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:843 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:872 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:872 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:901 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:901 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:930 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:930 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:52:987 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:52:987 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:016 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:016 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:045 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:045 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:074 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:074 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:103 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:103 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:189 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:189 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:190 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:190 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:219 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:219 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:248 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:248 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:249 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:249 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:277 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:277 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:335 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:335 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:364 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:364 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:365 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:365 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:393 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:393 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:394 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:394 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:422 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:422 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:423 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:423 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:451 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:451 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:452 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:452 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:480 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:480 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:508 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:508 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:509 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:509 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:537 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:537 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:538 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:538 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:566 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:566 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:567 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:567 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:595 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:595 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:595 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:595 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:624 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:624 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:625 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:625 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:653 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:653 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:654 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:654 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:681 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:681 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:682 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:682 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:710 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:710 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:711 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:711 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:739 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:739 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:767 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:767 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:768 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:768 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:797 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:797 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:798 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:798 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:826 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:826 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:828 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:828 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:856 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:856 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:857 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:857 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:886 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:886 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:914 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:914 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:916 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:916 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:944 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:944 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:945 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:945 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:974 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:974 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:53:975 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:53:975 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:004 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:004 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:033 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:033 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:034 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:034 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:062 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:062 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:063 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:063 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:091 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:091 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:093 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:094 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:149 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:149 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:178 terrain_gen  E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:668 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:668 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:54:737 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:54:737 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:56:722 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:56:722 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+12:58:275 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+12:58:275 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+13:00:925 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+13:00:925 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+13:02:703 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+13:02:703 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+13:04:910 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+13:04:910 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+13:06:677 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+13:06:677 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+13:09:334 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+13:09:334 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+13:11:101 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+13:11:101 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+13:13:313 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+13:13:313 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:07:151 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:07:151 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:07:475 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:07:475 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:07:956 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:07:956 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:08:358 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:08:358 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:09:311 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:09:311 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:09:709 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:09:709 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:10:345 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:10:345 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:10:620 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:10:620 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:11:371 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:11:371 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:11:756 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:11:756 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+21:12:370 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+21:12:370 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:25:992 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:25:992 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:26:323 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:26:323 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:26:742 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:26:742 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:27:156 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:27:156 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:27:738 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:27:738 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:28:404 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:28:404 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:28:991 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:28:991 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:29:484 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:29:484 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:29:876 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:29:876 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:30:346 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:30:346 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+23:31:292 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerLock
+23:31:292 chunk_gen    E[HLE]: HLE/HLE.cpp:969 Unimplemented HLE function scePowerUnlock
+36:59:443 Core/Config.cpp:1544 E[LOADER]: Error saving controller config - can't read ini first '/home/runner/.config/ppsspp/PSP/SYSTEM/controls.ini'
 Leaving main
