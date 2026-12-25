@@ -376,6 +376,8 @@ void buildWoodHut(StructureSink* s, int localX, int localZ, int mode,
         v.placeRaw(BLOCK_CARPET, 12, tableX, 2, 3);
     }
 
+    v.placeRaw(BLOCK_TORCH, v.torchFacing(2, 1, 2, 0), 2, 3, 1);
+
     v.place(BLOCK_AIR, 0, 1, 1, 0);
     v.place(BLOCK_AIR, 0, 1, 2, 0);
     v.placeDoor(1, 1, 0);
@@ -441,6 +443,7 @@ void buildHouse4Garden(StructureSink* s, int localX, int localZ, int mode,
     }
 
     v.placeRaw(BLOCK_TORCH, v.torchFacing(2, 1, 2, 0), 2, 3, 1);
+    v.place(BLOCK_CRAFTING_TABLE, 0, 1, 1, 3);
 
     v.groundFootprint(5, 5, BLOCK_COBBLESTONE);
     v.groundExtra(2, -1);
@@ -720,6 +723,9 @@ void buildChurch(StructureSink* s, int localX, int localZ, int mode, bool isDese
     v.placeRaw(BLOCK_TORCH, v.torchFacing(2, 5, 2, 6), 2, 4, 5);
     v.placeRaw(BLOCK_TORCH, v.torchFacing(1, 4, 0, 4), 1, 4, 4);
     v.placeRaw(BLOCK_TORCH, v.torchFacing(3, 4, 4, 4), 3, 4, 4);
+    v.placeRaw(BLOCK_CARPET, 14, 2, 1, 1);
+    v.placeRaw(BLOCK_CARPET, 14, 2, 1, 2);
+    v.placeRaw(BLOCK_CARPET, 14, 2, 1, 3);
 
     const unsigned char lad = v.rotDir25(4);
     for (int y = 1; y <= 8; y++) v.placeRaw(BLOCK_LADDER, lad, 3, y, 2);
@@ -805,6 +811,11 @@ void buildHouse3(StructureSink* s, int localX, int localZ, int mode, bool isDese
     v.place(BLOCK_AIR, 0, 2, 1, 0);
     v.place(BLOCK_AIR, 0, 2, 2, 0);
     v.placeRaw(BLOCK_TORCH, v.torchFacing(2, 3, 2, 0), 2, 3, 1);
+    v.place(BLOCK_CRAFTING_TABLE, 0, 5, 1, 1);
+    v.place(BLOCK_FENCE, 0, 4, 1, 4);
+    v.placeRaw(BLOCK_CARPET, 12, 4, 2, 4);
+    v.place(BLOCK_STAIRS_PLANKS, v.rotStair(3), 4, 1, 5);
+    v.place(BLOCK_STAIRS_PLANKS, v.rotStair(0), 5, 1, 4);
     v.placeDoor(2, 1, 0);
     v.place(BLOCK_STAIRS_COBBLESTONE, v.rotStair(3), 2, 0, -1);
 

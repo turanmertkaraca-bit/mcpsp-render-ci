@@ -144,22 +144,22 @@ bool RegionFile::writeChunk(int x, int z, const unsigned char* data, int len) {
     int idx = x + z * SECTOR_COLS;
     if (idx < 0 || idx >= SECTOR_INTS) return false;
 
-    int size = len + sizeof(int);
+    int size = len + (int)sizeof(int);
     int offset = offsets[idx];
     int sectorNum = offset >> 8;
     int sectorCount = offset & 0xff;
-    int sectorsNeeded = (size / SECTOR_BYTES) + 1;
+    int sectorsNeeded = (size + SECTOR_BYTES - 1) / SECTOR_BYTES;
 
-    if (sectorsNeeded > 256) {
-        LOGI("RegionFile: chunk too big to save\n");
+    if (sectorsNeeded <= 0 || sectorsNeeded > 255) {
+        LOGI("RegionFile: chunk too big to save (%d sectors)\n", sectorsNeeded);
         return false;
     }
 
     if (sectorNum != 0 && sectorCount == sectorsNeeded) {
-
-        write(sectorNum, data, len);
+        if (!write(sectorNum, data, len)) return false;
     } else {
-
+        // Temporarily consider the old run free while searching for a slot,
+        // but restore it on failure so a full region never corrupts freeBits.
         for (int i = 0; i < sectorCount; i++)
             sectorSetFree(sectorNum + i, true);
 
@@ -177,36 +177,59 @@ bool RegionFile::writeChunk(int x, int z, const unsigned char* data, int len) {
                 runLength = 0;
             }
         }
-        if (slot + sectorsNeeded > RF_MAX_SECTORS) {
+        if (slot < 1 || slot + sectorsNeeded > RF_MAX_SECTORS) {
+            for (int i = 0; i < sectorCount; i++)
+                sectorSetFree(sectorNum + i, false);
             LOGI("RegionFile: region full\n");
             return false;
         }
 
         if (extendFile) {
-            fseek(file, 0, SEEK_END);
             int extend = sectorsNeeded - runLength;
             for (int i = 0; i < extend; i++) {
-                fwrite(emptyChunk, sizeof(int), SECTOR_INTS, file);
-                sectorSetFree(slot + i, true);
+                int targetSector = slot + runLength + i;
+                if (fseek(file, (long)targetSector * (long)SECTOR_BYTES, SEEK_SET) != 0 ||
+                    fwrite(emptyChunk, sizeof(int), SECTOR_INTS, file) != (size_t)SECTOR_INTS) {
+                    for (int j = 0; j < sectorCount; j++)
+                        sectorSetFree(sectorNum + j, false);
+                    LOGI("RegionFile: failed extending sector %d\n", targetSector);
+                    return false;
+                }
+                sectorSetFree(targetSector, true);
             }
         }
-        offsets[idx] = (slot << 8) | sectorsNeeded;
+
+        if (!write(slot, data, len)) {
+            for (int i = 0; i < sectorCount; i++)
+                sectorSetFree(sectorNum + i, false);
+            return false;
+        }
+
+        int newOffset = (slot << 8) | sectorsNeeded;
+        if (fseek(file, (long)idx * (long)sizeof(int), SEEK_SET) != 0 ||
+            fwrite(&newOffset, sizeof(int), 1, file) != 1) {
+            for (int i = 0; i < sectorCount; i++)
+                sectorSetFree(sectorNum + i, false);
+            LOGI("RegionFile: failed updating index slot %d\n", idx);
+            return false;
+        }
+
+        offsets[idx] = newOffset;
         for (int i = 0; i < sectorsNeeded; i++)
             sectorSetFree(slot + i, false);
-
-        write(slot, data, len);
-
-        fseek(file, idx * sizeof(int), SEEK_SET);
-        fwrite(&offsets[idx], sizeof(int), 1, file);
     }
-    fflush(file);
+    if (fflush(file) != 0) {
+        LOGI("RegionFile: fflush failed\n");
+        return false;
+    }
     return true;
 }
 
 bool RegionFile::write(int sector, const unsigned char* data, int len) {
-    fseek(file, sector * SECTOR_BYTES, SEEK_SET);
-    int size = len + sizeof(int);
-    logAssert(fwrite(&size, sizeof(int), 1, file), 1);
-    logAssert(fwrite(data, 1, len, file), len);
+    if (sector < 1) return false;
+    if (fseek(file, (long)sector * (long)SECTOR_BYTES, SEEK_SET) != 0) return false;
+    int size = len + (int)sizeof(int);
+    if (fwrite(&size, sizeof(int), 1, file) != 1) return false;
+    if (fwrite(data, 1, len, file) != (size_t)len) return false;
     return true;
 }

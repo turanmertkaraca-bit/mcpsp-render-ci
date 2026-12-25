@@ -1341,10 +1341,37 @@ static void renderSelectionOutline(float ex, float ey, float ez) {
         };
 
         struct FillVtx { unsigned int color; float x, y, z; };
-
-        FillVtx* v = (FillVtx*)guFrameAlloc((nb * 24 > 108 ? nb * 24 : 108) * sizeof(FillVtx));
-    if (!v) return;
+        const int maxEdges = (nb * 12 > 54) ? (nb * 12) : 54;
+        FillVtx* v = (FillVtx*)guFrameAlloc(maxEdges * 6 * sizeof(FillVtx));
+        if (!v) return;
         int n = 0;
+
+        auto pushEdge = [&](float x0, float y0, float z0, float x1, float y1, float z1) {
+            if (n + 6 > maxEdges * 6) return;
+            float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+            float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f, mz = (z0 + z1) * 0.5f;
+            float vx = ex - mx, vy = ey - my, vz = ez - mz;
+            float dist = sqrtf(vx * vx + vy * vy + vz * vz);
+            if (dist < 0.05f) dist = 0.05f;
+            /* Cross(edge, view) gives camera-facing perpendicular thickness matching Java glLineWidth(2.0F) */
+            float px = dy * vz - dz * vy;
+            float py = dz * vx - dx * vz;
+            float pz = dx * vy - dy * vx;
+            float plen = sqrtf(px * px + py * py + pz * pz);
+            if (plen < 1e-5f) return;
+            float halfW = dist * 0.0024f;
+            if (halfW < 0.0032f) halfW = 0.0032f;
+            if (halfW > 0.0110f) halfW = 0.0110f;
+            float inv = halfW / plen;
+            px *= inv; py *= inv; pz *= inv;
+
+            FillVtx a = { COL, x0 + px, y0 + py, z0 + pz };
+            FillVtx b = { COL, x0 - px, y0 - py, z0 - pz };
+            FillVtx c = { COL, x1 - px, y1 - py, z1 - pz };
+            FillVtx d = { COL, x1 + px, y1 + py, z1 + pz };
+            v[n++] = a; v[n++] = b; v[n++] = c;
+            v[n++] = a; v[n++] = c; v[n++] = d;
+        };
 
         const float EPS = 1.0f / 512.0f;
         const float org[3] = { (float)hit.x, (float)hit.y, (float)hit.z };
@@ -1393,31 +1420,26 @@ static void renderSelectionOutline(float ex, float ey, float ez) {
                     }
                     if (!kDrawEdge[mask]) continue;
 
-                    for (int e = 0; e < 2; e++) {
-                        int c[3];
-                        c[a] = k + e; c[p] = i; c[q] = j;
-                        FillVtx& fv = v[n++];
-                        fv.color = COL;
-                        float w3[3];
-                        for (int ax = 0; ax < 3; ax++)
-                            w3[ax] = org[ax] + (c[ax] == 0 ? -GROW : c[ax] == 2 ? 1.0f + GROW : 0.5f);
-                        fv.x = w3[0]; fv.y = w3[1]; fv.z = w3[2];
+                    float p0[3], p1[3];
+                    int c0[3], c1[3];
+                    c0[a] = k;     c0[p] = i; c0[q] = j;
+                    c1[a] = k + 1; c1[p] = i; c1[q] = j;
+                    for (int ax = 0; ax < 3; ax++) {
+                        p0[ax] = org[ax] + (c0[ax] == 0 ? -GROW : c0[ax] == 2 ? 1.0f + GROW : 0.5f);
+                        p1[ax] = org[ax] + (c1[ax] == 0 ? -GROW : c1[ax] == 2 ? 1.0f + GROW : 0.5f);
                     }
+                    pushEdge(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
                 }
             }
         } else {
             for (int b = 0; b < nb; b++) {
                 float lo[3] = { boxes[b][0] - GROW, boxes[b][1] - GROW, boxes[b][2] - GROW };
                 float hi[3] = { boxes[b][3] + GROW, boxes[b][4] + GROW, boxes[b][5] + GROW };
-                for (int e = 0; e < 12; e++)
-                    for (int p = 0; p < 2; p++) {
-                        int c = EDGE[e][p];
-                        FillVtx& fv = v[n++];
-                        fv.color = COL;
-                        fv.x = (c & 1) ? hi[0] : lo[0];
-                        fv.y = (c & 2) ? hi[1] : lo[1];
-                        fv.z = (c & 4) ? hi[2] : lo[2];
-                    }
+                for (int e = 0; e < 12; e++) {
+                    int ca = EDGE[e][0], cb = EDGE[e][1];
+                    pushEdge((ca & 1) ? hi[0] : lo[0], (ca & 2) ? hi[1] : lo[1], (ca & 4) ? hi[2] : lo[2],
+                             (cb & 1) ? hi[0] : lo[0], (cb & 2) ? hi[1] : lo[1], (cb & 4) ? hi[2] : lo[2]);
+                }
             }
         }
 
@@ -1432,7 +1454,7 @@ static void renderSelectionOutline(float ex, float ey, float ez) {
             sceGumPushMatrix();
             sceGumLoadIdentity();
             sceGumTranslate(&tr);
-            sceGumDrawArray(GU_LINES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
+            sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
             sceGumPopMatrix();
             sceGuDepthOffset(0);
             sceGuDepthMask(GU_FALSE);
